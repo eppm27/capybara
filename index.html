@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Jonny &amp; Ellis's hot spring</title>
+<title>Jonny &amp; Ellis</title>
 <meta name="claude:search" content="A cozy focus timer set in a top-down hot spring where two capybaras named Jonny and Ellis soak together. While a focus session runs they cuddle and doze off; when it ends a chime plays and each gets a mandarin. Mandarins can be dropped in the water or stacked on their heads, the light follows the time of day with lanterns and fireflies at night, and a letter on a lily pad opens a love card. A pomodoro timer, a study-with-me pond, a cute couple's gift.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="For my hubby">
@@ -16,11 +16,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Figtree:wght@400;600&display=swap">
 <style>
-/* VOICE: soft, sleepy and sweet; two capybaras keeping you company while you work.
-   IDEA: a focus timer you share with Jonny and Ellis, soaking in their own little onsen.
-   PICTURE: the spring from above, large: pastel water, pebbles, petals, the two of them, a letter on a lily pad.
-   COLOUR and TYPE: blush pink, lavender, mint and butter around milky spring water; Fredoka for the clock and titles, Figtree for text.
-   LAYOUT: the timer on top, the spring beneath it, the toys and the letter under the spring. */
 :root{
   color-scheme:light dark;
   --bg:light-dark(#fff5f2,#231b29);
@@ -36,8 +31,7 @@
 body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip;
   background:radial-gradient(55% 35% at 8% 0%,light-dark(#ffe1ea,#36223b) 0,transparent 70%),radial-gradient(45% 35% at 100% 6%,light-dark(#e3f5ec,#1f312e) 0,transparent 70%),var(--bg)}
 .wrap{max-width:1040px;margin:0 auto;padding:clamp(20px,4vw,40px) max(4vw,16px) 40px}
-h1{margin:0;font:600 clamp(30px,5vw,46px)/1.08 Fredoka,Figtree,sans-serif;letter-spacing:-.01em;text-wrap:balance}
-.lead{margin:8px 0 20px;color:var(--soft);font-size:17px;max-width:62ch}
+h1{margin:0 0 18px;font:600 clamp(30px,5vw,46px)/1.08 Fredoka,Figtree,sans-serif;letter-spacing:-.01em;text-wrap:balance}
 button{font:600 16px/1 Figtree,sans-serif;border:0;border-radius:999px;min-height:44px;padding:0 20px;cursor:pointer}
 button:active{transform:translateY(1px)}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
@@ -55,10 +49,11 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .time{font:600 clamp(46px,8vw,68px)/1 Fredoka,Figtree,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.01em}
 .phase{color:var(--soft)}
 .timer-actions{grid-area:actions;display:flex;gap:10px}
-.timer-actions .primary{min-width:140px}
+.timer-actions .primary{min-width:120px}
 .bar{grid-area:bar;height:10px;border-radius:999px;background:var(--line);overflow:hidden}
 .bar span{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#f7a8c4,#cbb8ff 60%,#a8e3c8);transition:width .3s linear}
 .today{grid-area:today;margin:0;color:var(--soft);font-size:15px;display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.today[hidden]{display:none}
 .today i{width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffd08a,#f2893a);display:inline-block}
 
 .pond{position:relative;width:100%;aspect-ratio:3/2;border-radius:clamp(18px,3vw,34px);overflow:hidden;cursor:pointer;touch-action:manipulation;background:#8ccbbe}
@@ -67,8 +62,6 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .grain{position:absolute;inset:0;width:100%;height:100%;opacity:.14;mix-blend-mode:multiply;pointer-events:none}
 .fade{position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 22px 16px var(--bg);pointer-events:none}
 .controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-top:18px}
-.count{color:var(--soft);margin-left:6px}
-.hint{margin:12px 0 0;color:var(--soft);font-size:15px}
 
 #letter{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--bg);color:var(--ink)}
 #letter::backdrop{background:rgba(45,25,40,.45)}
@@ -77,29 +70,27 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 @media (max-width:640px){
   .timer{grid-template-columns:1fr;grid-template-areas:"modes" "clock" "actions" "bar" "today"}
   .timer-actions .primary{flex:1}
-  .lead{font-size:16px}
   .fade{box-shadow:inset 0 0 14px 10px var(--bg)}
 }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>Jonny &amp; Ellis's hot spring</h1>
-  <p class="lead">A focus timer for two. While you focus, they cuddle up and doze off. When you're done, they each get a mandarin.</p>
+  <h1>Jonny &amp; Ellis</h1>
 
   <section class="timer" aria-label="Focus timer">
     <div class="modes">
-      <button type="button" class="chip" data-mode="focus" aria-pressed="true">Focus · 25 min</button>
-      <button type="button" class="chip" data-mode="short" aria-pressed="false">Short break · 5 min</button>
-      <button type="button" class="chip" data-mode="long" aria-pressed="false">Long break · 15 min</button>
+      <button type="button" class="chip" data-mode="focus" aria-pressed="true">focus</button>
+      <button type="button" class="chip" data-mode="short" aria-pressed="false">break</button>
+      <button type="button" class="chip" data-mode="long" aria-pressed="false">long break</button>
     </div>
     <div class="clock">
       <span class="time" id="time" role="timer">25:00</span>
-      <span class="phase" id="phase" aria-live="polite">Ready when you are</span>
+      <span class="phase" id="phase" aria-live="polite"></span>
     </div>
     <div class="timer-actions">
-      <button type="button" id="start" class="primary">Start focus</button>
-      <button type="button" id="reset" class="quiet">Reset</button>
+      <button type="button" id="start" class="primary">start</button>
+      <button type="button" id="reset" class="quiet">reset</button>
     </div>
     <div class="bar" aria-hidden="true"><span id="bar"></span></div>
     <p class="today" id="today"></p>
@@ -107,21 +98,19 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 
   <div class="pond" id="pond">
     <canvas id="water" aria-hidden="true"></canvas>
-    <canvas id="scene" role="img" aria-label="A steaming hot spring seen from above, ringed with mossy rocks and little flowers. Two capybaras, Jonny and Ellis, soak with their heads above the water among floating petals and mandarins, and a letter rests on a lily pad."></canvas>
+    <canvas id="scene" role="img" aria-label="Jonny and Ellis soaking in a hot spring, with mandarins, petals and a letter on a lily pad"></canvas>
     <svg class="grain" aria-hidden="true"><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" seed="3"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#grain)"/></svg>
     <div class="fade"></div>
   </div>
   <div class="controls">
-    <button id="drop" class="primary" type="button">Drop a mandarin</button>
-    <button id="clear" class="quiet" type="button">Clear the mandarins</button>
-    <span class="count" id="count" aria-live="polite"></span>
+    <button id="drop" class="primary" type="button">drop a mandarin</button>
+    <button id="clear" class="quiet" type="button">clear</button>
   </div>
-  <p class="hint">Tap the water to drop in a mandarin, tap Jonny or Ellis to stack one on their head, or tap the letter on the lily pad.</p>
 </div>
 
 <dialog id="letter" aria-label="Love letter">
-  <button type="button" id="letter-close" class="quiet close">Back to the spring</button>
-  <iframe id="letter-frame" title="A love card for Jonny"></iframe>
+  <button type="button" id="letter-close" class="quiet close">back</button>
+  <iframe id="letter-frame" title="Love letter"></iframe>
 </dialog>
 
 <script>
@@ -132,7 +121,6 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   const water = document.getElementById('water');
   const scene = document.getElementById('scene');
   const ctx = scene.getContext('2d');
-  const countEl = document.getElementById('count');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const rand = (a, b) => a + Math.random() * (b - a);
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -466,9 +454,9 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 
   // ---------- The focus timer ----------
   const MODES = {
-    focus: { minutes: 25, label: 'Focus', start: 'Start focus', idle: 'Ready when you are', running: 'Shh, Jonny and Ellis are napping' },
-    short: { minutes: 5, label: 'Short break', start: 'Start break', idle: 'Time for a little break', running: 'Break time: play with them' },
-    long: { minutes: 15, label: 'Long break', start: 'Start break', idle: 'Time for a long break', running: 'Long break: stretch and play' },
+    focus: { minutes: 25, label: 'focus', idle: '', running: 'shh, napping' },
+    short: { minutes: 5, label: 'break', idle: 'break time', running: 'play time' },
+    long: { minutes: 15, label: 'long break', idle: 'long break', running: 'play time' },
   };
   const timer = { mode: 'focus', running: false, endsAt: 0, left: MODES.focus.minutes * 60000 };
   const fullTime = () => MODES[timer.mode].minutes * 60000;
@@ -503,7 +491,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     }
   };
   const renderToday = () => {
-    todayEl.textContent = todayCount === 0 ? 'No focus sessions yet today' : `${todayCount} focus session${todayCount === 1 ? '' : 's'} today`;
+    todayEl.hidden = todayCount === 0;
+    todayEl.textContent = `${todayCount} today`;
     for (let i = 0; i < Math.min(todayCount, 12); i++) todayEl.appendChild(document.createElement('i'));
   };
 
@@ -515,15 +504,15 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     const full = fullTime();
     timeEl.textContent = clockText(timer.left);
     barEl.style.width = `${((1 - timer.left / full) * 100).toFixed(2)}%`;
-    startBtn.textContent = timer.running ? 'Pause' : timer.left < full ? 'Resume' : MODES[timer.mode].start;
-    document.title = timer.running ? `${clockText(timer.left)} · ${MODES[timer.mode].label} · Jonny & Ellis` : BASE_TITLE;
+    startBtn.textContent = timer.running ? 'pause' : timer.left < full ? 'resume' : 'start';
+    document.title = timer.running ? `${clockText(timer.left)} ${MODES[timer.mode].label}` : BASE_TITLE;
     chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.mode === timer.mode)));
   };
   const setMode = (mode, message) => {
     timer.mode = mode;
     timer.running = false;
     timer.left = fullTime();
-    phaseEl.textContent = message || MODES[mode].idle;
+    phaseEl.textContent = message ?? MODES[mode].idle;
     renderTimer();
   };
 
@@ -558,11 +547,11 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       renderToday();
       rewardCapys();
       const long = todayCount % 4 === 0;
-      setMode(long ? 'long' : 'short', `Focus done! Jonny and Ellis each got a mandarin. Time for a ${long ? 'long' : 'short'} break.`);
+      setMode(long ? 'long' : 'short');
     } else {
-      setMode('focus', "Break's over. Ready to focus again?");
+      setMode('focus', 'back to it?');
     }
-    document.title = `Done! · ${BASE_TITLE}`;
+    document.title = `done! ${BASE_TITLE}`;
   };
   const tick = () => {
     if (!timer.running) return;
@@ -576,7 +565,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     if (timer.running) {
       timer.left = Math.max(0, timer.endsAt - Date.now());
       timer.running = false;
-      phaseEl.textContent = 'Paused';
+      phaseEl.textContent = 'paused';
     } else {
       timer.endsAt = Date.now() + timer.left;
       timer.running = true;
@@ -596,15 +585,6 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   setInterval(tick, 250);
 
   // ---------- Mandarins in the water, and on heads ----------
-  const updateCount = () => {
-    const n = mandarins.filter((m) => !m.leaving).length;
-    const parts = [n === 0 ? 'No mandarins floating' : `${n} mandarin${n === 1 ? '' : 's'} floating`];
-    for (const c of capys) {
-      if (c.stack.length) parts.push(`${c.name} is balancing ${c.stack.length}${c.stack.length === MAX_STACK ? '!' : ''}`);
-    }
-    countEl.textContent = parts.join(' · ');
-  };
-
   const addMandarin = (x, y, drop, t) => {
     const m = { x, y, vx: 0, vy: 0, bob: rand(0, TAU), rot: rand(0, TAU), drop: reduce ? 1 : drop, alpha: 1, leaving: false };
     mandarins.push(m);
@@ -621,7 +601,6 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       for (const c of capys) c.goal = m;
       lastTouch = t;
     }
-    updateCount();
   };
 
   const headPoint = (c) => ({ x: c.x + Math.cos(c.a) * 10 * c.k, y: c.y + Math.sin(c.a) * 10 * c.k });
@@ -640,7 +619,6 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       for (let i = 0; i < 4; i++) hearts.push({ x: h.x + rand(-12, 12), y: h.y - 8, vx: rand(-10, 10), age: -i * 0.15 });
     }
     lastTouch = t;
-    updateCount();
     if (reduce) draw(t);
   };
 
@@ -668,7 +646,6 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     }
     c.stack = [];
     c.toppleAt = 0;
-    updateCount();
   };
 
   const stackOn = (c, t) => {
@@ -679,7 +656,6 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     const item = { drop: reduce ? 1 : 0, rot: rand(0, TAU), landed: false };
     c.stack.push(item);
     if (reduce) landOnHead(c, item, t);
-    updateCount();
   };
 
   // ---------- Drawing ----------
@@ -971,7 +947,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       }
       if (m.leaving) m.alpha -= dt;
     }
-    if (mandarins.some((m) => m.alpha <= 0)) { mandarins = mandarins.filter((m) => m.alpha > 0); updateCount(); }
+    if (mandarins.some((m) => m.alpha <= 0)) { mandarins = mandarins.filter((m) => m.alpha > 0); }
     for (const b of blossoms) {
       const cur = current(b.x, b.y);
       b.x = clamp(b.x + cur.x * dt * 1.3, 100, 800); b.y = clamp(b.y + cur.y * dt * 1.3, 100, 500); b.rot += b.vr * dt;
@@ -1150,7 +1126,6 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       c.stack = [];
       c.toppleAt = 0;
     }
-    updateCount();
     if (reduce) draw(now());
   });
   document.getElementById('drop').addEventListener('click', () => {
@@ -1161,7 +1136,6 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   // Two mandarins are already bobbing when the page opens.
   addMandarin(300, 200, 1, 0);
   addMandarin(610, 420, 1, 0);
-  updateCount();
   readToday();
   renderToday();
   renderTimer();
