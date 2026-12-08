@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>My baobei</title>
+<title>For my hubby</title>
 <meta name="claude:search" content="An animated folded love card in 3D: two capybaras chilling in a pond under purple jacaranda trees, the slightly bigger one wearing a golden kiwi slice on its head and the other a strawberry. Ripples spread, jacaranda petals fall and little hearts float up, and the card opens to a handwritten message. A valentine, anniversary or love e-card in a soft painted style.">
 <meta name="description" content="A little card, made for you.">
-<meta property="og:title" content="My baobei">
+<meta property="og:title" content="For my hubby">
 <meta property="og:description" content="A little card, made for you.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500&family=Figtree:wght@400;600&display=swap">
@@ -37,8 +37,10 @@ main{flex:1;display:grid;place-items:center;padding:24px 16px 40px;perspective:1
 .face.back{transform:rotateY(180deg);box-shadow:inset -14px 0 18px -14px rgba(0,0,0,.22)}
 .face svg,.page svg,.face canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .face canvas{pointer-events:none}
-.msg{position:absolute;left:12%;right:12%;top:30%;margin:0;font:500 calc(var(--w)*.085)/1.25 Caveat,cursive;color:#4a3036;text-align:center;padding:6px}
+.msg{position:absolute;left:12%;right:12%;top:19%;margin:0;font:500 calc(var(--w)*.085)/1.25 Caveat,cursive;color:#4a3036;text-align:center;padding:6px}
 .msg .heart{position:static;display:block;margin:.45em auto 0;width:calc(var(--w)*.12);height:calc(var(--w)*.125)}
+.msg .to{display:block;margin-bottom:.55em;font-size:1.12em;color:#b8466a}
+.msg .sign{display:block;margin-top:.35em;font-size:.82em;color:#7a5a62}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .bob{animation:bob 3.4s ease-in-out infinite}
 .bob2{animation:bob 3s ease-in-out -1.2s infinite}
@@ -57,14 +59,14 @@ main{flex:1;display:grid;place-items:center;padding:24px 16px 40px;perspective:1
 </style>
 </head>
 <body>
-<header><h1>My baobei</h1></header>
+<header><h1>Click on the card baobei</h1></header>
 <main>
   <div class="tilt" id="tilt">
     <div class="card" id="card" role="button" tabindex="0" aria-label="Open the card">
       <div class="shadow"></div>
       <div class="page">
         <svg viewBox="0 0 300 420" aria-hidden="true"><rect width="300" height="420" filter="url(#paper)"/></svg>
-        <p class="msg">I'd float anywhere,<br>as long as it's<br>next to you.<svg class="heart" viewBox="128 268 44 46" aria-hidden="true"><path d="M150 284 c-10 -12 -26 -4 -18 10 l18 16 l18 -16 c8 -14 -8 -22 -18 -10z" fill="#ee8aa2" filter="url(#paint)"/></svg></p>
+        <p class="msg"><span class="to">For my hubby,</span>I'd float anywhere,<br>as long as it's<br>next to you.<svg class="heart" viewBox="128 268 44 46" aria-hidden="true"><path d="M150 284 c-10 -12 -26 -4 -18 10 l18 16 l18 -16 c8 -14 -8 -22 -18 -10z" fill="#ee8aa2" filter="url(#paint)"/></svg><span class="sign">always your baobei</span></p>
       </div>
       <div class="cover">
         <div class="face front"><svg viewBox="0 0 300 420" id="front" role="img" aria-label="Two capybaras chilling side by side in a pond under purple jacaranda trees. The slightly bigger one wears a golden kiwi slice on its head, the other a strawberry."></svg><canvas id="fx"></canvas></div>
