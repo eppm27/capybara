@@ -3,311 +3,1182 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>For my hubby</title>
-<meta name="claude:search" content="An animated folded love card in 3D: two capybaras chilling in a pond under purple jacaranda trees, the slightly bigger one wearing a golden kiwi slice on its head and the other a strawberry. Ripples spread, jacaranda petals fall and little hearts float up, and the card opens to a handwritten message. A valentine, anniversary or love e-card in a soft painted style.">
+<title>Jonny &amp; Ellis's hot spring</title>
+<meta name="claude:search" content="A cozy focus timer set in a top-down hot spring where two capybaras named Jonny and Ellis soak together. While a focus session runs they cuddle and doze off; when it ends a chime plays and each gets a mandarin. Mandarins can be dropped in the water or stacked on their heads, the light follows the time of day with lanterns and fireflies at night, and a letter on a lily pad opens a love card. A pomodoro timer, a study-with-me pond, a cute couple's gift.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="For my hubby">
-<!-- Link previews need an absolute image address; this one is the card front, served from the GitHub repo. -->
+<!-- Link previews need an absolute image address; this one is the love card, served from the GitHub repo. -->
 <meta property="og:image" content="https://raw.githubusercontent.com/eppm27/capybara/main/preview.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Two capybaras chilling in a pond, one wearing a kiwi slice and one a strawberry">
+<meta property="og:image:alt" content="Two capybaras chilling in a pond under jacaranda trees">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500&family=Figtree:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Figtree:wght@400;600&display=swap">
 <style>
-/* VOICE: soft, silly and sweet; a card that makes someone smile before they read it.
-   IDEA: a folded greeting card on cold-press paper, painted in thick gouache.
-   PICTURE: two capybaras soaking in a pond under jacaranda trees, a gold kiwi and a strawberry on their heads.
-   COLOUR and TYPE: blush sky, pond teal, capybara brown, kiwi gold, strawberry red; Caveat inside, Figtree for the heading.
-   LAYOUT: one card on an empty table; the card itself is the only control. */
-:root{color-scheme:light dark;--bg:light-dark(#f8ecea,#1f171d);--ink:light-dark(#3a2a30,#f3e7ea);--soft:light-dark(#7a6469,#c6aab2);--paper:#f4efe8;--w:min(340px,78vw)}
+/* VOICE: soft, sleepy and sweet; two capybaras keeping you company while you work.
+   IDEA: a focus timer you share with Jonny and Ellis, soaking in their own little onsen.
+   PICTURE: the spring from above, large: pastel water, pebbles, petals, the two of them, a letter on a lily pad.
+   COLOUR and TYPE: blush pink, lavender, mint and butter around milky spring water; Fredoka for the clock and titles, Figtree for text.
+   LAYOUT: the timer on top, the spring beneath it, the toys and the letter under the spring. */
+:root{
+  color-scheme:light dark;
+  --bg:light-dark(#fff5f2,#231b29);
+  --card:light-dark(#ffffff,#2e2436);
+  --line:light-dark(#f3dfe5,#40324a);
+  --ink:light-dark(#4b3742,#f7ecf2);
+  --soft:light-dark(#987d8b,#bfa9ba);
+  --pink:#f7a8c4;--pink-ink:#4d1a33;
+  --lav:light-dark(#ece4ff,#3b3152);--lav-ink:light-dark(#4a3b78,#e4daff);
+  --mint:light-dark(#dbf4e8,#26413a);--mint-ink:light-dark(#1f5747,#c2eedd);
+}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
-header{padding:20px max(4vw,16px) 0}
-h1{margin:0;font-size:20px;font-weight:600;letter-spacing:-.01em}
-main{flex:1;display:grid;place-items:center;padding:24px 16px 40px;perspective:1800px}
-.tilt{transform-style:preserve-3d;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
-.card{position:relative;width:var(--w);aspect-ratio:300/420;transform-style:preserve-3d;transform-origin:0 50%;transition:transform 1.1s cubic-bezier(.65,0,.25,1);cursor:pointer}
-.is-open .card{transform:translateX(50%) scale(var(--fit,1))}
-.card:focus-visible{outline:2px solid #e0798f;outline-offset:6px;border-radius:4px}
-.shadow{position:absolute;inset:6% -2% -4% 4%;background:rgba(60,30,30,.26);filter:blur(22px);border-radius:8px;transform:translateZ(-2px);transition:inset 1.1s cubic-bezier(.65,0,.25,1)}
-.is-open .shadow{inset:6% -2% -4% -100%}
-.page,.face{position:absolute;inset:0;border-radius:3px;overflow:hidden;background:var(--paper)}
-.page{transform:translateZ(0);box-shadow:inset 14px 0 18px -14px rgba(0,0,0,.25)}
-.cover{position:absolute;inset:0;transform-style:preserve-3d;transform-origin:left center;transform:translateZ(1px);transition:transform 1.1s cubic-bezier(.65,0,.25,1)}
-.is-open .cover{transform:translateZ(1px) rotateY(-178deg)}
-.face{backface-visibility:hidden;-webkit-backface-visibility:hidden}
-.face.back{transform:rotateY(180deg);box-shadow:inset -14px 0 18px -14px rgba(0,0,0,.22)}
-.face svg,.page svg,.face canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.face canvas{pointer-events:none}
-.msg{position:absolute;left:12%;right:12%;top:19%;margin:0;font:500 calc(var(--w)*.085)/1.25 Caveat,cursive;color:#4a3036;text-align:center;padding:6px}
-.msg .heart{position:static;display:block;margin:.45em auto 0;width:calc(var(--w)*.12);height:calc(var(--w)*.125)}
-.msg .to{display:block;margin-bottom:.55em;font-size:1.12em;color:#b8466a}
-.msg .sign{display:block;margin-top:.35em;font-size:.82em;color:#7a5a62}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.bob{animation:bob 3.4s ease-in-out infinite}
-.bob2{animation:bob 3s ease-in-out -1.2s infinite}
-.wob{transform-box:fill-box;transform-origin:50% 100%;animation:wob 2.6s ease-in-out infinite}
-.blink{transform-box:fill-box;transform-origin:center;animation:blink 9s ease-in-out infinite}
-.ripple{transform-box:fill-box;transform-origin:center;animation:ripple 4.2s ease-out infinite;opacity:0}
-.shim{animation:shim 3.6s ease-in-out infinite alternate}
-.pulse{transform-box:fill-box;transform-origin:center;animation:pulse 4s ease-in-out infinite}
-@keyframes bob{50%{transform:translateY(2.4px)}}
-@keyframes wob{25%{transform:rotate(-5deg)}75%{transform:rotate(4deg)}}
-@keyframes blink{0%,38%,40.6%,90%,92.4%,93.2%,95.6%,100%{transform:scaleY(1)}39.1%,39.5%,91%,91.4%,94.1%,94.5%{transform:scaleY(.08)}}
-@keyframes ripple{0%{transform:scale(.7);opacity:.75}100%{transform:scale(1.35);opacity:0}}
-@keyframes shim{to{transform:translateX(7px);opacity:.25}}
-@keyframes pulse{50%{transform:scale(1.1);opacity:.7}}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:.01ms!important}.ripple{opacity:.4}}
+body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip;
+  background:radial-gradient(55% 35% at 8% 0%,light-dark(#ffe1ea,#36223b) 0,transparent 70%),radial-gradient(45% 35% at 100% 6%,light-dark(#e3f5ec,#1f312e) 0,transparent 70%),var(--bg)}
+.wrap{max-width:1040px;margin:0 auto;padding:clamp(20px,4vw,40px) max(4vw,16px) 40px}
+h1{margin:0;font:600 clamp(30px,5vw,46px)/1.08 Fredoka,Figtree,sans-serif;letter-spacing:-.01em;text-wrap:balance}
+.lead{margin:8px 0 20px;color:var(--soft);font-size:17px;max-width:62ch}
+button{font:600 16px/1 Figtree,sans-serif;border:0;border-radius:999px;min-height:44px;padding:0 20px;cursor:pointer}
+button:active{transform:translateY(1px)}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.primary{color:var(--pink-ink);background:var(--pink);box-shadow:0 3px 0 light-dark(#e88aab,#b9607f)}
+.primary:hover{filter:brightness(1.04)}
+.lav{color:var(--lav-ink);background:var(--lav)}
+.quiet{color:var(--ink);background:transparent;box-shadow:inset 0 0 0 1.5px var(--line)}
+.quiet:hover,.lav:hover{filter:brightness(.97)}
+
+.timer{display:grid;grid-template-columns:1fr auto;grid-template-areas:"modes modes" "clock actions" "bar bar" "today today";gap:12px 20px;align-items:center;
+  background:var(--card);border:1.5px solid var(--line);border-radius:28px;padding:18px clamp(16px,3vw,26px);margin-bottom:18px;box-shadow:0 6px 0 var(--line)}
+.modes{grid-area:modes;display:flex;flex-wrap:wrap;gap:8px}
+.chip{font-size:14px;min-height:36px;padding:0 14px;color:var(--soft);background:transparent;box-shadow:inset 0 0 0 1.5px var(--line)}
+.chip[aria-pressed=true]{color:var(--mint-ink);background:var(--mint);box-shadow:none}
+.clock{grid-area:clock;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px}
+.time{font:600 clamp(46px,8vw,68px)/1 Fredoka,Figtree,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.phase{color:var(--soft)}
+.timer-actions{grid-area:actions;display:flex;gap:10px}
+.timer-actions .primary{min-width:140px}
+.bar{grid-area:bar;height:10px;border-radius:999px;background:var(--line);overflow:hidden}
+.bar span{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#f7a8c4,#cbb8ff 60%,#a8e3c8);transition:width .3s linear}
+.today{grid-area:today;margin:0;color:var(--soft);font-size:15px;display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.today i{width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffd08a,#f2893a);display:inline-block}
+
+.pond{position:relative;width:100%;aspect-ratio:3/2;border-radius:clamp(18px,3vw,34px);overflow:hidden;cursor:pointer;touch-action:manipulation;background:#8ccbbe}
+.pond canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.pond canvas.flat{background:radial-gradient(80% 80% at 50% 50%,#b3e2d8,#6eaea5)}
+.grain{position:absolute;inset:0;width:100%;height:100%;opacity:.14;mix-blend-mode:multiply;pointer-events:none}
+.fade{position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 22px 16px var(--bg);pointer-events:none}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-top:18px}
+.count{color:var(--soft);margin-left:6px}
+.hint{margin:12px 0 0;color:var(--soft);font-size:15px}
+
+#letter{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--bg);color:var(--ink)}
+#letter::backdrop{background:rgba(45,25,40,.45)}
+#letter iframe{width:100%;height:100%;border:0;display:block}
+#letter .close{position:absolute;top:14px;right:14px;z-index:1;background:var(--card)}
+@media (max-width:640px){
+  .timer{grid-template-columns:1fr;grid-template-areas:"modes" "clock" "actions" "bar" "today"}
+  .timer-actions .primary{flex:1}
+  .lead{font-size:16px}
+  .fade{box-shadow:inset 0 0 14px 10px var(--bg)}
+}
 </style>
 </head>
 <body>
-<header><h1>Click on the card bby</h1></header>
-<main>
-  <div class="tilt" id="tilt">
-    <div class="card" id="card" role="button" tabindex="0" aria-label="Open the card">
-      <div class="shadow"></div>
-      <div class="page">
-        <svg viewBox="0 0 300 420" aria-hidden="true"><rect width="300" height="420" filter="url(#paper)"/></svg>
-        <p class="msg"><span class="to">For my hubby,</span>I'd float anywhere,<br>as long as it's<br>next to you.<svg class="heart" viewBox="128 268 44 46" aria-hidden="true"><path d="M150 284 c-10 -12 -26 -4 -18 10 l18 16 l18 -16 c8 -14 -8 -22 -18 -10z" fill="#ee8aa2" filter="url(#paint)"/></svg><span class="sign">always your baobei</span></p>
-      </div>
-      <div class="cover">
-        <div class="face front"><svg viewBox="0 0 300 420" id="front" role="img" aria-label="Two capybaras chilling side by side in a pond under purple jacaranda trees. The slightly bigger one wears a golden kiwi slice on its head, the other a strawberry."></svg><canvas id="fx"></canvas></div>
-        <div class="face back"><svg viewBox="0 0 300 420" id="back" aria-hidden="true"></svg></div>
-      </div>
-    </div>
-  </div>
-</main>
-<p class="sr" aria-live="polite" id="status"></p>
+<div class="wrap">
+  <h1>Jonny &amp; Ellis's hot spring</h1>
+  <p class="lead">A focus timer for two. While you focus, they cuddle up and doze off. When you're done, they each get a mandarin.</p>
 
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <defs>
-    <filter id="paper" x="0" y="0" width="100%" height="100%">
-      <feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="3" seed="4" result="n"/>
-      <feDiffuseLighting in="n" surfaceScale="1.4" lighting-color="#f7f1ea"><feDistantLight azimuth="235" elevation="62"/></feDiffuseLighting>
-      <feComponentTransfer><feFuncR type="linear" slope=".35" intercept=".65"/><feFuncG type="linear" slope=".35" intercept=".62"/><feFuncB type="linear" slope=".35" intercept=".6"/></feComponentTransfer>
-    </filter>
-    <filter id="paint" x="-4%" y="-4%" width="108%" height="108%">
-      <feTurbulence type="fractalNoise" baseFrequency=".04" numOctaves="2" seed="2" result="w"/>
-      <feDisplacementMap in="SourceGraphic" in2="w" scale="3.5" xChannelSelector="R" yChannelSelector="G" result="d"/>
-      <feTurbulence type="fractalNoise" baseFrequency=".55" numOctaves="3" seed="9" result="g"/>
-      <feDiffuseLighting in="g" surfaceScale="2.2" lighting-color="#fff" result="lit"><feDistantLight azimuth="225" elevation="50"/></feDiffuseLighting>
-      <feComponentTransfer in="lit" result="soft"><feFuncR type="linear" slope=".4" intercept=".66"/><feFuncG type="linear" slope=".4" intercept=".66"/><feFuncB type="linear" slope=".4" intercept=".66"/></feComponentTransfer>
-      <feBlend in="d" in2="soft" mode="multiply" result="m"/>
-      <feComposite in="m" in2="d" operator="in"/>
-    </filter>
-    <filter id="deckle"><feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="2" seed="5"/><feDisplacementMap in="SourceGraphic" scale="10"/></filter>
-    <mask id="edge" maskUnits="userSpaceOnUse" x="0" y="0" width="300" height="420"><rect x="24" y="42" width="252" height="326" rx="6" fill="#fff" filter="url(#deckle)"/></mask>
-    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7c6c4"/><stop offset="1" stop-color="#fde8da"/></linearGradient>
-    <linearGradient id="water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9dad5"/><stop offset="1" stop-color="#5c9cab"/></linearGradient>
-    <radialGradient id="sun"><stop offset="0" stop-color="#fff6e2"/><stop offset=".3" stop-color="#ffe3c4" stop-opacity=".8"/><stop offset="1" stop-color="#ffd8c0" stop-opacity="0"/></radialGradient>
-    <radialGradient id="kiwiFlesh"><stop offset="0" stop-color="#fdf3c8"/><stop offset=".35" stop-color="#f8de6e"/><stop offset="1" stop-color="#e9b62c"/></radialGradient>
-  </defs>
-</svg>
+  <section class="timer" aria-label="Focus timer">
+    <div class="modes">
+      <button type="button" class="chip" data-mode="focus" aria-pressed="true">Focus · 25 min</button>
+      <button type="button" class="chip" data-mode="short" aria-pressed="false">Short break · 5 min</button>
+      <button type="button" class="chip" data-mode="long" aria-pressed="false">Long break · 15 min</button>
+    </div>
+    <div class="clock">
+      <span class="time" id="time" role="timer">25:00</span>
+      <span class="phase" id="phase" aria-live="polite">Ready when you are</span>
+    </div>
+    <div class="timer-actions">
+      <button type="button" id="start" class="primary">Start focus</button>
+      <button type="button" id="reset" class="quiet">Reset</button>
+    </div>
+    <div class="bar" aria-hidden="true"><span id="bar"></span></div>
+    <p class="today" id="today"></p>
+  </section>
+
+  <div class="pond" id="pond">
+    <canvas id="water" aria-hidden="true"></canvas>
+    <canvas id="scene" role="img" aria-label="A steaming hot spring seen from above, ringed with mossy rocks and little flowers. Two capybaras, Jonny and Ellis, soak with their heads above the water among floating petals and mandarins, and a letter rests on a lily pad."></canvas>
+    <svg class="grain" aria-hidden="true"><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" seed="3"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#grain)"/></svg>
+    <div class="fade"></div>
+  </div>
+  <div class="controls">
+    <button id="drop" class="primary" type="button">Drop a mandarin</button>
+    <button id="clear" class="quiet" type="button">Clear the mandarins</button>
+    <button id="letter-open" class="lav" type="button">Open the love letter</button>
+    <span class="count" id="count" aria-live="polite"></span>
+  </div>
+  <p class="hint">Tap the water to drop in a mandarin, tap Jonny or Ellis to stack one on their head, or tap the letter on the lily pad.</p>
+</div>
+
+<dialog id="letter" aria-label="Love letter">
+  <button type="button" id="letter-close" class="quiet close">Back to the spring</button>
+  <iframe id="letter-frame" title="A love card for Jonny"></iframe>
+</dialog>
 
 <script>
 {
-  const f = (n) => n.toFixed(1);
-  const ox = 24, oy = 42; // the painted area sits inside the card's deckled border
-
-  // A gold kiwi cut in half: fuzzy brown rim, gold flesh, pale heart, a ring of seeds.
-  const kiwi = () => {
-    const seeds = Array.from({ length: 14 }, (_, i) => {
-      const a = (i / 14) * Math.PI * 2;
-      return `<ellipse cx="${f(Math.cos(a) * 9)}" cy="${f(Math.sin(a) * 6.5)}" rx="1.5" ry=".9" fill="#2b2014" transform="rotate(${f(a * 57.3)} ${f(Math.cos(a) * 9)} ${f(Math.sin(a) * 6.5)})"/>`;
-    }).join('');
-    return `<ellipse cx="0" cy="3" rx="21" ry="8" fill="#7d5a33"/>
-      <ellipse cx="0" cy="0" rx="21" ry="15" fill="#8a6639" stroke="#a7834f" stroke-width="1.6" stroke-dasharray="1.5 2"/>
-      <ellipse cx="0" cy="0" rx="18" ry="12.6" fill="url(#kiwiFlesh)"/>${seeds}
-      <ellipse cx="0" cy="0" rx="4.5" ry="3" fill="#fff8dc"/>
-      <path d="M-11 -7 q5 -3 10 -3" stroke="#fffbe8" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".8"/>`;
-  };
-
-  const strawberry = () => {
-    const seeds = [[-5, -4], [1, -6], [6, -3], [-7, 2], [0, 1], [6, 3], [-3, 7], [3, 9], [0, 13]].map(([x, y]) =>
-      `<ellipse cx="${x}" cy="${y}" rx=".9" ry="1.4" fill="#ffe08a"/>`).join('');
-    return `<path d="M0 -10 C14 -12 16 2 0 19 C-16 2 -14 -12 0 -10Z" fill="#e23c4e"/>
-      <path d="M-8 -6 C-10 2 -5 10 0 17" stroke="#f26b79" stroke-width="2.4" fill="none" opacity=".6"/>${seeds}
-      <path d="M0 -10 l-9 -3 l5 -1 l-3 -5 l6 3 l1 -6 l2 6 l6 -3 l-3 5 l5 1 l-9 3z" fill="#4f9a45"/>
-      <path d="M0 -15 q1 -5 4 -7" stroke="#3f7d36" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;
-  };
-
-  // One capybara, facing right, its waterline at y = 0. The water is painted over its body.
-  const capy = (eyes) => `
-    <ellipse cx="-34" cy="8" rx="48" ry="30" fill="#8f6137"/>
-    <ellipse cx="2" cy="10" rx="34" ry="20" fill="#9a6a3c"/>
-    <rect x="-30" y="-68" width="64" height="64" rx="27" fill="#a8743f"/>
-    <path d="M-24 -60 q14 -10 36 -8" stroke="#c08c55" stroke-width="5" fill="none" stroke-linecap="round" opacity=".55"/>
-    <ellipse cx="-22" cy="-64" rx="7.5" ry="5.5" fill="#7a4e2a"/><ellipse cx="-22" cy="-64" rx="4" ry="3" fill="#5e3a1e"/>
-    <ellipse cx="16" cy="-69" rx="7.5" ry="5.5" fill="#7a4e2a"/><ellipse cx="16" cy="-69" rx="4" ry="3" fill="#5e3a1e"/>
-    <ellipse cx="16" cy="-22" rx="24" ry="18" fill="#b6824b"/>
-    <rect x="22" y="-38" width="19" height="12" rx="6" fill="#4f321d"/>
-    <ellipse cx="27" cy="-32" rx="1.8" ry="1.3" fill="#2a1a10"/><ellipse cx="36" cy="-32" rx="1.8" ry="1.3" fill="#2a1a10"/>
-    <path d="M31 -26 v5 M31 -21 q-5 4 -10 1 M31 -21 q5 4 9 1" stroke="#4f321d" stroke-width="1.8" fill="none" stroke-linecap="round"/>
-    <ellipse cx="-14" cy="-30" rx="8" ry="4.5" fill="#f08aa5" opacity=".5"/>
-    <path d="M-16 -58 l3 -5 M-6 -61 l3 -5 M4 -61 l3 -5" stroke="#8f6033" stroke-width="1.6" stroke-linecap="round"/>
-    ${eyes}`;
-
-  const closedEyes = `<path d="M-13 -46 q5 4 10 0 M9 -49 q5 4 10 0" stroke="#3a2616" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
-  // Each eye blinks on its own centre, so both close level; the highlight sits wholly inside the dark of the eye.
-  const eye = (x, y) => `<g class="blink"><ellipse cx="${x}" cy="${y}" rx="3.4" ry="3.8" fill="#2a1a10"/><circle cx="${x + 1.1}" cy="${y - 1.3}" r="1.1" fill="#fff"/></g>`;
-  const sleepyEyes = `${eye(-8, -46)}${eye(14, -49)}`;
-
-  const tree = (x, y, r, color) => `<rect x="${x - 3}" y="${y}" width="6" height="${r + 8}" fill="#7a5a44"/>
-    <circle cx="${x}" cy="${y}" r="${r}" fill="${color}"/><circle cx="${x - r * 0.45}" cy="${y + r * 0.3}" r="${r * 0.65}" fill="${color}"/><circle cx="${x + r * 0.5}" cy="${y + r * 0.25}" r="${r * 0.6}" fill="${color}"/>`;
-
-  // A jacaranda: a dark trunk forking into thin branches under a wide, flat-topped purple canopy.
-  const jacaranda = (x, y, r) => {
-    const blobs = [[-0.95, 0.15, 0.5], [-0.5, -0.2, 0.62], [0.05, -0.32, 0.68], [0.58, -0.16, 0.6], [0.98, 0.14, 0.48], [0, 0.08, 0.6]];
-    const shades = ['#9a7fd6', '#a98de0', '#8d71ca'];
-    const flowers = Array.from({ length: 22 }, (_, i) => {
-      const a = i * 2.39996, d = Math.sqrt(i / 22);
-      return `<circle cx="${f(x + Math.cos(a) * d * r * 1.15)}" cy="${f(y - r * 0.1 + Math.sin(a) * d * r * 0.42)}" r="${i % 3 ? 2.2 : 3}" fill="${i % 4 ? '#d3c1f4' : '#7c62bb'}"/>`;
-    }).join('');
-    return `<path d="M${x} ${y + r + 12} C${x - 1} ${y + r * 0.6} ${x} ${y + r * 0.5} ${x} ${y + r * 0.35}" stroke="#4e3b2f" stroke-width="5" fill="none" stroke-linecap="round"/>
-      <path d="M${x} ${y + r * 0.4} C${x - r * 0.2} ${y + r * 0.2} ${x - r * 0.45} ${y + r * 0.1} ${x - r * 0.75} ${y} M${x} ${y + r * 0.4} C${x + r * 0.25} ${y + r * 0.15} ${x + r * 0.5} ${y + r * 0.05} ${x + r * 0.8} ${y - 2} M${x} ${y + r * 0.35} L${x + 2} ${y - r * 0.15}" stroke="#4e3b2f" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-      ${blobs.map(([dx, dy, s], i) => `<ellipse cx="${f(x + dx * r)}" cy="${f(y + dy * r)}" rx="${f(s * r)}" ry="${f(s * r * 0.72)}" fill="${shades[i % 3]}"/>`).join('')}
-      ${flowers}`;
-  };
-
-  const lily = (x, y, s, flower) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 0 L14 -3 A16 7 0 1 1 13 3 Z" fill="#5f9a52"/><path d="M-12 0 q10 -3 22 -1" stroke="#7db56b" stroke-width="1.4" fill="none"/>
-    ${flower ? `<g transform="translate(-2 -4)">${[-50, -20, 20, 50, 0].map((a) => `<ellipse cx="0" cy="-6" rx="3.4" ry="8" fill="${a ? '#f6b2c4' : '#fbd3de'}" transform="rotate(${a})"/>`).join('')}<circle cx="0" cy="-4" r="2.4" fill="#f7d25a"/></g>` : ''}</g>`;
-
-  const reeds = (x, dir) => Array.from({ length: 5 }, (_, i) => {
-    const bx = x + i * 4 * dir, top = 214 + (i % 3) * 12;
-    return `<path d="M${bx} 330 Q${bx + dir * 3} 270 ${bx + dir * (i % 2 ? 6 : -2)} ${top}" stroke="#5c8c48" stroke-width="2.2" fill="none"/>` +
-      (i % 2 ? `<rect x="${bx + dir * 4}" y="${top + 4}" width="4" height="14" rx="2" fill="#7a4e2a"/>` : '');
-  }).join('');
-
-  const base = `<rect width="252" height="200" fill="url(#sky)"/>
-    <g fill="#fff4f2" opacity=".9"><path d="M30 64 q4 -12 16 -8 q6 -10 18 -3 q12 -3 12 11z"/><path d="M128 96 q3 -9 12 -6 q5 -8 14 -2 q9 -2 9 8z"/><path d="M88 40 q2 -7 9 -5 q4 -6 11 -2 q7 -1 7 7z"/></g>
-    <path d="M0 150 Q60 112 130 140 T252 128 V200 H0Z" fill="#cfe2b6"/><path d="M0 166 Q90 138 170 160 T252 152 V200 H0Z" fill="#acd096"/>
-    ${tree(22, 140, 24, '#82b075')}${jacaranda(62, 120, 26)}${jacaranda(206, 114, 30)}${tree(244, 150, 20, '#79a86c')}
-    <path d="M0 178 Q126 166 252 176 V190 H0Z" fill="#94c483"/>
-    <rect y="186" width="252" height="140" fill="url(#water)"/>
-    <ellipse cx="62" cy="200" rx="30" ry="6" fill="#b9a2e6" opacity=".45"/><ellipse cx="206" cy="198" rx="34" ry="6" fill="#b9a2e6" opacity=".45"/>
-    <ellipse cx="22" cy="200" rx="22" ry="5" fill="#8ab97d" opacity=".4"/>
-    ${lily(40, 214, 0.8, false)}${lily(214, 220, 0.7, true)}`;
-
-  const front = `${reeds(6, 1)}${reeds(246, -1)}
-    ${lily(28, 300, 1.1, true)}${lily(226, 304, 1, false)}${lily(134, 314, 0.8, false)}`;
-
-  const live = `<circle class="pulse" cx="200" cy="56" r="34" fill="url(#sun)"/>
-    ${[0, 2.1].map((d) => `<ellipse class="ripple" style="animation-delay:-${d}s" cx="86" cy="251" rx="68" ry="9" fill="none" stroke="#e9f7f5" stroke-width="1.6"/>`).join('')}
-    ${[1, 3.1].map((d) => `<ellipse class="ripple" style="animation-delay:-${d}s" cx="190" cy="253" rx="58" ry="8" fill="none" stroke="#e9f7f5" stroke-width="1.4"/>`).join('')}
-    <!-- The paint filter sits outside each capybara's size and mirror, so both get the same brush texture at the card's scale. -->
-    <g class="bob"><g filter="url(#paint)"><g transform="translate(86 250) scale(1.28)">${capy(closedEyes)}<g transform="translate(1 -77) rotate(-8)">${kiwi()}</g></g></g></g>
-    <g class="bob2"><g filter="url(#paint)"><g transform="translate(190 251) scale(-1.12 1.12)">${capy(sleepyEyes)}<g transform="translate(2 -80) scale(-1.25 1.25)"><g class="wob">${strawberry()}</g></g></g></g></g>
-    <path d="M0 248 Q40 244 80 249 T160 250 T252 247 V326 H0Z" fill="url(#water)" opacity=".8"/>
-    <path d="M14 249 Q60 245 110 250 M150 252 Q200 247 240 250" stroke="#e9f7f5" stroke-width="1.6" fill="none" opacity=".7"/>
-    ${[[30, 272, 26], [150, 282, 34], [80, 298, 20], [200, 288, 22], [110, 268, 16]].map(([x, y, w], i) =>
-      `<path class="shim" style="animation-delay:-${i * 0.7}s" d="M${x} ${y} h${w}" stroke="#eefaf8" stroke-width="2" stroke-linecap="round" opacity=".55"/>`).join('')}
-    <g filter="url(#paint)">${front}</g>`;
-
-  const inside = `<g filter="url(#paint)">
-    <g transform="translate(122 196) rotate(-10) scale(2.2)">${kiwi()}</g>
-    <g transform="translate(182 212) rotate(12) scale(2)">${strawberry()}</g></g>`;
-
-  const $ = (id) => document.getElementById(id);
-  const card = $('card'), tilt = $('tilt'), canvas = $('fx'), ctx = canvas.getContext('2d');
+  // Everything in the spring is laid out in a fixed 900 x 600 "pond space" and scaled to the screen.
+  const VW = 900, VH = 600;
+  const pond = document.getElementById('pond');
+  const water = document.getElementById('water');
+  const scene = document.getElementById('scene');
+  const ctx = scene.getContext('2d');
+  const countEl = document.getElementById('count');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const TAU = Math.PI * 2;
+  let seed = 7;
+  const srnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-  $('front').innerHTML = `<rect width="300" height="420" filter="url(#paper)"/>
-    <g mask="url(#edge)"><g transform="translate(${ox} ${oy})"><g filter="url(#paint)">${base}</g>${live}</g></g>`;
-  $('back').innerHTML = `<rect width="300" height="420" filter="url(#paper)"/>${inside}`;
-
-  let open = false;
-  const setOpen = (next) => {
-    open = next;
-    document.body.classList.toggle('is-open', open);
-    card.setAttribute('aria-label', open ? 'Close the card' : 'Open the card');
-    $('status').textContent = open ? 'Card open' : 'Card closed';
+  const ellipse = (c, x, y, rx, ry, rot = 0) => { c.beginPath(); c.ellipse(x, y, rx, ry, rot, 0, TAU); };
+  const rrect = (c, x, y, w, h, r) => {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
   };
-  card.addEventListener('click', () => setOpen(!open));
-  card.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter' && e.key !== ' ') return;
-    e.preventDefault();
-    setOpen(!open);
+  const heartPath = (c, x, y, s) => {
+    c.beginPath();
+    c.moveTo(x, y + s * 0.35);
+    c.bezierCurveTo(x - s * 1.1, y - s * 0.5, x - s * 0.45, y - s * 1.2, x, y - s * 0.55);
+    c.bezierCurveTo(x + s * 0.45, y - s * 1.2, x + s * 1.1, y - s * 0.5, x, y + s * 0.35);
+  };
+
+  // ---------- The water floor: pebbles, dancing sunlight and ripples, drawn on the GPU ----------
+  const FRAG = `
+    precision highp float;
+    uniform vec2 uRes; uniform float uTime; uniform vec4 uRip[8]; uniform vec3 uTint; uniform float uSun;
+    // A sine-free hash stays smooth at the fine scales the sand and glints use.
+    float hash(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
+    float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+      return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+    vec3 pebbles(vec2 p){vec2 n=floor(p),f=fract(p);float d1=8.,d2=8.;float id=0.;
+      for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 g=vec2(float(i),float(j));
+        vec2 o=vec2(hash(n+g),hash(n+g+19.1));vec2 r=g+o-f;float d=dot(r,r);
+        if(d<d1){d2=d1;d1=d;id=hash(n+g+7.3);}else if(d<d2){d2=d;}}
+      return vec3(sqrt(d1),sqrt(d2),id);}
+    float caustic(vec2 p,float t){vec2 i=p;float c=1.;float k=.005;
+      for(int n=0;n<4;n++){float tt=t*(1.-(3.5/float(n+1)));
+        i=p+vec2(cos(tt-i.x)+sin(tt+i.y),sin(tt-i.y)+cos(tt+i.x));
+        c+=1./length(vec2(p.x/(sin(i.x+tt)/k),p.y/(cos(i.y+tt)/k)));}
+      c/=4.;c=1.17-pow(c,1.4);return pow(abs(c),8.);}
+    float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<3;i++){v+=a*noise(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return v;}
+    // The water's surface: two slow layers of gentle swell drifting different ways.
+    float surf(vec2 p,float t){return fbm(p*2.6+vec2(t*.13,t*.07))+.5*fbm(p*4.8-vec2(t*.09,-t*.16));}
+    void main(){
+      vec2 uv=gl_FragCoord.xy/uRes; uv.y=1.-uv.y;
+      float asp=uRes.x/uRes.y; vec2 q=vec2(uv.x*asp,uv.y);
+      // Distance in from the rocks: shallow at the edge, deepest in the middle.
+      float edge=min(min(uv.x,1.-uv.x)*asp,min(uv.y,1.-uv.y));
+      float depth=smoothstep(.06,.42,edge);
+      vec2 e=vec2(.004,0.);
+      vec2 slope=vec2(surf(q+e.xy,uTime)-surf(q-e.xy,uTime),surf(q+e.yx,uTime)-surf(q-e.yx,uTime))/(2.*e.x);
+      vec2 off=vec2(0.); float ring=0.;
+      for(int k=0;k<8;k++){vec4 r=uRip[k]; if(r.w<=0.) continue;
+        float age=uTime-r.z; if(age<0.||age>3.) continue;
+        vec2 d=q-vec2(r.x*asp,r.y); float dist=length(d); float rad=age*.22;
+        float w=sin((dist-rad)*70.)*exp(-abs(dist-rad)*26.)*exp(-age*1.3)*r.w;
+        off+=normalize(d+1e-4)*w*.012; ring+=w;}
+      // Looking through moving water bends the floor, more where it's deeper.
+      off+=slope*.0011*(.35+depth);
+      off.x+=ring*.004;
+      vec2 fq=q+off;
+      vec3 pb=pebbles(fq*11.);
+      float seam=smoothstep(0.,.16,pb.y-pb.x);
+      // Rounded pebbles in soft pastel stone: lit on top, darker toward the gaps, with fine sand between.
+      float dome=1.-smoothstep(.0,.75,pb.x);
+      vec3 stone=mix(vec3(.58,.56,.62),vec3(.80,.74,.70),pb.z)*(.78+.3*dome);
+      vec3 sand=vec3(.66,.64,.62)*(.85+.3*noise(fq*160.));
+      vec3 floorC=mix(sand,stone,seam)*(.9+.12*noise(fq*38.));
+      // Caustics, split slightly by colour the way real light is, softer in the deep middle.
+      float t1=uTime*.42+23.,t2=uTime*.35+7.;
+      vec2 cq=fq*6.2831;
+      vec3 cs=vec3(caustic(cq*1.1-250.+.012,t1),caustic(cq*1.1-250.,t1),caustic(cq*1.1-250.-.012,t1))*.8
+             +caustic(cq*1.8-170.,t2)*.35;
+      vec3 col=floorC+vec3(1.,.97,.9)*cs*.6*uSun*(1.-.45*depth);
+      // The milky spring water: pale mint at the edge, deeper aqua and cloudier in the middle.
+      vec3 shallowW=vec3(.72,.92,.88), deepW=vec3(.42,.73,.75);
+      col=mix(col,mix(shallowW,deepW,depth),.34+.34*depth);
+      col*=.95+.1*fbm(fq*2.4+uTime*.03);
+      // Wet, shaded water tucked under the rocks.
+      col*=mix(.66,1.,smoothstep(.03,.12,edge));
+      // The sky caught on the surface: a soft sheen, then small bright glints where the swell faces the sun.
+      vec3 N=normalize(vec3(-slope*.035,1.));
+      vec3 H=normalize(normalize(vec3(-.45,.55,1.))+vec3(0.,0.,1.));
+      float spec=pow(max(dot(N,H),0.),180.);
+      float sheen=smoothstep(.0,.06,1.-N.z);
+      col+=vec3(.92,.96,1.)*sheen*.07;
+      col+=vec3(1.,.98,.94)*spec*.8*uSun;
+      col+=vec3(.95,1.,1.)*ring*.07;
+      col*=uTint;
+      float vig=smoothstep(.95,.3,length((uv-.5)*vec2(1.1,1.3)));
+      col*=mix(.82,1.,vig);
+      gl_FragColor=vec4(col,1.);
+    }`;
+
+  let gl = null, uRes, uTime, uRip, uTint, uSun, flatDim = '';
+  try {
+    gl = water.getContext('webgl', { antialias: false });
+    if (!gl) throw new Error('WebGL is not available');
+    const compile = (type, src) => {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || 'shader failed');
+      return s;
+    };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, compile(gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}'));
+    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog) || 'link failed');
+    gl.useProgram(prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(prog, 'p');
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    uRes = gl.getUniformLocation(prog, 'uRes');
+    uTime = gl.getUniformLocation(prog, 'uTime');
+    uRip = gl.getUniformLocation(prog, 'uRip');
+    uTint = gl.getUniformLocation(prog, 'uTint');
+    uSun = gl.getUniformLocation(prog, 'uSun');
+  } catch (err) {
+    // A plain painted floor stands in when the GPU can't draw the water.
+    console.warn('Hot spring water shader unavailable:', err);
+    gl = null;
+    water.classList.add('flat');
+  }
+
+  // ---------- Pre-drawn soft shapes ----------
+  const sprite = (size, stops) => {
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    stops.forEach(([o, col]) => grad.addColorStop(o, col));
+    g.fillStyle = grad;
+    g.fillRect(0, 0, size, size);
+    return c;
+  };
+  const shadowSprite = sprite(128, [[0, 'rgba(40,40,70,.36)'], [.55, 'rgba(40,40,70,.17)'], [1, 'rgba(40,40,70,0)']]);
+  const steamSprite = sprite(128, [[0, 'rgba(255,255,255,.55)'], [.45, 'rgba(255,255,255,.2)'], [1, 'rgba(255,255,255,0)']]);
+  const glowSprite = sprite(256, [[0, 'rgba(255,206,150,.8)'], [.3, 'rgba(255,170,140,.32)'], [1, 'rgba(255,150,150,0)']]);
+  const flySprite = sprite(64, [[0, 'rgba(255,252,200,1)'], [.22, 'rgba(236,255,150,.65)'], [1, 'rgba(210,255,120,0)']]);
+  const softShadow = (x, y, rx, ry, a = 1) => {
+    ctx.globalAlpha = a;
+    ctx.drawImage(shadowSprite, x - rx, y - ry, rx * 2, ry * 2);
+    ctx.globalAlpha = 1;
+  };
+  const flower = (c, x, y, r, color) => {
+    c.fillStyle = color;
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * TAU;
+      ellipse(c, x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.62, r * 0.5, r * 0.36, a);
+      c.fill();
+    }
+    c.fillStyle = '#ffd86b';
+    ellipse(c, x, y, r * 0.3, r * 0.3);
+    c.fill();
+  };
+
+  // ---------- The rock ring, lanterns, bamboo spout, bucket and towel: drawn once per size ----------
+  const rim = document.createElement('canvas');
+  const SPOUT = { x: 168, y: 86 };
+  const LANTERNS = [{ x: 792, y: 62 }, { x: 42, y: 300 }, { x: 560, y: 566 }];
+  const FLOWER_COLORS = ['#ffb3cb', '#d9c8ff', '#fff2b0', '#ffffff', '#ffc9b5'];
+  const buildRim = () => {
+    rim.width = scene.width;
+    rim.height = scene.height;
+    const r = rim.getContext('2d');
+    r.setTransform(rim.width / VW, 0, 0, rim.height / VH, 0, 0);
+    seed = 7;
+    const edges = [[0, 0, VW, 0], [VW, 0, VW, VH], [VW, VH, 0, VH], [0, VH, 0, 0]];
+    const stones = [];
+    for (const [x0, y0, x1, y1] of edges) {
+      const len = Math.hypot(x1 - x0, y1 - y0), nx = -(y1 - y0) / len, ny = (x1 - x0) / len;
+      for (let d = 0; d < len; d += 46 + srnd() * 26) {
+        const t = d / len, rr = 32 + srnd() * 26, inset = rr * (0.12 + srnd() * 0.32);
+        stones.push({ x: x0 + (x1 - x0) * t + nx * inset, y: y0 + (y1 - y0) * t + ny * inset, rx: rr * (1 + srnd() * 0.35), ry: rr * (0.78 + srnd() * 0.25), rot: srnd() * Math.PI, nx, ny, moss: srnd() < 0.45, flowers: srnd() < 0.35, tone: srnd() });
+      }
+    }
+    for (const s of stones) {
+      r.globalAlpha = 0.9;
+      r.drawImage(shadowSprite, s.x + s.nx * 14 + 6 - s.rx * 1.2, s.y + s.ny * 14 + 8 - s.ry * 1.2, s.rx * 2.4, s.ry * 2.4);
+    }
+    r.globalAlpha = 1;
+    for (const s of stones) {
+      // Soft stones with a hint of lavender and warm pink.
+      const g = r.createLinearGradient(s.x - s.rx, s.y - s.ry, s.x + s.rx, s.y + s.ry);
+      const base = 166 + s.tone * 26;
+      g.addColorStop(0, `rgb(${base + 26},${base + 20},${base + 30})`);
+      g.addColorStop(1, `rgb(${base - 46},${base - 52},${base - 36})`);
+      r.fillStyle = g;
+      ellipse(r, s.x, s.y, s.rx, s.ry, s.rot);
+      r.fill();
+      r.fillStyle = 'rgba(255,255,255,.2)';
+      ellipse(r, s.x - s.rx * 0.25, s.y - s.ry * 0.3, s.rx * 0.45, s.ry * 0.28, s.rot);
+      r.fill();
+      if (s.moss) {
+        for (let i = 0; i < 7; i++) {
+          r.fillStyle = i % 2 ? '#a7d391' : '#8fc07e';
+          ellipse(r, s.x - s.rx * 0.2 + (srnd() - 0.5) * s.rx * 0.8, s.y - s.ry * 0.25 + (srnd() - 0.5) * s.ry * 0.6, 5 + srnd() * 6, 4 + srnd() * 4);
+          r.fill();
+        }
+      }
+      if (s.flowers) {
+        const n = 2 + Math.floor(srnd() * 3);
+        for (let i = 0; i < n; i++) {
+          flower(r, s.x + (srnd() - 0.5) * s.rx, s.y + (srnd() - 0.5) * s.ry * 0.8, 4 + srnd() * 2.5, FLOWER_COLORS[Math.floor(srnd() * FLOWER_COLORS.length)]);
+        }
+      }
+    }
+    // Stone lanterns seen from above: a square roof with ridges and a knob on top.
+    for (const L of LANTERNS) {
+      r.drawImage(shadowSprite, L.x - 24, L.y - 20, 64, 64);
+      r.save();
+      r.translate(L.x, L.y); r.rotate(0.32);
+      r.fillStyle = '#b9b0b8'; rrect(r, -21, -21, 42, 42, 7); r.fill();
+      r.fillStyle = 'rgba(255,255,255,.22)';
+      r.beginPath(); r.moveTo(-21, -21); r.lineTo(21, -21); r.lineTo(0, 0); r.closePath(); r.fill();
+      r.strokeStyle = 'rgba(70,50,70,.18)'; r.lineWidth = 2;
+      r.beginPath(); r.moveTo(-19, -19); r.lineTo(19, 19); r.moveTo(19, -19); r.lineTo(-19, 19); r.stroke();
+      r.fillStyle = '#d6ccd4'; ellipse(r, 0, 0, 7, 7); r.fill();
+      r.restore();
+    }
+    // Bamboo spout coming in over the rocks at the top left.
+    r.lineCap = 'round';
+    r.strokeStyle = 'rgba(40,40,70,.2)';
+    r.lineWidth = 26;
+    r.beginPath(); r.moveTo(-10, 18); r.lineTo(SPOUT.x - 8, SPOUT.y - 10); r.stroke();
+    r.strokeStyle = '#a3d488';
+    r.lineWidth = 22;
+    r.beginPath(); r.moveTo(-16, 4); r.lineTo(SPOUT.x - 14, SPOUT.y - 22); r.stroke();
+    r.strokeStyle = 'rgba(255,255,255,.3)';
+    r.lineWidth = 5;
+    r.beginPath(); r.moveTo(-12, -1); r.lineTo(SPOUT.x - 18, SPOUT.y - 29); r.stroke();
+    r.strokeStyle = '#7fb766';
+    r.lineWidth = 3;
+    for (const t of [0.3, 0.65]) {
+      const x = -16 + (SPOUT.x + 2) * t, y = 4 + (SPOUT.y - 26) * t;
+      r.beginPath(); r.moveTo(x - 4, y - 11); r.lineTo(x + 4, y + 11); r.stroke();
+    }
+    r.fillStyle = '#5f8f4a';
+    ellipse(r, SPOUT.x - 14, SPOUT.y - 22, 8, 10, -0.5);
+    r.fill();
+    // A little honey-wood bucket, bottom right.
+    r.drawImage(shadowSprite, 772, 512, 96, 80);
+    r.fillStyle = '#e2b07a';
+    ellipse(r, 812, 548, 36, 32); r.fill();
+    r.fillStyle = '#f2cd9c';
+    ellipse(r, 812, 548, 28, 24); r.fill();
+    r.strokeStyle = '#c98f5a'; r.lineWidth = 4;
+    ellipse(r, 812, 548, 35, 31); r.stroke();
+    r.fillStyle = 'rgba(150,215,200,.75)';
+    ellipse(r, 812, 549, 22, 18); r.fill();
+    // A folded pink towel with polka dots, bottom left.
+    r.save();
+    r.translate(84, 548); r.rotate(-0.18);
+    r.drawImage(shadowSprite, -46, -26, 104, 70);
+    r.fillStyle = '#ffc4d6'; rrect(r, -40, -24, 84, 50, 9); r.fill();
+    r.fillStyle = '#fff6f8';
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { ellipse(r, -30 + i * 21 + (j % 2) * 10, -14 + j * 15, 3.2, 3.2); r.fill(); }
+    r.strokeStyle = 'rgba(160,70,100,.14)'; r.lineWidth = 2; rrect(r, -40, -24, 84, 50, 9); r.stroke();
+    r.restore();
+  };
+
+  // ---------- Jonny, Ellis and the things floating around them ----------
+  const capys = [
+    { name: 'Jonny', tag: '#d6c8ff', tagInk: '#3d2f6b', x: 350, y: 320, a: 0.15, k: 1.6, eyes: 'closed', phase: 0.3, vx: 0, vy: 0, goal: null, wander: null, nextWander: 0, happy: 0, stack: [], squish: 0, toppleAt: 0, snug: false, zAt: 0 },
+    { name: 'Ellis', tag: '#ffc2d5', tagInk: '#5a1d39', x: 560, y: 290, a: Math.PI - 0.2, k: 1.4, eyes: 'open', phase: 2.1, vx: 0, vy: 0, goal: null, wander: null, nextWander: 0, happy: 0, stack: [], squish: 0, toppleAt: 0, snug: false, zAt: 1.1 },
+  ];
+  const MAX_STACK = 3;
+  // Once nobody has dropped a mandarin for this long, the two drift together and cuddle.
+  const CUDDLE_AFTER = 12;
+  // Worked out from the drawn sizes: at this gap and tilt their heads touch cheek to cheek
+  // while their bodies fan out behind them without overlapping.
+  const CUDDLE_GAP = 92;
+  const CUDDLE_TILT = 0.5;
+  let lastTouch = 0;
+  let cuddle = null;
+  const BOUNDS = { x0: 160, x1: 740, y0: 150, y1: 450 };
+  const LETTER = { x: 716, y: 178, r: 44 };
+  let mandarins = [];
+  const PETAL_COLORS = ['#ffb7cd', '#ffd3e0', '#dccbff', '#fff4f8'];
+  const blossoms = Array.from({ length: 7 }, (_, i) => ({ x: rand(140, 760), y: rand(130, 470), rot: rand(0, TAU), vr: rand(-0.3, 0.3), size: rand(9, 13), color: PETAL_COLORS[i % PETAL_COLORS.length] }));
+  const steam = Array.from({ length: 22 }, () => newPuff(true));
+  let hearts = [], drops = [], ripples = [], zs = [];
+  const flies = Array.from({ length: 16 }, () => ({ x: rand(120, 780), y: rand(110, 490), phase: rand(0, TAU), speed: rand(0.2, 0.5) }));
+  // Pond units per screen pixel, so the name tags stay readable at any size.
+  let pondPerPx = 1;
+
+  // ---------- Light: follows the real clock ----------
+  const LIGHTS = {
+    morning: { tint: [1, 0.95, 0.9], sun: 0.85, veil: [255, 196, 180, 0.08], glow: 0, flies: 0 },
+    day: { tint: [1, 1, 1], sun: 1, veil: [255, 255, 255, 0], glow: 0, flies: 0 },
+    sunset: { tint: [1.26, 0.92, 0.8], sun: 0.8, veil: [246, 140, 120, 0.16], glow: 0.55, flies: 0.3 },
+    night: { tint: [0.4, 0.4, 0.66], sun: 0.3, veil: [34, 24, 70, 0.52], glow: 1, flies: 1 },
+  };
+  // The hour each light is at its fullest; in between, the light blends from one to the next.
+  const DAY = [[0, 'night'], [5, 'night'], [7, 'morning'], [10, 'day'], [16.5, 'day'], [18.5, 'sunset'], [20, 'night'], [24, 'night']];
+  const mixLight = (a, b, f) => {
+    const mix = (x, y) => x + (y - x) * f;
+    return { tint: a.tint.map((v, i) => mix(v, b.tint[i])), sun: mix(a.sun, b.sun), veil: a.veil.map((v, i) => mix(v, b.veil[i])), glow: mix(a.glow, b.glow), flies: mix(a.flies, b.flies) };
+  };
+  const clockLight = () => {
+    const d = new Date(), h = d.getHours() + d.getMinutes() / 60;
+    for (let i = 0; i < DAY.length - 1; i++) {
+      const [h0, k0] = DAY[i], [h1, k1] = DAY[i + 1];
+      if (h >= h0 && h < h1) {
+        const f = (h - h0) / (h1 - h0);
+        return mixLight(LIGHTS[k0], LIGHTS[k1], f * f * (3 - 2 * f));
+      }
+    }
+    return LIGHTS.night;
+  };
+  // Adding ?light=night (or morning, day, sunset) to the address previews that time of day.
+  const preview = LIGHTS[new URLSearchParams(location.search).get('light')];
+  const targetLight = () => preview || clockLight();
+  let light = targetLight(), goalLight = light, nextLightCheck = 0;
+
+  function newPuff(anyAge) {
+    const life = rand(7, 12);
+    return { x: rand(80, 820), y: rand(120, 560), r: rand(70, 130), vx: rand(4, 10), vy: rand(-12, -6), life, age: anyAge ? rand(0, life) : 0 };
+  }
+
+  const addRipple = (x, y, s, t) => {
+    ripples.push({ x, y, s, t });
+    if (ripples.length > 8) ripples.shift();
+  };
+
+  // ---------- The focus timer ----------
+  const MODES = {
+    focus: { minutes: 25, label: 'Focus', start: 'Start focus', idle: 'Ready when you are', running: 'Shh, Jonny and Ellis are napping' },
+    short: { minutes: 5, label: 'Short break', start: 'Start break', idle: 'Time for a little break', running: 'Break time: play with them' },
+    long: { minutes: 15, label: 'Long break', start: 'Start break', idle: 'Time for a long break', running: 'Long break: stretch and play' },
+  };
+  const timer = { mode: 'focus', running: false, endsAt: 0, left: MODES.focus.minutes * 60000 };
+  const fullTime = () => MODES[timer.mode].minutes * 60000;
+  // The capybaras nap through a focus session, and only then.
+  const napping = () => timer.mode === 'focus' && timer.running;
+
+  const timeEl = document.getElementById('time');
+  const phaseEl = document.getElementById('phase');
+  const startBtn = document.getElementById('start');
+  const barEl = document.getElementById('bar');
+  const todayEl = document.getElementById('today');
+  const chips = [...document.querySelectorAll('.chip')];
+  const BASE_TITLE = document.title;
+
+  // Today's finished focus sessions are kept on this device. If the browser blocks storage
+  // (private mode, a sandboxed frame), the count still works for this visit.
+  const TODAY_KEY = 'jonny-ellis-focus';
+  let todayCount = 0;
+  const readToday = () => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(TODAY_KEY) || 'null');
+      todayCount = saved && saved.day === new Date().toDateString() ? saved.count : 0;
+    } catch (err) {
+      console.info('Focus count is not saved on this device:', err.message);
+    }
+  };
+  const saveToday = () => {
+    try {
+      localStorage.setItem(TODAY_KEY, JSON.stringify({ day: new Date().toDateString(), count: todayCount }));
+    } catch (err) {
+      console.info('Focus count is not saved on this device:', err.message);
+    }
+  };
+  const renderToday = () => {
+    todayEl.textContent = todayCount === 0 ? 'No focus sessions yet today' : `${todayCount} focus session${todayCount === 1 ? '' : 's'} today`;
+    for (let i = 0; i < Math.min(todayCount, 12); i++) todayEl.appendChild(document.createElement('i'));
+  };
+
+  const clockText = (ms) => {
+    const s = Math.ceil(ms / 1000);
+    return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  };
+  const renderTimer = () => {
+    const full = fullTime();
+    timeEl.textContent = clockText(timer.left);
+    barEl.style.width = `${((1 - timer.left / full) * 100).toFixed(2)}%`;
+    startBtn.textContent = timer.running ? 'Pause' : timer.left < full ? 'Resume' : MODES[timer.mode].start;
+    document.title = timer.running ? `${clockText(timer.left)} · ${MODES[timer.mode].label} · Jonny & Ellis` : BASE_TITLE;
+    chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.mode === timer.mode)));
+  };
+  const setMode = (mode, message) => {
+    timer.mode = mode;
+    timer.running = false;
+    timer.left = fullTime();
+    phaseEl.textContent = message || MODES[mode].idle;
+    renderTimer();
+  };
+
+  // A soft three-note chime, made on the spot so there's nothing to download.
+  let audio = null;
+  const wakeAudio = () => {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!audio && AC) audio = new AC();
+    if (audio && audio.state === 'suspended') audio.resume();
+  };
+  const chime = () => {
+    if (!audio) return;
+    const t0 = audio.currentTime;
+    [659.25, 783.99, 1046.5].forEach((f, i) => {
+      const o = audio.createOscillator(), g = audio.createGain(), at = t0 + i * 0.2;
+      o.type = 'sine';
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0, at);
+      g.gain.linearRampToValueAtTime(0.16, at + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, at + 1.3);
+      o.connect(g).connect(audio.destination);
+      o.start(at);
+      o.stop(at + 1.4);
+    });
+  };
+
+  const finish = () => {
+    chime();
+    if (timer.mode === 'focus') {
+      todayCount += 1;
+      saveToday();
+      renderToday();
+      rewardCapys();
+      const long = todayCount % 4 === 0;
+      setMode(long ? 'long' : 'short', `Focus done! Jonny and Ellis each got a mandarin. Time for a ${long ? 'long' : 'short'} break.`);
+    } else {
+      setMode('focus', "Break's over. Ready to focus again?");
+    }
+    document.title = `Done! · ${BASE_TITLE}`;
+  };
+  const tick = () => {
+    if (!timer.running) return;
+    timer.left = Math.max(0, timer.endsAt - Date.now());
+    if (timer.left === 0) finish();
+    else renderTimer();
+  };
+
+  startBtn.addEventListener('click', () => {
+    wakeAudio();
+    if (timer.running) {
+      timer.left = Math.max(0, timer.endsAt - Date.now());
+      timer.running = false;
+      phaseEl.textContent = 'Paused';
+    } else {
+      timer.endsAt = Date.now() + timer.left;
+      timer.running = true;
+      phaseEl.textContent = MODES[timer.mode].running;
+    }
+    renderTimer();
+    if (reduce) draw(now());
+  });
+  document.getElementById('reset').addEventListener('click', () => {
+    setMode(timer.mode);
+    if (reduce) draw(now());
+  });
+  chips.forEach((chip) => chip.addEventListener('click', () => {
+    setMode(chip.dataset.mode);
+    if (reduce) draw(now());
+  }));
+  setInterval(tick, 250);
+
+  // ---------- Mandarins in the water, and on heads ----------
+  const updateCount = () => {
+    const n = mandarins.filter((m) => !m.leaving).length;
+    const parts = [n === 0 ? 'No mandarins floating' : `${n} mandarin${n === 1 ? '' : 's'} floating`];
+    for (const c of capys) {
+      if (c.stack.length) parts.push(`${c.name} is balancing ${c.stack.length}${c.stack.length === MAX_STACK ? '!' : ''}`);
+    }
+    countEl.textContent = parts.join(' · ');
+  };
+
+  const addMandarin = (x, y, drop, t) => {
+    const m = { x, y, vx: 0, vy: 0, bob: rand(0, TAU), rot: rand(0, TAU), drop: reduce ? 1 : drop, alpha: 1, leaving: false };
+    mandarins.push(m);
+    const floating = mandarins.filter((o) => !o.leaving);
+    if (floating.length > 7) floating[0].leaving = true;
+    if (reduce) addRipple(x, y, 1, t);
+    return m;
+  };
+
+  const dropMandarin = (x, y, t) => {
+    const m = addMandarin(x, y, 0, t);
+    // Both notice, unless they're napping through a focus session; whoever gets there first is delighted.
+    if (!napping()) {
+      for (const c of capys) c.goal = m;
+      lastTouch = t;
+    }
+    updateCount();
+  };
+
+  const headPoint = (c) => ({ x: c.x + Math.cos(c.a) * 10 * c.k, y: c.y + Math.sin(c.a) * 10 * c.k });
+  const capyAt = (p) => capys.find((c) => {
+    const h = headPoint(c);
+    return Math.hypot(p.x - h.x, p.y - h.y) < 30 * c.k;
   });
 
-  // The card leans gently toward the pointer, like picking it up off a table.
-  document.addEventListener('pointermove', (e) => {
-    if (reduce || e.pointerType === 'touch') return;
-    const rx = (e.clientY / innerHeight - 0.5) * -8, ry = (e.clientX / innerWidth - 0.5) * 10;
-    tilt.style.transform = `rotateX(${f(rx)}deg) rotateY(${f(ry)}deg)`;
-  });
-
-  // The open spread is two cards wide; it shrinks as one piece so the message keeps its size.
-  const fit = () => document.documentElement.style.setProperty('--fit', Math.min(1, (innerWidth - 32) / (2 * card.offsetWidth)).toFixed(3));
-  addEventListener('resize', fit);
-  fit();
-
-  const size = () => {
-    const d = Math.min(2, devicePixelRatio || 1);
-    canvas.width = Math.round(canvas.clientWidth * d);
-    canvas.height = Math.round(canvas.clientHeight * d);
+  // A finished focus session: a mandarin lands in front of each of them.
+  const rewardCapys = () => {
+    const t = now();
+    for (const c of capys) {
+      const h = headPoint(c), a = c.a + rand(-0.5, 0.5);
+      c.goal = addMandarin(clamp(h.x + Math.cos(a) * 95, 120, 780), clamp(h.y + Math.sin(a) * 95, 120, 480), 0, t);
+      c.happy = 1;
+      for (let i = 0; i < 4; i++) hearts.push({ x: h.x + rand(-12, 12), y: h.y - 8, vx: rand(-10, 10), age: -i * 0.15 });
+    }
+    lastTouch = t;
+    updateCount();
+    if (reduce) draw(t);
   };
-  const ro = new ResizeObserver(size);
-  ro.observe(canvas);
 
-  // Jacaranda petals drift down; small hearts rise from the space between the two capybaras.
-  const petals = Array.from({ length: 16 }, () => ({ x: Math.random() * 252, y: Math.random() * 326, s: 2 + Math.random() * 2, v: 8 + Math.random() * 10, p: Math.random() * 6.3 }));
-  let hearts = [], spawn = 0;
-  const heart = (x, y, s) => {
-    ctx.beginPath();
-    ctx.moveTo(x, y + s * 0.35);
-    ctx.bezierCurveTo(x - s * 1.1, y - s * 0.5, x - s * 0.45, y - s * 1.2, x, y - s * 0.55);
-    ctx.bezierCurveTo(x + s * 0.45, y - s * 1.2, x + s * 1.1, y - s * 0.5, x, y + s * 0.35);
+  const landOnHead = (c, item, t) => {
+    item.landed = true;
+    c.squish = 1;
+    const h = headPoint(c);
+    addRipple(h.x, h.y, 0.5, t);
+    if (c.stack.length === MAX_STACK) {
+      // A full tower: a proud moment, then it wobbles and topples a few seconds later.
+      c.happy = 1;
+      c.toppleAt = t + 3.2;
+      for (let i = 0; i < 6; i++) hearts.push({ x: h.x + rand(-16, 16), y: h.y - 6, vx: rand(-14, 14), age: -i * 0.12 });
+    }
+  };
+
+  const topple = (c, t) => {
+    const h = headPoint(c);
+    for (let i = 0; i < c.stack.length; i++) {
+      const a = rand(0, TAU), r = rand(50, 78) * c.k;
+      addMandarin(clamp(h.x + Math.cos(a) * r, 90, 810), clamp(h.y + Math.sin(a) * r, 90, 510), 0.4 - i * 0.15, t);
+    }
+    c.stack = [];
+    c.toppleAt = 0;
+    updateCount();
+  };
+
+  const stackOn = (c, t) => {
+    if (c.stack.length >= MAX_STACK) {
+      topple(c, t);
+      return;
+    }
+    const item = { drop: reduce ? 1 : 0, rot: rand(0, TAU), landed: false };
+    c.stack.push(item);
+    if (reduce) landOnHead(c, item, t);
+    updateCount();
+  };
+
+  // ---------- Drawing ----------
+  const mandarinBody = () => {
+    const g = ctx.createRadialGradient(-5, -6, 2, 0, 0, 16);
+    g.addColorStop(0, '#ffd394'); g.addColorStop(1, '#f2893a');
+    ctx.fillStyle = g; ellipse(ctx, 0, 0, 15, 15); ctx.fill();
+    ctx.fillStyle = 'rgba(255,236,200,.4)';
+    for (let i = 0; i < 6; i++) { ellipse(ctx, Math.cos(i * 2.2) * 8, Math.sin(i * 2.2) * 8, 0.9, 0.9); ctx.fill(); }
+    ctx.fillStyle = '#8fcf72'; ellipse(ctx, 5, -6, 6, 3, -0.6); ctx.fill();
+    ctx.fillStyle = '#5f9a4a'; ellipse(ctx, 1, -2, 1.8, 1.8); ctx.fill();
+  };
+
+  const capyUnderwater = (c, t) => {
+    ctx.save();
+    ctx.translate(c.x, c.y); ctx.rotate(c.a); ctx.scale(c.k, c.k);
+    const paddle = 0.35 + Math.min(1, Math.hypot(c.vx, c.vy) / 18);
+    ctx.fillStyle = 'rgba(110,78,58,.4)';
+    [-54, -6].forEach((lx, i) => {
+      for (const side of [-1, 1]) {
+        const swing = Math.sin(t * 4 + c.phase + i * 1.7 + (side > 0 ? Math.PI : 0)) * 6 * paddle;
+        ellipse(ctx, lx + swing, side * 31, 10, 6); ctx.fill();
+      }
+    });
+    ctx.fillStyle = 'rgba(132,96,66,.6)'; ellipse(ctx, -30, 0, 54, 33); ctx.fill();
+    ctx.fillStyle = 'rgba(104,74,54,.28)'; ellipse(ctx, -38, 0, 40, 12); ctx.fill();
+    ctx.restore();
+  };
+
+  const capyHead = (c, t) => {
+    ctx.save();
+    ctx.translate(c.x, c.y); ctx.rotate(c.a); ctx.scale(c.k, c.k);
+    const boing = Math.sin(c.squish * Math.PI) * 0.08;
+    ctx.scale(1 + boing, 1 - boing);
+    const wob = Math.sin(t * 2 + c.phase);
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2.2;
+    ellipse(ctx, 8, 0, 34, 28); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 1.6;
+    ellipse(ctx, 8, 0, 41 + wob * 2, 34 + wob * 2); ctx.stroke();
+    for (const s of [-1, 1]) {
+      ctx.fillStyle = '#8a5a36'; ellipse(ctx, -12, s * 20, 6.5, 4.8); ctx.fill();
+      ctx.fillStyle = '#f2a7b6'; ellipse(ctx, -12, s * 20, 3.4, 2.5); ctx.fill();
+    }
+    ctx.fillStyle = '#b98252'; rrect(ctx, -18, -21, 56, 42, 19); ctx.fill();
+    ctx.fillStyle = '#c99462'; ellipse(ctx, 27, 0, 13, 18); ctx.fill();
+    ctx.fillStyle = 'rgba(255,232,196,.28)'; ellipse(ctx, 0, -8, 20, 6); ctx.fill();
+    // A little tuft of hair on top.
+    ctx.strokeStyle = '#94623a'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    for (const s of [-1, 0, 1]) { ctx.beginPath(); ctx.moveTo(-9, s * 4); ctx.quadraticCurveTo(-3, s * 5.5, 0, s * 3); ctx.stroke(); }
+    ctx.fillStyle = '#5a3a26'; rrect(ctx, 33, -10, 7, 20, 3.5); ctx.fill();
+    for (const s of [-1, 1]) {
+      ctx.fillStyle = `rgba(255,140,170,${0.5 + 0.4 * c.happy})`;
+      ellipse(ctx, 19, s * 17, 5 + c.happy * 1.5, 3.2); ctx.fill();
+      if (c.eyes === 'closed' || c.snug) {
+        ctx.strokeStyle = '#3e2818'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(7, s * 13.5); ctx.quadraticCurveTo(11, s * 16.5, 15, s * 13.5); ctx.stroke();
+      } else {
+        // A quick, natural blink every seven seconds or so.
+        const local = (t + c.phase) % 7;
+        const open = local < 0.16 ? 1 - Math.sin((local / 0.16) * Math.PI) * 0.9 : 1;
+        ctx.fillStyle = '#2e1d12'; ellipse(ctx, 11, s * 14.5, 2.8, 2.8 * open); ctx.fill();
+        if (open > 0.6) { ctx.fillStyle = '#fff'; ellipse(ctx, 12, s * 14.5 - 1, 0.9, 0.9); ctx.fill(); }
+      }
+    }
+    // The tower: each mandarin higher up sits closer to us, so it looks a little bigger, leans up the
+    // screen whichever way the capybara faces (so every layer shows), and sways more.
+    ctx.translate(-2, 0);
+    const up = { x: -Math.sin(c.a), y: -Math.cos(c.a) };
+    c.stack.forEach((item, i) => {
+      const level = i + 1, lift = 1 - item.drop;
+      const sway = Math.sin(t * 1.8 + level * 0.8 + c.phase) * level * (c.toppleAt ? 2.6 : 1.3);
+      const rise = (level - 1) * 6.5;
+      ctx.save();
+      ctx.translate(up.x * rise + sway, up.y * rise + sway * 0.5);
+      softShadow(3, 4, 13, 13, 0.8 * item.drop);
+      ctx.globalAlpha = 0.35 + 0.65 * item.drop;
+      const sc = (0.62 + level * 0.1) * (1 + lift * 0.9);
+      ctx.rotate(item.rot);
+      ctx.scale(sc, sc);
+      mandarinBody();
+      ctx.restore();
+    });
+    ctx.restore();
+  };
+
+  const nameTag = (c) => {
+    const h = headPoint(c);
+    const fs = Math.min(30, 12.5 * pondPerPx);
+    ctx.font = `600 ${fs.toFixed(1)}px Fredoka, Figtree, sans-serif`;
+    const w = ctx.measureText(c.name).width + fs * 1.1, hgt = fs * 1.55;
+    const x = h.x - w / 2, y = h.y + 42 * c.k;
+    ctx.globalAlpha = 0.94;
+    ctx.fillStyle = c.tag;
+    rrect(ctx, x, y, w, hgt, hgt / 2); ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = c.tagInk;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(c.name, h.x, y + hgt / 2 + fs * 0.04);
+  };
+
+  const mandarin = (m, t) => {
+    const lift = 1 - m.drop;
+    const bob = Math.sin(t * 1.6 + m.bob) * 1.5;
+    const sc = 1 + lift * 0.9;
+    ctx.save();
+    ctx.globalAlpha = m.alpha * (0.35 + 0.65 * m.drop);
+    ctx.translate(m.x, m.y - lift * 46 + bob * 0.4);
+    ctx.rotate(m.rot);
+    ctx.scale(sc, sc);
+    if (m.drop >= 1) {
+      ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 1.8;
+      ellipse(ctx, 0, 0, 19 + bob * 0.6, 19 + bob * 0.6); ctx.stroke();
+    }
+    mandarinBody();
+    ctx.restore();
+  };
+
+  const blossom = (b) => {
+    ctx.save();
+    ctx.translate(b.x, b.y); ctx.rotate(b.rot);
+    flower(ctx, 0, 0, b.size, b.color);
+    ctx.restore();
+  };
+
+  const letterAt = (t) => ({ x: LETTER.x + Math.sin(t * 0.4) * 6, y: LETTER.y + Math.cos(t * 0.33) * 5, rot: Math.sin(t * 0.27) * 0.15 });
+  const drawLetter = (t) => {
+    const p = letterAt(t);
+    softShadow(p.x + 10, p.y + 12, 44, 40, 0.7);
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 1.6;
+    ellipse(ctx, 0, 0, 46 + Math.sin(t * 1.4) * 2, 44 + Math.sin(t * 1.4) * 2); ctx.stroke();
+    // The lily pad, with its notch.
+    ctx.rotate(p.rot + 0.8);
+    const g = ctx.createRadialGradient(-8, -8, 4, 0, 0, 40);
+    g.addColorStop(0, '#bfe6a4'); g.addColorStop(1, '#86c470');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 38, 0.28, TAU - 0.28); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1.2;
+    for (let i = 1; i < 8; i++) {
+      const a = 0.28 + (i / 8) * (TAU - 0.56);
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * 32, Math.sin(a) * 32); ctx.stroke();
+    }
+    // The envelope, sealed with a heart.
+    ctx.rotate(-0.8 - 0.2);
+    ctx.fillStyle = 'rgba(80,40,70,.18)'; rrect(ctx, -19, -11, 42, 30, 5); ctx.fill();
+    ctx.fillStyle = '#fff4f7'; rrect(ctx, -21, -15, 42, 30, 5); ctx.fill();
+    ctx.strokeStyle = '#f3bfd0'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(-19, -13); ctx.lineTo(0, 2); ctx.lineTo(19, -13); ctx.stroke();
+    ctx.fillStyle = '#f2729c'; heartPath(ctx, 0, 3, 7); ctx.fill();
+    ctx.restore();
+    // A twinkle so it gets noticed.
+    const tw = Math.max(0, Math.sin(t * 2.2));
+    if (tw > 0.05) {
+      ctx.save();
+      ctx.translate(p.x + 30, p.y - 26); ctx.scale(tw, tw);
+      ctx.fillStyle = 'rgba(255,255,255,.95)';
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU, r = i % 2 ? 2 : 7; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+  };
+
+  const heart = (h) => {
+    const s = h.big ? 9 : 7, a = Math.min(1, h.age * 3) * Math.max(0, 1 - h.age / 1.8);
+    ctx.fillStyle = `rgba(242,110,150,${a.toFixed(3)})`;
+    heartPath(ctx, h.x, h.y, s);
     ctx.fill();
   };
 
-  let last = performance.now();
-  const frame = (now) => {
-    const dt = Math.min(0.05, (now - last) / 1000);
-    last = now;
-    const k = canvas.width / 300;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (!reduce && !open) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(ox * k, oy * k, 252 * k, 326 * k);
-      ctx.clip();
-      ctx.scale(k, k);
-      ctx.translate(ox, oy);
-      spawn -= dt;
-      if (spawn <= 0 && hearts.length < 8) {
-        hearts.push({ x: 134 + (Math.random() - 0.5) * 30, y: 196, s: 4 + Math.random() * 3, age: 0, p: Math.random() * 6.3 });
-        spawn = 1 + Math.random() * 0.8;
-      }
-      hearts = hearts.filter((h) => h.age < 4.5);
-      for (const h of hearts) {
-        h.age += dt;
-        h.y -= dt * 18;
-        h.p += dt * 2;
-        const a = Math.min(1, h.age * 2) * Math.max(0, 1 - h.age / 4.5);
-        ctx.fillStyle = `rgba(236,96,128,${(a * 0.85).toFixed(3)})`;
-        heart(h.x + Math.sin(h.p) * 6, h.y, h.s);
-      }
-      for (const p of petals) {
-        p.y += p.v * dt;
-        p.p += dt * 1.4;
-        if (p.y > 330) { p.y = -6; p.x = Math.random() * 252; }
-        ctx.save();
-        ctx.translate(p.x + Math.sin(p.p) * 8, p.y);
-        ctx.rotate(p.p);
-        ctx.fillStyle = 'rgba(178,150,228,.9)';
-        ctx.beginPath();
-        ctx.ellipse(0, 0, p.s, p.s * 0.55, 0, 0, 6.283);
-        ctx.fill();
-        ctx.restore();
-      }
-      ctx.restore();
+  const sleepyZ = (z) => {
+    const a = Math.min(1, z.age * 2) * Math.max(0, 1 - z.age / 2.4);
+    ctx.font = `600 ${(15 * z.s).toFixed(1)}px Fredoka, Figtree, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.globalAlpha = a;
+    ctx.lineWidth = 3; ctx.strokeStyle = '#b9a6f0'; ctx.strokeText('z', z.x, z.y);
+    ctx.fillStyle = '#ffffff'; ctx.fillText('z', z.x, z.y);
+    ctx.globalAlpha = 1;
+  };
+
+  // ---------- Motion ----------
+  const current = (x, y) => {
+    // A slow swirl around the middle of the spring, so floating things drift.
+    const dx = x - VW / 2, dy = y - VH / 2, d = Math.hypot(dx, dy) || 1;
+    return { x: (-dy / d) * 4, y: (dx / d) * 3 };
+  };
+
+  const angleTo = (from, to) => {
+    let d = to - from;
+    while (d > Math.PI) d -= TAU;
+    while (d < -Math.PI) d += TAU;
+    return d;
+  };
+
+  let spoutTimer = 0;
+  const update = (t, dt) => {
+    const nap = napping();
+    for (const c of capys) {
+      if (nap || (c.goal && (c.goal.leaving || !mandarins.includes(c.goal)))) c.goal = null;
     }
+    // They cuddle through every focus session, and whenever the spring has been quiet for a while.
+    if (nap || (!capys.some((c) => c.goal) && t - lastTouch > CUDDLE_AFTER)) {
+      if (!cuddle) {
+        const [a, b] = capys;
+        cuddle = {
+          x: clamp((a.x + b.x) / 2, BOUNDS.x0 + 80, BOUNDS.x1 - 80),
+          y: clamp((a.y + b.y) / 2, BOUNDS.y0 + 40, BOUNDS.y1 - 40),
+          left: a.x <= b.x ? a : b,
+          heartAt: 0,
+        };
+      }
+    } else {
+      cuddle = null;
+    }
+    for (const c of capys) {
+      const side = cuddle ? (c === cuddle.left ? -1 : 1) : 0;
+      const spot = cuddle && { x: cuddle.x + side * CUDDLE_GAP / 2, y: cuddle.y };
+      if (!c.wander || (!c.goal && !spot && t > c.nextWander)) {
+        c.wander = { x: rand(BOUNDS.x0 + 40, BOUNDS.x1 - 40), y: rand(BOUNDS.y0 + 30, BOUNDS.y1 - 30) };
+        c.nextWander = t + rand(6, 11);
+      }
+      const target = c.goal && c.goal.drop >= 1 ? c.goal : spot || c.wander;
+      const dx = target.x - c.x, dy = target.y - c.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const speed = c.goal ? 34 : spot ? 16 : 12;
+      let wx = (dx / dist) * speed * Math.min(1, dist / 70), wy = (dy / dist) * speed * Math.min(1, dist / 70);
+      for (const o of capys) {
+        if (o === c) continue;
+        const ox = c.x - o.x, oy = c.y - o.y, od = Math.hypot(ox, oy) || 1;
+        const room = cuddle ? CUDDLE_GAP - 8 : 210;
+        if (od < room) { wx += (ox / od) * (room - od) * 0.5; wy += (oy / od) * (room - od) * 0.5; }
+      }
+      c.vx += (wx - c.vx) * Math.min(1, dt * 0.9);
+      c.vy += (wy - c.vy) * Math.min(1, dt * 0.9);
+      c.x = clamp(c.x + c.vx * dt, BOUNDS.x0, BOUNDS.x1);
+      c.y = clamp(c.y + c.vy * dt, BOUNDS.y0, BOUNDS.y1);
+      const moving = Math.hypot(c.vx, c.vy);
+      c.snug = !!spot && dist < 16;
+      // Snuggled up, both face the same way with heads tipped toward each other.
+      const face = c.goal ? Math.atan2(dy, dx) : c.snug ? Math.PI / 2 + side * CUDDLE_TILT : moving > 3 ? Math.atan2(c.vy, c.vx) : c.a;
+      c.a += angleTo(c.a, face) * Math.min(1, dt * 1.2);
+      c.happy = Math.max(0, c.happy - dt * 0.4);
+      c.squish = Math.max(0, c.squish - dt * 3);
+      for (const item of c.stack) {
+        if (item.drop < 1) item.drop = Math.min(1, item.drop + dt / 0.35);
+        if (item.drop >= 1 && !item.landed) landOnHead(c, item, t);
+      }
+      if (c.toppleAt && t > c.toppleAt) topple(c, t);
+      if (nap && c.snug && t > c.zAt) {
+        const h = headPoint(c);
+        zs.push({ x: h.x + rand(-6, 6), y: h.y - 14, age: 0, s: rand(0.85, 1.2) });
+        c.zAt = t + rand(2, 2.8);
+      }
+      if (c.goal && c.goal.drop >= 1 && dist < 58 * c.k) {
+        const m = c.goal;
+        m.vx += (dx / dist) * 30; m.vy += (dy / dist) * 30;
+        for (let i = 0; i < 3; i++) hearts.push({ x: c.x + rand(-10, 10), y: c.y - 10, vx: rand(-8, 8), age: -i * 0.18 });
+        c.happy = 1;
+        for (const o of capys) if (o.goal === m) { o.goal = null; o.nextWander = t + rand(2, 4); }
+      }
+    }
+    if (cuddle && capys.every((c) => c.snug) && t > cuddle.heartAt) {
+      hearts.push({ x: cuddle.x + rand(-4, 4), y: cuddle.y + 30, vx: rand(-4, 4), age: 0, big: true });
+      cuddle.heartAt = t + (nap ? 4 : 2.4);
+    }
+    for (const m of mandarins) {
+      if (m.drop < 1) {
+        m.drop = Math.min(1, m.drop + dt / 0.35);
+        if (m.drop >= 1) {
+          addRipple(m.x, m.y, 1, t);
+          for (let i = 0; i < 9; i++) { const a = rand(0, TAU), v = rand(40, 90); drops.push({ x: m.x, y: m.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0 }); }
+        }
+        continue;
+      }
+      const cur = current(m.x, m.y);
+      m.vx += (cur.x - m.vx) * dt * 0.3; m.vy += (cur.y - m.vy) * dt * 0.3;
+      m.x += m.vx * dt; m.y += m.vy * dt; m.rot += m.vx * dt * 0.01;
+      if (m.x < 90 || m.x > 810) { m.vx *= -0.6; m.x = clamp(m.x, 90, 810); }
+      if (m.y < 90 || m.y > 510) { m.vy *= -0.6; m.y = clamp(m.y, 90, 510); }
+      for (const c of capys) {
+        const ox = m.x - c.x, oy = m.y - c.y, od = Math.hypot(ox, oy) || 1, min = 46 * c.k;
+        if (od < min) { m.x = c.x + (ox / od) * min; m.y = c.y + (oy / od) * min; }
+      }
+      if (m.leaving) m.alpha -= dt;
+    }
+    if (mandarins.some((m) => m.alpha <= 0)) { mandarins = mandarins.filter((m) => m.alpha > 0); updateCount(); }
+    for (const b of blossoms) {
+      const cur = current(b.x, b.y);
+      b.x = clamp(b.x + cur.x * dt * 1.3, 100, 800); b.y = clamp(b.y + cur.y * dt * 1.3, 100, 500); b.rot += b.vr * dt;
+    }
+    for (let i = 0; i < steam.length; i++) {
+      const p = steam[i];
+      p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.age > p.life) steam[i] = newPuff(false);
+    }
+    for (const h of hearts) { h.age += dt; if (h.age > 0) { h.y -= dt * 34; h.x += h.vx * dt; } }
+    hearts = hearts.filter((h) => h.age < 1.8);
+    for (const z of zs) { z.age += dt; z.y -= dt * 16; z.x += Math.sin(z.age * 3) * dt * 8; }
+    zs = zs.filter((z) => z.age < 2.4);
+    for (const d of drops) { d.age += dt; d.x += d.vx * dt; d.y += d.vy * dt; }
+    drops = drops.filter((d) => d.age < 0.45);
+    for (const f of flies) {
+      f.x = clamp(f.x + Math.cos(t * f.speed + f.phase) * dt * 14, 110, 790);
+      f.y = clamp(f.y + Math.sin(t * f.speed * 1.3 + f.phase * 2) * dt * 10, 100, 500);
+    }
+    if (t > nextLightCheck) {
+      goalLight = targetLight();
+      nextLightCheck = t + 1;
+    }
+    light = mixLight(light, goalLight, Math.min(1, dt * 1.5));
+    spoutTimer -= dt;
+    if (spoutTimer <= 0) { addRipple(SPOUT.x + 6, SPOUT.y + 8, 0.35, t); spoutTimer = 0.9; }
+  };
+
+  const draw = (t) => {
+    if (gl) {
+      gl.uniform2f(uRes, water.width, water.height);
+      gl.uniform1f(uTime, t);
+      const arr = new Float32Array(32);
+      ripples.forEach((r, i) => arr.set([r.x / VW, r.y / VH, r.t, r.s], i * 4));
+      gl.uniform4fv(uRip, arr);
+      gl.uniform3fv(uTint, light.tint);
+      gl.uniform1f(uSun, light.sun);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    } else {
+      // The painted fallback floor can't be tinted per pixel, so it just dims with the light.
+      const dim = `brightness(${((light.tint[0] + light.tint[1] + light.tint[2]) / 3).toFixed(2)})`;
+      if (dim !== flatDim) { water.style.filter = dim; flatDim = dim; }
+    }
+    ctx.setTransform(scene.width / VW, 0, 0, scene.height / VH, 0, 0);
+    ctx.clearRect(0, 0, VW, VH);
+    for (const r of ripples) {
+      const age = t - r.t;
+      if (age < 0 || age > 2.4) continue;
+      ctx.strokeStyle = `rgba(255,255,255,${(0.45 * (1 - age / 2.4) * Math.min(1, r.s * 1.4)).toFixed(3)})`;
+      ctx.lineWidth = 1.6;
+      ellipse(ctx, r.x, r.y, age * 132, age * 132); ctx.stroke();
+    }
+    for (const c of capys) softShadow(c.x + 18, c.y + 22, 70 * c.k, 46 * c.k, 0.9);
+    for (const m of mandarins) if (m.drop >= 1) softShadow(m.x + 10, m.y + 14, 20, 20, 0.7 * m.alpha);
+    for (const b of blossoms) softShadow(b.x + 7, b.y + 9, b.size, b.size, 0.45);
+    for (const c of capys) capyUnderwater(c, t);
+    drawLetter(t);
+    for (const b of blossoms) blossom(b);
+    for (const m of mandarins) mandarin(m, t);
+    for (const c of capys) capyHead(c, t);
+    ctx.fillStyle = 'rgba(255,255,255,.8)';
+    for (const d of drops) {
+      const size = Math.max(0, 2.2 * (1 - d.age / 0.45));
+      ellipse(ctx, d.x, d.y, size, size); ctx.fill();
+    }
+    // Water falling from the bamboo spout.
+    const sx = SPOUT.x - 12, sy = SPOUT.y - 18;
+    const fall = ctx.createLinearGradient(sx, sy, SPOUT.x + 6, SPOUT.y + 8);
+    fall.addColorStop(0, 'rgba(240,252,252,.9)'); fall.addColorStop(1, 'rgba(240,252,252,.35)');
+    ctx.strokeStyle = fall; ctx.lineWidth = 7 + Math.sin(t * 9) * 1.2; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(SPOUT.x + 6, SPOUT.y + 8); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.55)';
+    ellipse(ctx, SPOUT.x + 6, SPOUT.y + 8, 10 + Math.sin(t * 7) * 2, 7 + Math.cos(t * 6) * 1.5); ctx.fill();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(rim, 0, 0);
+    ctx.setTransform(scene.width / VW, 0, 0, scene.height / VH, 0, 0);
+    // Evening and night: a veil over everything already drawn, then lantern light and fireflies on top.
+    const [vr, vg, vb, va] = light.veil;
+    if (va > 0.005) {
+      ctx.globalCompositeOperation = 'source-atop';
+      ctx.fillStyle = `rgba(${vr | 0},${vg | 0},${vb | 0},${va.toFixed(3)})`;
+      ctx.fillRect(0, 0, VW, VH);
+    }
+    ctx.globalCompositeOperation = 'lighter';
+    if (light.glow > 0.01) {
+      for (const L of LANTERNS) {
+        const flicker = 0.92 + Math.sin(t * 7 + L.x) * 0.05 + Math.sin(t * 11.3 + L.y) * 0.03;
+        ctx.globalAlpha = light.glow * 0.5 * flicker;
+        ctx.drawImage(glowSprite, L.x - 140, L.y - 140, 280, 280);
+        ctx.globalAlpha = light.glow * 0.9 * flicker;
+        ctx.drawImage(glowSprite, L.x - 34, L.y - 34, 68, 68);
+      }
+    }
+    if (light.flies > 0.02) {
+      for (const f of flies) {
+        ctx.globalAlpha = light.flies * Math.max(0, Math.sin(t * 1.3 + f.phase)) ** 2;
+        ctx.drawImage(flySprite, f.x - 14, f.y - 14, 28, 28);
+      }
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    for (const h of hearts) if (h.age > 0) heart(h);
+    for (const z of zs) sleepyZ(z);
+    for (const c of capys) nameTag(c);
+    const brightness = (light.tint[0] + light.tint[1] + light.tint[2]) / 3;
+    for (const p of steam) {
+      ctx.globalAlpha = Math.sin(Math.min(1, p.age / p.life) * Math.PI) * 0.5 * (0.4 + 0.6 * Math.min(1, brightness));
+      ctx.drawImage(steamSprite, p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
+    }
+    ctx.globalAlpha = 1;
+  };
+
+  // ---------- Size, input and the loop ----------
+  const resize = () => {
+    const r = pond.getBoundingClientRect();
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    scene.width = Math.max(1, Math.round(r.width * dpr));
+    scene.height = Math.max(1, Math.round(r.height * dpr));
+    const gd = Math.min(1.5, dpr);
+    water.width = Math.max(1, Math.round(r.width * gd));
+    water.height = Math.max(1, Math.round(r.height * gd));
+    pondPerPx = VW / Math.max(1, r.width);
+    if (gl) gl.viewport(0, 0, water.width, water.height);
+    buildRim();
+    draw(now());
+  };
+  const t0 = performance.now();
+  const now = () => (performance.now() - t0) / 1000;
+  const ro = new ResizeObserver(resize);
+  ro.observe(pond);
+  // The name tags use Fredoka; redraw once it has loaded.
+  document.fonts.ready.then(() => { if (reduce) draw(now()); });
+
+  const toPond = (e) => {
+    const r = pond.getBoundingClientRect();
+    return { x: ((e.clientX - r.left) / r.width) * VW, y: ((e.clientY - r.top) / r.height) * VH };
+  };
+
+  // ---------- The love letter ----------
+  const letterDialog = document.getElementById('letter');
+  const letterFrame = document.getElementById('letter-frame');
+  const openLetter = () => {
+    // The card loads the first time it's opened, so the spring opens quickly.
+    if (!letterFrame.getAttribute('src')) letterFrame.setAttribute('src', 'card.html');
+    if (!letterDialog.open) letterDialog.showModal();
+  };
+  document.getElementById('letter-open').addEventListener('click', openLetter);
+  document.getElementById('letter-close').addEventListener('click', () => letterDialog.close());
+
+  pond.addEventListener('pointerdown', (e) => {
+    const p = toPond(e), t = now();
+    const lp = letterAt(t);
+    if (Math.hypot(p.x - lp.x, p.y - lp.y) < LETTER.r) {
+      openLetter();
+      return;
+    }
+    const capy = capyAt(p);
+    if (capy) stackOn(capy, t);
+    else dropMandarin(clamp(p.x, 90, 810), clamp(p.y, 90, 510), t);
+    if (reduce) draw(t);
+  });
+  let lastTrail = 0;
+  pond.addEventListener('pointermove', (e) => {
+    if (reduce || e.pointerType === 'touch') return;
+    const t = now();
+    if (t - lastTrail < 0.14) return;
+    lastTrail = t;
+    const p = toPond(e);
+    addRipple(p.x, p.y, 0.22, t);
+  });
+  document.getElementById('clear').addEventListener('click', () => {
+    // Floating ones fade away; towers just vanish from their heads.
+    for (const m of mandarins) m.leaving = true;
+    if (reduce) mandarins = [];
+    for (const c of capys) {
+      c.goal = null;
+      c.stack = [];
+      c.toppleAt = 0;
+    }
+    updateCount();
+    if (reduce) draw(now());
+  });
+  document.getElementById('drop').addEventListener('click', () => {
+    dropMandarin(rand(BOUNDS.x0, BOUNDS.x1), rand(BOUNDS.y0, BOUNDS.y1), now());
+    if (reduce) draw(now());
+  });
+
+  // Two mandarins are already bobbing when the page opens.
+  addMandarin(300, 200, 1, 0);
+  addMandarin(610, 420, 1, 0);
+  updateCount();
+  readToday();
+  renderToday();
+  renderTimer();
+
+  let last = performance.now();
+  const frame = (ms) => {
+    const dt = Math.min(0.05, (ms - last) / 1000);
+    last = ms;
+    const t = now();
+    update(t, dt);
+    draw(t);
     requestAnimationFrame(frame);
   };
-  requestAnimationFrame(frame);
+  if (!reduce) requestAnimationFrame(frame);
+  else {
+    // Without motion, the light still follows the clock, a minute at a time.
+    setInterval(() => {
+      light = goalLight = targetLight();
+      draw(now());
+    }, 60000);
+  }
 }
 </script>
 </body>

@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>For my hubby</title>
+<meta name="claude:search" content="An animated folded love card in 3D: two capybaras chilling in a pond under purple jacaranda trees, the slightly bigger one wearing a golden kiwi slice on its head and the other a strawberry. Ripples spread, jacaranda petals fall and little hearts float up, and the card opens to a handwritten message. A valentine, anniversary or love e-card in a soft painted style.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="For my hubby">
+<!-- Link previews need an absolute image address; this one is the card front, served from the GitHub repo. -->
+<meta property="og:image" content="https://raw.githubusercontent.com/eppm27/capybara/main/preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Two capybaras chilling in a pond, one wearing a kiwi slice and one a strawberry">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500&family=Figtree:wght@400;600&display=swap">
+<style>
+/* VOICE: soft, silly and sweet; a card that makes someone smile before they read it.
+   IDEA: a folded greeting card on cold-press paper, painted in thick gouache.
+   PICTURE: two capybaras soaking in a pond under jacaranda trees, a gold kiwi and a strawberry on their heads.
+   COLOUR and TYPE: blush sky, pond teal, capybara brown, kiwi gold, strawberry red; Caveat inside, Figtree for the heading.
+   LAYOUT: one card on an empty table; the card itself is the only control. */
+:root{color-scheme:light dark;--bg:light-dark(#f8ecea,#1f171d);--ink:light-dark(#3a2a30,#f3e7ea);--soft:light-dark(#7a6469,#c6aab2);--paper:#f4efe8;--w:min(340px,78vw)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+header{padding:20px max(4vw,16px) 0}
+h1{margin:0;font-size:20px;font-weight:600;letter-spacing:-.01em}
+main{flex:1;display:grid;place-items:center;padding:24px 16px 40px;perspective:1800px}
+.tilt{transform-style:preserve-3d;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.card{position:relative;width:var(--w);aspect-ratio:300/420;transform-style:preserve-3d;transform-origin:0 50%;transition:transform 1.1s cubic-bezier(.65,0,.25,1);cursor:pointer}
+.is-open .card{transform:translateX(50%) scale(var(--fit,1))}
+.card:focus-visible{outline:2px solid #e0798f;outline-offset:6px;border-radius:4px}
+.shadow{position:absolute;inset:6% -2% -4% 4%;background:rgba(60,30,30,.26);filter:blur(22px);border-radius:8px;transform:translateZ(-2px);transition:inset 1.1s cubic-bezier(.65,0,.25,1)}
+.is-open .shadow{inset:6% -2% -4% -100%}
+.page,.face{position:absolute;inset:0;border-radius:3px;overflow:hidden;background:var(--paper)}
+.page{transform:translateZ(0);box-shadow:inset 14px 0 18px -14px rgba(0,0,0,.25)}
+.cover{position:absolute;inset:0;transform-style:preserve-3d;transform-origin:left center;transform:translateZ(1px);transition:transform 1.1s cubic-bezier(.65,0,.25,1)}
+.is-open .cover{transform:translateZ(1px) rotateY(-178deg)}
+.face{backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.face.back{transform:rotateY(180deg);box-shadow:inset -14px 0 18px -14px rgba(0,0,0,.22)}
+.face svg,.page svg,.face canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.face canvas{pointer-events:none}
+.msg{position:absolute;left:12%;right:12%;top:19%;margin:0;font:500 calc(var(--w)*.085)/1.25 Caveat,cursive;color:#4a3036;text-align:center;padding:6px}
+.msg .heart{position:static;display:block;margin:.45em auto 0;width:calc(var(--w)*.12);height:calc(var(--w)*.125)}
+.msg .to{display:block;margin-bottom:.55em;font-size:1.12em;color:#b8466a}
+.msg .sign{display:block;margin-top:.35em;font-size:.82em;color:#7a5a62}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.bob{animation:bob 3.4s ease-in-out infinite}
+.bob2{animation:bob 3s ease-in-out -1.2s infinite}
+.wob{transform-box:fill-box;transform-origin:50% 100%;animation:wob 2.6s ease-in-out infinite}
+.blink{transform-box:fill-box;transform-origin:center;animation:blink 9s ease-in-out infinite}
+.ripple{transform-box:fill-box;transform-origin:center;animation:ripple 4.2s ease-out infinite;opacity:0}
+.shim{animation:shim 3.6s ease-in-out infinite alternate}
+.pulse{transform-box:fill-box;transform-origin:center;animation:pulse 4s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(2.4px)}}
+@keyframes wob{25%{transform:rotate(-5deg)}75%{transform:rotate(4deg)}}
+@keyframes blink{0%,38%,40.6%,90%,92.4%,93.2%,95.6%,100%{transform:scaleY(1)}39.1%,39.5%,91%,91.4%,94.1%,94.5%{transform:scaleY(.08)}}
+@keyframes ripple{0%{transform:scale(.7);opacity:.75}100%{transform:scale(1.35);opacity:0}}
+@keyframes shim{to{transform:translateX(7px);opacity:.25}}
+@keyframes pulse{50%{transform:scale(1.1);opacity:.7}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:.01ms!important}.ripple{opacity:.4}}
+</style>
+</head>
+<body>
+<header><h1>Click on the card bby</h1></header>
+<main>
+  <div class="tilt" id="tilt">
+    <div class="card" id="card" role="button" tabindex="0" aria-label="Open the card">
+      <div class="shadow"></div>
+      <div class="page">
+        <svg viewBox="0 0 300 420" aria-hidden="true"><rect width="300" height="420" filter="url(#paper)"/></svg>
+        <p class="msg"><span class="to">For my hubby,</span>I'd float anywhere,<br>as long as it's<br>next to you.<svg class="heart" viewBox="128 268 44 46" aria-hidden="true"><path d="M150 284 c-10 -12 -26 -4 -18 10 l18 16 l18 -16 c8 -14 -8 -22 -18 -10z" fill="#ee8aa2" filter="url(#paint)"/></svg><span class="sign">always your baobei</span></p>
+      </div>
+      <div class="cover">
+        <div class="face front"><svg viewBox="0 0 300 420" id="front" role="img" aria-label="Two capybaras chilling side by side in a pond under purple jacaranda trees. The slightly bigger one wears a golden kiwi slice on its head, the other a strawberry."></svg><canvas id="fx"></canvas></div>
+        <div class="face back"><svg viewBox="0 0 300 420" id="back" aria-hidden="true"></svg></div>
+      </div>
+    </div>
+  </div>
+</main>
+<p class="sr" aria-live="polite" id="status"></p>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <filter id="paper" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="3" seed="4" result="n"/>
+      <feDiffuseLighting in="n" surfaceScale="1.4" lighting-color="#f7f1ea"><feDistantLight azimuth="235" elevation="62"/></feDiffuseLighting>
+      <feComponentTransfer><feFuncR type="linear" slope=".35" intercept=".65"/><feFuncG type="linear" slope=".35" intercept=".62"/><feFuncB type="linear" slope=".35" intercept=".6"/></feComponentTransfer>
+    </filter>
+    <filter id="paint" x="-4%" y="-4%" width="108%" height="108%">
+      <feTurbulence type="fractalNoise" baseFrequency=".04" numOctaves="2" seed="2" result="w"/>
+      <feDisplacementMap in="SourceGraphic" in2="w" scale="3.5" xChannelSelector="R" yChannelSelector="G" result="d"/>
+      <feTurbulence type="fractalNoise" baseFrequency=".55" numOctaves="3" seed="9" result="g"/>
+      <feDiffuseLighting in="g" surfaceScale="2.2" lighting-color="#fff" result="lit"><feDistantLight azimuth="225" elevation="50"/></feDiffuseLighting>
+      <feComponentTransfer in="lit" result="soft"><feFuncR type="linear" slope=".4" intercept=".66"/><feFuncG type="linear" slope=".4" intercept=".66"/><feFuncB type="linear" slope=".4" intercept=".66"/></feComponentTransfer>
+      <feBlend in="d" in2="soft" mode="multiply" result="m"/>
+      <feComposite in="m" in2="d" operator="in"/>
+    </filter>
+    <filter id="deckle"><feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="2" seed="5"/><feDisplacementMap in="SourceGraphic" scale="10"/></filter>
+    <mask id="edge" maskUnits="userSpaceOnUse" x="0" y="0" width="300" height="420"><rect x="24" y="42" width="252" height="326" rx="6" fill="#fff" filter="url(#deckle)"/></mask>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7c6c4"/><stop offset="1" stop-color="#fde8da"/></linearGradient>
+    <linearGradient id="water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9dad5"/><stop offset="1" stop-color="#5c9cab"/></linearGradient>
+    <radialGradient id="sun"><stop offset="0" stop-color="#fff6e2"/><stop offset=".3" stop-color="#ffe3c4" stop-opacity=".8"/><stop offset="1" stop-color="#ffd8c0" stop-opacity="0"/></radialGradient>
+    <radialGradient id="kiwiFlesh"><stop offset="0" stop-color="#fdf3c8"/><stop offset=".35" stop-color="#f8de6e"/><stop offset="1" stop-color="#e9b62c"/></radialGradient>
+  </defs>
+</svg>
+
+<script>
+{
+  const f = (n) => n.toFixed(1);
+  const ox = 24, oy = 42; // the painted area sits inside the card's deckled border
+
+  // A gold kiwi cut in half: fuzzy brown rim, gold flesh, pale heart, a ring of seeds.
+  const kiwi = () => {
+    const seeds = Array.from({ length: 14 }, (_, i) => {
+      const a = (i / 14) * Math.PI * 2;
+      return `<ellipse cx="${f(Math.cos(a) * 9)}" cy="${f(Math.sin(a) * 6.5)}" rx="1.5" ry=".9" fill="#2b2014" transform="rotate(${f(a * 57.3)} ${f(Math.cos(a) * 9)} ${f(Math.sin(a) * 6.5)})"/>`;
+    }).join('');
+    return `<ellipse cx="0" cy="3" rx="21" ry="8" fill="#7d5a33"/>
+      <ellipse cx="0" cy="0" rx="21" ry="15" fill="#8a6639" stroke="#a7834f" stroke-width="1.6" stroke-dasharray="1.5 2"/>
+      <ellipse cx="0" cy="0" rx="18" ry="12.6" fill="url(#kiwiFlesh)"/>${seeds}
+      <ellipse cx="0" cy="0" rx="4.5" ry="3" fill="#fff8dc"/>
+      <path d="M-11 -7 q5 -3 10 -3" stroke="#fffbe8" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".8"/>`;
+  };
+
+  const strawberry = () => {
+    const seeds = [[-5, -4], [1, -6], [6, -3], [-7, 2], [0, 1], [6, 3], [-3, 7], [3, 9], [0, 13]].map(([x, y]) =>
+      `<ellipse cx="${x}" cy="${y}" rx=".9" ry="1.4" fill="#ffe08a"/>`).join('');
+    return `<path d="M0 -10 C14 -12 16 2 0 19 C-16 2 -14 -12 0 -10Z" fill="#e23c4e"/>
+      <path d="M-8 -6 C-10 2 -5 10 0 17" stroke="#f26b79" stroke-width="2.4" fill="none" opacity=".6"/>${seeds}
+      <path d="M0 -10 l-9 -3 l5 -1 l-3 -5 l6 3 l1 -6 l2 6 l6 -3 l-3 5 l5 1 l-9 3z" fill="#4f9a45"/>
+      <path d="M0 -15 q1 -5 4 -7" stroke="#3f7d36" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;
+  };
+
+  // One capybara, facing right, its waterline at y = 0. The water is painted over its body.
+  const capy = (eyes) => `
+    <ellipse cx="-34" cy="8" rx="48" ry="30" fill="#8f6137"/>
+    <ellipse cx="2" cy="10" rx="34" ry="20" fill="#9a6a3c"/>
+    <rect x="-30" y="-68" width="64" height="64" rx="27" fill="#a8743f"/>
+    <path d="M-24 -60 q14 -10 36 -8" stroke="#c08c55" stroke-width="5" fill="none" stroke-linecap="round" opacity=".55"/>
+    <ellipse cx="-22" cy="-64" rx="7.5" ry="5.5" fill="#7a4e2a"/><ellipse cx="-22" cy="-64" rx="4" ry="3" fill="#5e3a1e"/>
+    <ellipse cx="16" cy="-69" rx="7.5" ry="5.5" fill="#7a4e2a"/><ellipse cx="16" cy="-69" rx="4" ry="3" fill="#5e3a1e"/>
+    <ellipse cx="16" cy="-22" rx="24" ry="18" fill="#b6824b"/>
+    <rect x="22" y="-38" width="19" height="12" rx="6" fill="#4f321d"/>
+    <ellipse cx="27" cy="-32" rx="1.8" ry="1.3" fill="#2a1a10"/><ellipse cx="36" cy="-32" rx="1.8" ry="1.3" fill="#2a1a10"/>
+    <path d="M31 -26 v5 M31 -21 q-5 4 -10 1 M31 -21 q5 4 9 1" stroke="#4f321d" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+    <ellipse cx="-14" cy="-30" rx="8" ry="4.5" fill="#f08aa5" opacity=".5"/>
+    <path d="M-16 -58 l3 -5 M-6 -61 l3 -5 M4 -61 l3 -5" stroke="#8f6033" stroke-width="1.6" stroke-linecap="round"/>
+    ${eyes}`;
+
+  const closedEyes = `<path d="M-13 -46 q5 4 10 0 M9 -49 q5 4 10 0" stroke="#3a2616" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
+  // Each eye blinks on its own centre, so both close level; the highlight sits wholly inside the dark of the eye.
+  const eye = (x, y) => `<g class="blink"><ellipse cx="${x}" cy="${y}" rx="3.4" ry="3.8" fill="#2a1a10"/><circle cx="${x + 1.1}" cy="${y - 1.3}" r="1.1" fill="#fff"/></g>`;
+  const sleepyEyes = `${eye(-8, -46)}${eye(14, -49)}`;
+
+  const tree = (x, y, r, color) => `<rect x="${x - 3}" y="${y}" width="6" height="${r + 8}" fill="#7a5a44"/>
+    <circle cx="${x}" cy="${y}" r="${r}" fill="${color}"/><circle cx="${x - r * 0.45}" cy="${y + r * 0.3}" r="${r * 0.65}" fill="${color}"/><circle cx="${x + r * 0.5}" cy="${y + r * 0.25}" r="${r * 0.6}" fill="${color}"/>`;
+
+  // A jacaranda: a dark trunk forking into thin branches under a wide, flat-topped purple canopy.
+  const jacaranda = (x, y, r) => {
+    const blobs = [[-0.95, 0.15, 0.5], [-0.5, -0.2, 0.62], [0.05, -0.32, 0.68], [0.58, -0.16, 0.6], [0.98, 0.14, 0.48], [0, 0.08, 0.6]];
+    const shades = ['#9a7fd6', '#a98de0', '#8d71ca'];
+    const flowers = Array.from({ length: 22 }, (_, i) => {
+      const a = i * 2.39996, d = Math.sqrt(i / 22);
+      return `<circle cx="${f(x + Math.cos(a) * d * r * 1.15)}" cy="${f(y - r * 0.1 + Math.sin(a) * d * r * 0.42)}" r="${i % 3 ? 2.2 : 3}" fill="${i % 4 ? '#d3c1f4' : '#7c62bb'}"/>`;
+    }).join('');
+    return `<path d="M${x} ${y + r + 12} C${x - 1} ${y + r * 0.6} ${x} ${y + r * 0.5} ${x} ${y + r * 0.35}" stroke="#4e3b2f" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <path d="M${x} ${y + r * 0.4} C${x - r * 0.2} ${y + r * 0.2} ${x - r * 0.45} ${y + r * 0.1} ${x - r * 0.75} ${y} M${x} ${y + r * 0.4} C${x + r * 0.25} ${y + r * 0.15} ${x + r * 0.5} ${y + r * 0.05} ${x + r * 0.8} ${y - 2} M${x} ${y + r * 0.35} L${x + 2} ${y - r * 0.15}" stroke="#4e3b2f" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      ${blobs.map(([dx, dy, s], i) => `<ellipse cx="${f(x + dx * r)}" cy="${f(y + dy * r)}" rx="${f(s * r)}" ry="${f(s * r * 0.72)}" fill="${shades[i % 3]}"/>`).join('')}
+      ${flowers}`;
+  };
+
+  const lily = (x, y, s, flower) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 0 L14 -3 A16 7 0 1 1 13 3 Z" fill="#5f9a52"/><path d="M-12 0 q10 -3 22 -1" stroke="#7db56b" stroke-width="1.4" fill="none"/>
+    ${flower ? `<g transform="translate(-2 -4)">${[-50, -20, 20, 50, 0].map((a) => `<ellipse cx="0" cy="-6" rx="3.4" ry="8" fill="${a ? '#f6b2c4' : '#fbd3de'}" transform="rotate(${a})"/>`).join('')}<circle cx="0" cy="-4" r="2.4" fill="#f7d25a"/></g>` : ''}</g>`;
+
+  const reeds = (x, dir) => Array.from({ length: 5 }, (_, i) => {
+    const bx = x + i * 4 * dir, top = 214 + (i % 3) * 12;
+    return `<path d="M${bx} 330 Q${bx + dir * 3} 270 ${bx + dir * (i % 2 ? 6 : -2)} ${top}" stroke="#5c8c48" stroke-width="2.2" fill="none"/>` +
+      (i % 2 ? `<rect x="${bx + dir * 4}" y="${top + 4}" width="4" height="14" rx="2" fill="#7a4e2a"/>` : '');
+  }).join('');
+
+  const base = `<rect width="252" height="200" fill="url(#sky)"/>
+    <g fill="#fff4f2" opacity=".9"><path d="M30 64 q4 -12 16 -8 q6 -10 18 -3 q12 -3 12 11z"/><path d="M128 96 q3 -9 12 -6 q5 -8 14 -2 q9 -2 9 8z"/><path d="M88 40 q2 -7 9 -5 q4 -6 11 -2 q7 -1 7 7z"/></g>
+    <path d="M0 150 Q60 112 130 140 T252 128 V200 H0Z" fill="#cfe2b6"/><path d="M0 166 Q90 138 170 160 T252 152 V200 H0Z" fill="#acd096"/>
+    ${tree(22, 140, 24, '#82b075')}${jacaranda(62, 120, 26)}${jacaranda(206, 114, 30)}${tree(244, 150, 20, '#79a86c')}
+    <path d="M0 178 Q126 166 252 176 V190 H0Z" fill="#94c483"/>
+    <rect y="186" width="252" height="140" fill="url(#water)"/>
+    <ellipse cx="62" cy="200" rx="30" ry="6" fill="#b9a2e6" opacity=".45"/><ellipse cx="206" cy="198" rx="34" ry="6" fill="#b9a2e6" opacity=".45"/>
+    <ellipse cx="22" cy="200" rx="22" ry="5" fill="#8ab97d" opacity=".4"/>
+    ${lily(40, 214, 0.8, false)}${lily(214, 220, 0.7, true)}`;
+
+  const front = `${reeds(6, 1)}${reeds(246, -1)}
+    ${lily(28, 300, 1.1, true)}${lily(226, 304, 1, false)}${lily(134, 314, 0.8, false)}`;
+
+  const live = `<circle class="pulse" cx="200" cy="56" r="34" fill="url(#sun)"/>
+    ${[0, 2.1].map((d) => `<ellipse class="ripple" style="animation-delay:-${d}s" cx="86" cy="251" rx="68" ry="9" fill="none" stroke="#e9f7f5" stroke-width="1.6"/>`).join('')}
+    ${[1, 3.1].map((d) => `<ellipse class="ripple" style="animation-delay:-${d}s" cx="190" cy="253" rx="58" ry="8" fill="none" stroke="#e9f7f5" stroke-width="1.4"/>`).join('')}
+    <!-- The paint filter sits outside each capybara's size and mirror, so both get the same brush texture at the card's scale. -->
+    <g class="bob"><g filter="url(#paint)"><g transform="translate(86 250) scale(1.28)">${capy(closedEyes)}<g transform="translate(1 -77) rotate(-8)">${kiwi()}</g></g></g></g>
+    <g class="bob2"><g filter="url(#paint)"><g transform="translate(190 251) scale(-1.12 1.12)">${capy(sleepyEyes)}<g transform="translate(2 -80) scale(-1.25 1.25)"><g class="wob">${strawberry()}</g></g></g></g></g>
+    <path d="M0 248 Q40 244 80 249 T160 250 T252 247 V326 H0Z" fill="url(#water)" opacity=".8"/>
+    <path d="M14 249 Q60 245 110 250 M150 252 Q200 247 240 250" stroke="#e9f7f5" stroke-width="1.6" fill="none" opacity=".7"/>
+    ${[[30, 272, 26], [150, 282, 34], [80, 298, 20], [200, 288, 22], [110, 268, 16]].map(([x, y, w], i) =>
+      `<path class="shim" style="animation-delay:-${i * 0.7}s" d="M${x} ${y} h${w}" stroke="#eefaf8" stroke-width="2" stroke-linecap="round" opacity=".55"/>`).join('')}
+    <g filter="url(#paint)">${front}</g>`;
+
+  const inside = `<g filter="url(#paint)">
+    <g transform="translate(122 196) rotate(-10) scale(2.2)">${kiwi()}</g>
+    <g transform="translate(182 212) rotate(12) scale(2)">${strawberry()}</g></g>`;
+
+  const $ = (id) => document.getElementById(id);
+  const card = $('card'), tilt = $('tilt'), canvas = $('fx'), ctx = canvas.getContext('2d');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  $('front').innerHTML = `<rect width="300" height="420" filter="url(#paper)"/>
+    <g mask="url(#edge)"><g transform="translate(${ox} ${oy})"><g filter="url(#paint)">${base}</g>${live}</g></g>`;
+  $('back').innerHTML = `<rect width="300" height="420" filter="url(#paper)"/>${inside}`;
+
+  let open = false;
+  const setOpen = (next) => {
+    open = next;
+    document.body.classList.toggle('is-open', open);
+    card.setAttribute('aria-label', open ? 'Close the card' : 'Open the card');
+    $('status').textContent = open ? 'Card open' : 'Card closed';
+  };
+  card.addEventListener('click', () => setOpen(!open));
+  card.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    setOpen(!open);
+  });
+
+  // The card leans gently toward the pointer, like picking it up off a table.
+  document.addEventListener('pointermove', (e) => {
+    if (reduce || e.pointerType === 'touch') return;
+    const rx = (e.clientY / innerHeight - 0.5) * -8, ry = (e.clientX / innerWidth - 0.5) * 10;
+    tilt.style.transform = `rotateX(${f(rx)}deg) rotateY(${f(ry)}deg)`;
+  });
+
+  // The open spread is two cards wide; it shrinks as one piece so the message keeps its size.
+  const fit = () => document.documentElement.style.setProperty('--fit', Math.min(1, (innerWidth - 32) / (2 * card.offsetWidth)).toFixed(3));
+  addEventListener('resize', fit);
+  fit();
+
+  const size = () => {
+    const d = Math.min(2, devicePixelRatio || 1);
+    canvas.width = Math.round(canvas.clientWidth * d);
+    canvas.height = Math.round(canvas.clientHeight * d);
+  };
+  const ro = new ResizeObserver(size);
+  ro.observe(canvas);
+
+  // Jacaranda petals drift down; small hearts rise from the space between the two capybaras.
+  const petals = Array.from({ length: 16 }, () => ({ x: Math.random() * 252, y: Math.random() * 326, s: 2 + Math.random() * 2, v: 8 + Math.random() * 10, p: Math.random() * 6.3 }));
+  let hearts = [], spawn = 0;
+  const heart = (x, y, s) => {
+    ctx.beginPath();
+    ctx.moveTo(x, y + s * 0.35);
+    ctx.bezierCurveTo(x - s * 1.1, y - s * 0.5, x - s * 0.45, y - s * 1.2, x, y - s * 0.55);
+    ctx.bezierCurveTo(x + s * 0.45, y - s * 1.2, x + s * 1.1, y - s * 0.5, x, y + s * 0.35);
+    ctx.fill();
+  };
+
+  let last = performance.now();
+  const frame = (now) => {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    const k = canvas.width / 300;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (!reduce && !open) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(ox * k, oy * k, 252 * k, 326 * k);
+      ctx.clip();
+      ctx.scale(k, k);
+      ctx.translate(ox, oy);
+      spawn -= dt;
+      if (spawn <= 0 && hearts.length < 8) {
+        hearts.push({ x: 134 + (Math.random() - 0.5) * 30, y: 196, s: 4 + Math.random() * 3, age: 0, p: Math.random() * 6.3 });
+        spawn = 1 + Math.random() * 0.8;
+      }
+      hearts = hearts.filter((h) => h.age < 4.5);
+      for (const h of hearts) {
+        h.age += dt;
+        h.y -= dt * 18;
+        h.p += dt * 2;
+        const a = Math.min(1, h.age * 2) * Math.max(0, 1 - h.age / 4.5);
+        ctx.fillStyle = `rgba(236,96,128,${(a * 0.85).toFixed(3)})`;
+        heart(h.x + Math.sin(h.p) * 6, h.y, h.s);
+      }
+      for (const p of petals) {
+        p.y += p.v * dt;
+        p.p += dt * 1.4;
+        if (p.y > 330) { p.y = -6; p.x = Math.random() * 252; }
+        ctx.save();
+        ctx.translate(p.x + Math.sin(p.p) * 8, p.y);
+        ctx.rotate(p.p);
+        ctx.fillStyle = 'rgba(178,150,228,.9)';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, p.s, p.s * 0.55, 0, 0, 6.283);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
