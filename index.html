@@ -29,7 +29,6 @@
   --ink:light-dark(#4b3742,#f7ecf2);
   --soft:light-dark(#987d8b,#bfa9ba);
   --pink:#f7a8c4;--pink-ink:#4d1a33;
-  --lav:light-dark(#ece4ff,#3b3152);--lav-ink:light-dark(#4a3b78,#e4daff);
   --mint:light-dark(#dbf4e8,#26413a);--mint-ink:light-dark(#1f5747,#c2eedd);
 }
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -44,9 +43,8 @@ button:active{transform:translateY(1px)}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .primary{color:var(--pink-ink);background:var(--pink);box-shadow:0 3px 0 light-dark(#e88aab,#b9607f)}
 .primary:hover{filter:brightness(1.04)}
-.lav{color:var(--lav-ink);background:var(--lav)}
 .quiet{color:var(--ink);background:transparent;box-shadow:inset 0 0 0 1.5px var(--line)}
-.quiet:hover,.lav:hover{filter:brightness(.97)}
+.quiet:hover{filter:brightness(.97)}
 
 .timer{display:grid;grid-template-columns:1fr auto;grid-template-areas:"modes modes" "clock actions" "bar bar" "today today";gap:12px 20px;align-items:center;
   background:var(--card);border:1.5px solid var(--line);border-radius:28px;padding:18px clamp(16px,3vw,26px);margin-bottom:18px;box-shadow:0 6px 0 var(--line)}
@@ -116,7 +114,6 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   <div class="controls">
     <button id="drop" class="primary" type="button">Drop a mandarin</button>
     <button id="clear" class="quiet" type="button">Clear the mandarins</button>
-    <button id="letter-open" class="lav" type="button">Open the love letter</button>
     <span class="count" id="count" aria-live="polite"></span>
   </div>
   <p class="hint">Tap the water to drop in a mandarin, tap Jonny or Ellis to stack one on their head, or tap the letter on the lily pad.</p>
@@ -405,8 +402,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 
   // ---------- Jonny, Ellis and the things floating around them ----------
   const capys = [
-    { name: 'Jonny', tag: '#d6c8ff', tagInk: '#3d2f6b', x: 350, y: 320, a: 0.15, k: 1.6, eyes: 'closed', phase: 0.3, vx: 0, vy: 0, goal: null, wander: null, nextWander: 0, happy: 0, stack: [], squish: 0, toppleAt: 0, snug: false, zAt: 0 },
-    { name: 'Ellis', tag: '#ffc2d5', tagInk: '#5a1d39', x: 560, y: 290, a: Math.PI - 0.2, k: 1.4, eyes: 'open', phase: 2.1, vx: 0, vy: 0, goal: null, wander: null, nextWander: 0, happy: 0, stack: [], squish: 0, toppleAt: 0, snug: false, zAt: 1.1 },
+    { name: 'Jonny', tag: '#d6c8ff', tagInk: '#3d2f6b', x: 350, y: 320, a: 0.15, k: 1.6, eyes: 'closed', phase: 0.3, vx: 0, vy: 0, goal: null, wander: null, nextWander: 0, happy: 0, stack: [], squish: 0, toppleAt: 0, snug: false, zAt: 0, tagUntil: 0 },
+    { name: 'Ellis', tag: '#ffc2d5', tagInk: '#5a1d39', x: 560, y: 290, a: Math.PI - 0.2, k: 1.4, eyes: 'open', phase: 2.1, vx: 0, vy: 0, goal: null, wander: null, nextWander: 0, happy: 0, stack: [], squish: 0, toppleAt: 0, snug: false, zAt: 1.1, tagUntil: 0 },
   ];
   const MAX_STACK = 3;
   // Once nobody has dropped a mandarin for this long, the two drift together and cuddle.
@@ -647,9 +644,12 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     if (reduce) draw(t);
   };
 
+  // How long a name tag shows after a mandarin lands on that capybara's head.
+  const TAG_SECONDS = 2.6;
   const landOnHead = (c, item, t) => {
     item.landed = true;
     c.squish = 1;
+    c.tagUntil = t + TAG_SECONDS;
     const h = headPoint(c);
     addRipple(h.x, h.y, 0.5, t);
     if (c.stack.length === MAX_STACK) {
@@ -765,19 +765,24 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     ctx.restore();
   };
 
-  const nameTag = (c) => {
+  const nameTag = (c, t) => {
+    const left = c.tagUntil - t;
+    if (left <= 0) return;
+    // Pops in, then fades out over its last half second.
+    const shown = TAG_SECONDS - left, pop = Math.min(1, shown / 0.18), fade = Math.min(1, left / 0.5);
     const h = headPoint(c);
     const fs = Math.min(30, 12.5 * pondPerPx);
     ctx.font = `600 ${fs.toFixed(1)}px Fredoka, Figtree, sans-serif`;
     const w = ctx.measureText(c.name).width + fs * 1.1, hgt = fs * 1.55;
-    const x = h.x - w / 2, y = h.y + 42 * c.k;
-    ctx.globalAlpha = 0.94;
+    const x = h.x - w / 2, y = h.y + 42 * c.k - (1 - pop) * 8;
+    ctx.globalAlpha = 0.94 * fade * pop;
     ctx.fillStyle = c.tag;
     rrect(ctx, x, y, w, hgt, hgt / 2); ctx.fill();
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = fade * pop;
     ctx.fillStyle = c.tagInk;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(c.name, h.x, y + hgt / 2 + fs * 0.04);
+    ctx.globalAlpha = 1;
   };
 
   const mandarin = (m, t) => {
@@ -1070,7 +1075,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     ctx.globalAlpha = 1;
     for (const h of hearts) if (h.age > 0) heart(h);
     for (const z of zs) sleepyZ(z);
-    for (const c of capys) nameTag(c);
+    for (const c of capys) nameTag(c, t);
     const brightness = (light.tint[0] + light.tint[1] + light.tint[2]) / 3;
     for (const p of steam) {
       ctx.globalAlpha = Math.sin(Math.min(1, p.age / p.life) * Math.PI) * 0.5 * (0.4 + 0.6 * Math.min(1, brightness));
@@ -1113,7 +1118,6 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     if (!letterFrame.getAttribute('src')) letterFrame.setAttribute('src', 'card.html');
     if (!letterDialog.open) letterDialog.showModal();
   };
-  document.getElementById('letter-open').addEventListener('click', openLetter);
   document.getElementById('letter-close').addEventListener('click', () => letterDialog.close());
 
   pond.addEventListener('pointerdown', (e) => {
