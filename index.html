@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jonny &amp; Ellis</title>
-<meta name="claude:search" content="A top-down hot spring where two capybaras named Jonny and Ellis soak together. Three corners of the spring are things to do together: a nap mat where they cuddle and doze, a little cooking pot they stir, and a gym corner where they lift tiny dumbbells. A bamboo spout pours water in, mandarins can be dropped in the water or stacked on their heads, the light follows the time of day with lanterns and fireflies at night, and a letter on a lily pad opens a love card. A cute couple's gift.">
+<meta name="claude:search" content="A top-down hot spring where two capybaras named Jonny and Ellis soak together. Three corners of the spring are things to do together: tap the nap mat and they cuddle under a polka-dot blanket and doze, tap the cooking pot and they share a floating tray of soup and mandarin slices, tap the gym and they lift tiny dumbbells in sweatbands. A bamboo spout pours water in, mandarins can be dropped in the water or stacked on their heads, the light follows the time of day with lanterns and fireflies at night, and a letter on a lily pad opens a love card. A cute couple's gift.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="For my hubby">
 <!-- Link previews need an absolute image address; this one is the love card, served from the GitHub repo. -->
@@ -39,15 +39,11 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .quiet{color:var(--ink);background:transparent;box-shadow:inset 0 0 0 1.5px var(--line)}
 .quiet:hover{filter:brightness(.97)}
 
-.chip{color:var(--ink);background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line)}
-.chip[aria-pressed=true]{color:var(--mint-ink);background:var(--mint);box-shadow:none}
-.controls .gap{flex:1}
 
 .pond{position:relative;width:100%;aspect-ratio:3/2;border-radius:clamp(18px,3vw,34px);overflow:hidden;cursor:pointer;touch-action:manipulation;background:#8ccbbe}
 .pond canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .pond canvas.flat{background:radial-gradient(80% 80% at 50% 50%,#b3e2d8,#6eaea5)}
 .grain{position:absolute;inset:0;width:100%;height:100%;opacity:.14;mix-blend-mode:multiply;pointer-events:none}
-.fade{position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 22px 16px var(--bg);pointer-events:none}
 .controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-top:18px}
 
 #letter{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--bg);color:var(--ink)}
@@ -55,8 +51,6 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 #letter iframe{width:100%;height:100%;border:0;display:block}
 #letter .close{position:absolute;top:14px;right:14px;z-index:1;background:var(--card)}
 @media (max-width:640px){
-  .controls .gap{flex-basis:100%}
-  .fade{box-shadow:inset 0 0 14px 10px var(--bg)}
 }
 </style>
 </head>
@@ -64,15 +58,10 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 <div class="wrap">
   <div class="pond" id="pond">
     <canvas id="water" aria-hidden="true"></canvas>
-    <canvas id="scene" role="img" aria-label="Jonny and Ellis soaking in a hot spring, with a nap mat, a cooking pot and a little gym in the corners, and a letter on a lily pad"></canvas>
+    <canvas id="scene" role="img" aria-label="Jonny and Ellis soaking in a hot spring. Tap the nap mat, the cooking pot or the little gym in the corners, or the letter on the lily pad"></canvas>
     <svg class="grain" aria-hidden="true"><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" seed="3"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#grain)"/></svg>
-    <div class="fade"></div>
   </div>
   <div class="controls">
-    <button type="button" class="chip" data-activity="nap" aria-pressed="false">nap</button>
-    <button type="button" class="chip" data-activity="cook" aria-pressed="false">cook</button>
-    <button type="button" class="chip" data-activity="gym" aria-pressed="false">gym</button>
-    <span class="gap"></span>
     <button id="drop" class="primary" type="button">drop a mandarin</button>
     <button id="clear" class="quiet" type="button">clear</button>
   </div>
@@ -265,7 +254,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   // on the spring hits); `at` is where they settle in the water beside it.
   const CORNERS = {
     nap: { prop: { x: 92, y: 538 }, at: { x: 250, y: 418 }, hit: 78 },
-    cook: { prop: { x: 808, y: 540 }, at: { x: 676, y: 408 }, hit: 72 },
+    cook: { prop: { x: 808, y: 540 }, at: { x: 648, y: 384 }, hit: 72 },
     gym: { prop: { x: 800, y: 66 }, at: { x: 684, y: 192 }, hit: 78 },
   };
   const POT = CORNERS.cook.prop;
@@ -425,7 +414,9 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   const PETAL_COLORS = ['#ffb7cd', '#ffd3e0', '#dccbff', '#fff4f8'];
   const blossoms = Array.from({ length: 7 }, (_, i) => ({ x: rand(140, 760), y: rand(130, 470), rot: rand(0, TAU), vr: rand(-0.3, 0.3), size: rand(9, 13), color: PETAL_COLORS[i % PETAL_COLORS.length] }));
   const steam = Array.from({ length: 22 }, () => newPuff(true));
-  let hearts = [], drops = [], ripples = [], zs = [], sweat = [], potPuffs = [];
+  let hearts = [], drops = [], ripples = [], zs = [], sweat = [], potPuffs = [], sparkles = [];
+  // How far the nap blanket and the cooking tray have faded in, 0 to 1, and where they were last laid out.
+  let blanket = 0, tray = 0, blanketAt = null, trayAt = null;
   const bubbles = Array.from({ length: 7 }, () => ({ x: rand(-16, 16), y: rand(-13, 13), phase: rand(0, 1), speed: rand(0.6, 1.1) }));
   const flies = Array.from({ length: 16 }, () => ({ x: rand(120, 780), y: rand(110, 490), phase: rand(0, TAU), speed: rand(0.2, 0.5) }));
   // Pond units per screen pixel, so the name tags stay readable at any size.
@@ -471,7 +462,6 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   };
 
   // ---------- The three corners: nap, cook and gym ----------
-  const chips = [...document.querySelectorAll('[data-activity]')];
   const setActivity = (next, t) => {
     activity = activity === next ? null : next;
     pair = null;
@@ -479,12 +469,17 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     // Lifting needs a clear head, so any tower tumbles into the water.
     if (activity === 'gym') for (const c of capys) if (c.stack.length) topple(c, t);
     lastTouch = t;
-    chips.forEach((chip) => chip.setAttribute('aria-pressed', String(chip.dataset.activity === activity)));
+    // A sparkle from the corner that was tapped, so it's clear something happened.
+    const { prop } = CORNERS[next];
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU + rand(-0.2, 0.2), v = rand(70, 110);
+      sparkles.push({ x: prop.x, y: prop.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0 });
+    }
+    for (const c of capys) {
+      c.happy = 1;
+      c.nextBite = t + 1 + (c === capys[0] ? 0 : 1.5);
+    }
   };
-  chips.forEach((chip) => chip.addEventListener('click', () => {
-    setActivity(chip.dataset.activity, now());
-    if (reduce) draw(now());
-  }));
   const cornerAt = (p) => Object.keys(CORNERS).find((k) => {
     const { prop, hit } = CORNERS[k];
     return Math.hypot(p.x - prop.x, p.y - prop.y) < hit;
@@ -513,6 +508,13 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     const side = c === pair.left ? -1 : 1;
     return { x: pair.x + pair.across.x * side * pair.gap / 2, y: pair.y + pair.across.y * side * pair.gap / 2, face: pair.face + side * pair.tilt };
   };
+  // A bite at the cooking tray: leans in and back over 0.7 seconds.
+  const biteLean = (c, t) => {
+    const p = (t - (c.biteAt || -9)) / 0.7;
+    return p >= 0 && p < 1 ? Math.sin(p * Math.PI) : 0;
+  };
+  // The tray floats just in front of the two of them, across from their noses.
+  const trayFrom = (p) => ({ x: p.x + Math.cos(p.face) * 110, y: p.y + Math.sin(p.face) * 110, face: p.face });
   // One rep of a lift: 0 resting, 1 at the top. Each has their own rhythm.
   const repLift = (c, t) => 0.5 - 0.5 * Math.cos((t * 0.75 + c.phase * 0.4) * TAU);
 
@@ -642,8 +644,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     ctx.save();
     ctx.translate(c.x, c.y); ctx.rotate(c.a); ctx.scale(c.k, c.k);
     waterline(10, 30, 24, t, c.phase);
-    // Cooking: both lean in and out over the pot, stirring.
-    if (activity === 'cook' && c.snug) ctx.translate(Math.sin(t * 3.2 + c.phase) * 3, 0);
+    // Cooking: a little sway, and now and then a lean forward to take a bite from the tray.
+    if (activity === 'cook' && c.snug) ctx.translate(Math.sin(t * 3.2 + c.phase) * 1.5 + biteLean(c, t) * 13, 0);
     // At the gym the head pushes up out of the water with every lift.
     const lift = activity === 'gym' && c.snug ? repLift(c, t) : 0;
     const boing = Math.sin(c.squish * Math.PI) * 0.08;
@@ -661,6 +663,12 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     // A little tuft of hair on top.
     ctx.strokeStyle = '#94623a'; ctx.lineWidth = 2; ctx.lineCap = 'round';
     for (const s of [-1, 0, 1]) { ctx.beginPath(); ctx.moveTo(-9, s * 4); ctx.quadraticCurveTo(-3, s * 5.5, 0, s * 3); ctx.stroke(); }
+    if (activity === 'gym' && c.snug) {
+      // A sweatband in their colour.
+      ctx.fillStyle = c.tag; rrect(ctx, -2, -22.5, 7.5, 45, 3.5); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(1.75, -20); ctx.lineTo(1.75, 20); ctx.stroke();
+    }
     ctx.fillStyle = '#5a3a26'; rrect(ctx, 33, -10, 7, 20, 3.5); ctx.fill();
     for (const s of [-1, 1]) {
       ctx.fillStyle = `rgba(255,140,170,${0.5 + 0.4 * c.happy})`;
@@ -686,7 +694,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       ctx.restore();
       ctx.save();
       // Held back over the crown so their faces still show.
-      ctx.translate(-7, 0); ctx.scale(sc, sc);
+      ctx.translate(-12, 0); ctx.scale(sc, sc);
       ctx.fillStyle = '#a9a3b3'; rrect(ctx, -2.4, -18, 4.8, 36, 2.4); ctx.fill();
       for (const s of [-1, 1]) {
         ctx.fillStyle = c.tag; rrect(ctx, -8, s * 18 - 5, 16, 10, 3.5); ctx.fill();
@@ -746,6 +754,88 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     ctx.scale(sc, sc);
     if (m.drop >= 1) waterline(0, 14.5, 14.5, t, m.bob);
     mandarinBody();
+    ctx.restore();
+  };
+
+  // Napping: a pink polka-dot blanket tucked over both of them, up to their chins, rising and falling as they breathe.
+  const drawBlanket = (t) => {
+    if (blanket <= 0.01 || !blanketAt) return;
+    const half = blanketAt.gap / 2 + 92;
+    // A soft, lumpy outline: it sags between them and bulges over each body.
+    const outline = () => {
+      ctx.beginPath();
+      ctx.moveTo(-half, -6);
+      ctx.bezierCurveTo(-half - 14, -60, -half + 6, -132, -half * 0.45, -138);
+      ctx.bezierCurveTo(-half * 0.15, -142, -12, -118, 0, -120);
+      ctx.bezierCurveTo(12, -118, half * 0.15, -142, half * 0.45, -138);
+      ctx.bezierCurveTo(half - 6, -132, half + 14, -60, half, -6);
+      ctx.bezierCurveTo(half * 0.5, 6, -half * 0.5, 6, -half, -6);
+      ctx.closePath();
+    };
+    ctx.save();
+    ctx.globalAlpha = blanket;
+    ctx.translate(blanketAt.x, blanketAt.y); ctx.rotate(blanketAt.face - Math.PI / 2);
+    ctx.scale(1, 1 + Math.sin(t * 1.3) * 0.018);
+    softShadow(12, -50, half + 26, 100, 0.55);
+    const g = ctx.createLinearGradient(0, -140, 0, 0);
+    g.addColorStop(0, '#ffb8cc'); g.addColorStop(1, '#ffd0de');
+    ctx.fillStyle = g; outline(); ctx.fill();
+    ctx.save();
+    outline(); ctx.clip();
+    ctx.fillStyle = '#fff6f8';
+    for (let j = 0; j < 8; j++) for (let i = 0; i < 12; i++) {
+      ellipse(ctx, -half + 10 + i * (half * 2 / 11) + (j % 2) * 9, -132 + j * 18, 3.4, 3.4); ctx.fill();
+    }
+    // Two soft folds where it drapes over each of them.
+    ctx.strokeStyle = 'rgba(214,120,150,.22)'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+    for (const s of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(s * 12, -110); ctx.quadraticCurveTo(s * 26, -60, s * 14, -18); ctx.stroke();
+    }
+    ctx.restore();
+    // The folded-back top edge, tucked under their chins.
+    ctx.fillStyle = '#ffe4ec';
+    ctx.beginPath();
+    ctx.moveTo(-half + 4, -16);
+    ctx.bezierCurveTo(-half * 0.5, -4, half * 0.5, -4, half - 4, -16);
+    ctx.bezierCurveTo(half + 4, -2, half * 0.5, 14, 0, 12);
+    ctx.bezierCurveTo(-half * 0.5, 14, -half - 4, -2, -half + 4, -16);
+    ctx.fill();
+    ctx.restore();
+  };
+
+  // Cooking: a little floating tray with a bowl of soup and mandarin slices to share.
+  const drawTray = (t) => {
+    if (tray <= 0.01 || !trayAt) return;
+    const bob = Math.sin(t * 1.5) * 1.5;
+    ctx.save();
+    ctx.globalAlpha = tray;
+    ctx.translate(trayAt.x, trayAt.y + bob); ctx.rotate(trayAt.face); ctx.scale(1.2, 1.2);
+    softShadow(6, 8, 40, 48, 0.7);
+    waterline(0, 26, 40, t, 1.3);
+    ctx.fillStyle = '#d9a46c'; rrect(ctx, -24, -38, 48, 76, 10); ctx.fill();
+    ctx.fillStyle = '#ecc28d'; rrect(ctx, -20, -34, 40, 68, 8); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ellipse(ctx, 0, -12, 15, 15); ctx.fill();
+    ctx.fillStyle = '#ffc98e'; ellipse(ctx, 0, -12, 11.5, 11.5); ctx.fill();
+    for (let i = 0; i < 3; i++) {
+      const k = (t * 1.3 + i * 0.37) % 1, r = Math.max(0, 2.6 * Math.sin(k * Math.PI));
+      ctx.fillStyle = 'rgba(255,244,220,.9)'; ellipse(ctx, Math.cos(i * 2.1) * 5, -12 + Math.sin(i * 2.1) * 5, r, r); ctx.fill();
+    }
+    for (const y of [14, 24]) {
+      ctx.fillStyle = '#f59a45'; ctx.beginPath(); ctx.arc(0, y, 7, Math.PI, TAU); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffd59a'; ctx.beginPath(); ctx.arc(0, y, 4.5, Math.PI, TAU); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  };
+
+  const sparkle = (s) => {
+    const a = Math.max(0, 1 - s.age / 0.7), r = 7 * (0.5 + a * 0.5);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.translate(s.x, s.y); ctx.rotate(s.age * 3);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) { const ang = (i / 8) * TAU, rr = i % 2 ? r * 0.3 : r; ctx.lineTo(Math.cos(ang) * rr, Math.sin(ang) * rr); }
+    ctx.closePath(); ctx.fill();
     ctx.restore();
   };
 
@@ -847,7 +937,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       const target = c.goal && c.goal.drop >= 1 ? c.goal : spot || c.wander;
       const dx = target.x - c.x, dy = target.y - c.y;
       const dist = Math.hypot(dx, dy) || 1;
-      const speed = c.goal || activity ? 34 : spot ? 16 : 12;
+      const speed = c.goal ? 34 : activity ? 46 : spot ? 16 : 12;
       let wx = (dx / dist) * speed * Math.min(1, dist / 70), wy = (dy / dist) * speed * Math.min(1, dist / 70);
       for (const o of capys) {
         if (o === c) continue;
@@ -875,6 +965,14 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
         zs.push({ x: h.x + rand(-6, 6), y: h.y - 14, age: 0, s: rand(0.85, 1.2) });
         c.zAt = t + rand(2, 2.8);
       }
+      // Cooking: they take turns leaning in for a bite, then blush with a little heart.
+      if (activity === 'cook' && c.snug && t > (c.nextBite || 0)) {
+        c.biteAt = t;
+        c.nextBite = t + rand(2.6, 3.8);
+        c.happy = 1;
+        const h = headPoint(c);
+        hearts.push({ x: h.x + rand(-6, 6), y: h.y - 10, vx: rand(-6, 6), age: -0.45 });
+      }
       // A couple of sweat drops fly off at the top of every rep.
       const lifting = activity === 'gym' && c.snug;
       const lift = lifting ? repLift(c, t) : 0;
@@ -897,10 +995,22 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       hearts.push({ x: pair.x + rand(-4, 4), y: pair.y + 30, vx: rand(-4, 4), age: 0, big: true });
       pair.heartAt = t + (nap ? 4 : 2.4);
     }
-    // The pot: steam rises all the time it's cooking, with a little heart now and then.
+    const together = pair && capys.every((c) => c.snug);
+    if (nap && pair) blanketAt = { x: pair.x, y: pair.y, face: pair.face, gap: pair.gap };
+    if (activity === 'cook' && pair) trayAt = trayFrom(pair);
+    blanket = clamp(blanket + (nap && together ? dt * 0.8 : -dt * 1.5), 0, 1);
+    tray = clamp(tray + (activity === 'cook' && together ? dt * 0.8 : -dt * 1.5), 0, 1);
+    for (const sp of sparkles) { sp.age += dt; sp.x += sp.vx * dt; sp.y += sp.vy * dt; sp.vx *= 1 - dt * 3; sp.vy *= 1 - dt * 3; }
+    sparkles = sparkles.filter((sp) => sp.age < 0.7);
+    // The pot: steam rises all the time it's cooking, and from the soup on the tray once it's out.
     const cooking = activity === 'cook';
     if (cooking && t > potPuffAt) {
       potPuffs.push({ x: POT.x + rand(-12, 12), y: POT.y - 6, r: rand(22, 34), age: 0, vx: rand(-6, 2) });
+      if (tray > 0.5 && trayAt) {
+        // The bowl sits 14 units (12, scaled) to one side of the tray's middle.
+        const bx = trayAt.x + Math.sin(trayAt.face) * 14, by = trayAt.y - Math.cos(trayAt.face) * 14;
+        potPuffs.push({ x: bx + rand(-5, 5), y: by - 4, r: rand(9, 14), age: 0, vx: rand(-4, 4) });
+      }
       potPuffAt = t + 0.35;
       if (capys.every((c) => c.snug) && t > potHeartAt) {
         hearts.push({ x: POT.x + rand(-8, 8), y: POT.y - 18, vx: rand(-6, 6), age: 0 });
@@ -989,7 +1099,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     ctx.translate(POT.x, POT.y + 1);
     for (const b of bubbles) {
       const k = (t * b.speed * (cooking ? 1.6 : 0.35) + b.phase) % 1;
-      const r = (cooking ? 4.5 : 2.6) * Math.sin(k * Math.PI);
+      const r = Math.max(0, (cooking ? 4.5 : 2.6) * Math.sin(k * Math.PI));
       ctx.fillStyle = 'rgba(255,240,210,.85)'; ellipse(ctx, b.x, b.y, r, r * 0.9); ctx.fill();
       ctx.strokeStyle = 'rgba(214,130,70,.35)'; ctx.lineWidth = 1; ellipse(ctx, b.x, b.y, r, r * 0.9); ctx.stroke();
     }
@@ -1029,6 +1139,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     for (const m of mandarins) if (m.drop >= 1) softShadow(m.x + 10, m.y + 14, 20, 20, 0.7 * m.alpha);
     for (const b of blossoms) softShadow(b.x + 7, b.y + 9, b.size, b.size, 0.45);
     for (const c of capys) capyUnderwater(c, t);
+    drawBlanket(t);
+    drawTray(t);
     drawLetter(t);
     for (const b of blossoms) blossom(b);
     for (const m of mandarins) mandarin(m, t);
@@ -1078,6 +1190,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     ctx.globalAlpha = 1;
     for (const h of hearts) if (h.age > 0) heart(h);
     for (const z of zs) sleepyZ(z);
+    for (const sp of sparkles) sparkle(sp);
     for (const c of capys) nameTag(c, t);
     const brightness = (light.tint[0] + light.tint[1] + light.tint[2]) / 3;
     for (const p of steam) {
