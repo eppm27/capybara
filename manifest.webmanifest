@@ -4,7 +4,7 @@
   "description": "Our little capybara hot spring.",
   "start_url": "./",
   "scope": "./",
-  "display": "standalone",
+  "display": "fullscreen",
   "orientation": "any",
   "background_color": "#fff5f2",
   "theme_color": "#fff5f2",
