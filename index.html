@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#fff5f2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#231b29" media="(prefers-color-scheme: dark)">
-<meta name="claude:search" content="A top-down hot spring where two capybaras named Jonny and Ellis soak together. Three corners of the spring are things to do together: tap the nap mat and they cuddle up and doze off, tap the cooking pot and they share a floating tray of soup and mandarin slices, tap the gym and they lift tiny dumbbells in sweatbands. A bamboo spout pours water in, mandarins can be dropped in the water or stacked on their heads and tidied into a basket, a little sign counts the days they've been together, the light follows the time of day with lanterns and fireflies at night, and a letter on a lily pad opens a love card. A cute couple's gift.">
+<meta name="claude:search" content="A top-down hot spring where two capybaras named Jonny and Ellis soak together. Four spots around the spring are things to do together: tap the nap mat and they cuddle up and doze off, tap the cooking pot and they share a floating tray of soup and mandarin slices, tap the gym and they lift tiny dumbbells in sweatbands, tap the cushion of controllers and they play games side by side. A bamboo spout pours water in, mandarins can be dropped in the water or stacked on their heads and tidied into a basket, a little sign counts the days they've been together, the light follows the time of day with lanterns and fireflies at night, and a letter on a lily pad opens a love card. A cute couple's gift.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="For my hubby">
 <!-- Link previews need an absolute image address; this one is the love card, served from the GitHub repo. -->
@@ -73,7 +73,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 <div class="wrap">
   <div class="pond" id="pond">
     <canvas id="water" aria-hidden="true"></canvas>
-    <canvas id="scene" role="img" aria-label="Jonny and Ellis soaking in a hot spring. Tap the water to drop a mandarin, the basket to tidy them away, the nap mat, cooking pot or little gym in the corners, the sign counting your days together, or the letter on the lily pad"></canvas>
+    <canvas id="scene" role="img" aria-label="Jonny and Ellis soaking in a hot spring. Tap the water to drop a mandarin, the basket to tidy them away, the nap mat, cooking pot, little gym or game cushion around the edge, the sign counting your days together, or the letter on the lily pad"></canvas>
     <svg class="grain" aria-hidden="true"><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" seed="3"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#grain)"/></svg>
   </div>
 </div>
@@ -241,6 +241,19 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     ctx.drawImage(shadowSprite, x - rx, y - ry, rx * 2, ry * 2);
     ctx.globalAlpha = 1;
   };
+  // A little game controller, long side across, d-pad on the left and four coloured buttons on the right.
+  const gamepad = (c, color) => {
+    c.fillStyle = color;
+    ellipse(c, -11, 4, 8, 8.5); c.fill();
+    ellipse(c, 11, 4, 8, 8.5); c.fill();
+    rrect(c, -17, -8, 34, 15, 7); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.35)'; rrect(c, -14, -7, 28, 3, 1.5); c.fill();
+    c.fillStyle = '#6f5a80';
+    c.fillRect(-14, -1.8, 7.5, 2.6); c.fillRect(-11.55, -4.3, 2.6, 7.6);
+    for (const [x, y, col] of [[10, -3.2, '#ff8fae'], [13.4, 0, '#7fd3b8'], [10, 3.2, '#ffcf6e'], [6.6, 0, '#8fbaff']]) {
+      c.fillStyle = col; ellipse(c, x, y, 1.7, 1.7); c.fill();
+    }
+  };
   const flower = (c, x, y, r, color) => {
     c.fillStyle = color;
     for (let i = 0; i < 5; i++) {
@@ -269,6 +282,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     nap: { prop: { x: 92, y: 538 }, at: { x: 250, y: 418 }, hit: 78 },
     cook: { prop: { x: 808, y: 540 }, at: { x: 648, y: 384 }, hit: 72 },
     gym: { prop: { x: 800, y: 66 }, at: { x: 684, y: 192 }, hit: 78 },
+    game: { prop: { x: 340, y: 552 }, at: { x: 386, y: 408 }, hit: 72 },
   };
   const POT = CORNERS.cook.prop;
   // A woven basket on the rocks halfway down the left side: tap it and every mandarin hops in.
@@ -403,6 +417,19 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     r.strokeStyle = '#7c6f86'; r.lineWidth = 4; r.beginPath(); r.arc(24, 4, 8, Math.PI * 1.1, Math.PI * 1.9); r.stroke();
     r.restore();
 
+    // The gaming spot, bottom middle: a butter-yellow floor cushion with a controller each.
+    r.save();
+    r.translate(CORNERS.game.prop.x, CORNERS.game.prop.y); r.rotate(-0.08);
+    r.drawImage(shadowSprite, -56, -34, 124, 84);
+    r.fillStyle = '#ffeeb4'; rrect(r, -50, -30, 100, 60, 16); r.fill();
+    r.strokeStyle = 'rgba(200,160,70,.22)'; r.lineWidth = 2; rrect(r, -50, -30, 100, 60, 16); r.stroke();
+    r.strokeStyle = 'rgba(255,255,255,.75)'; r.lineWidth = 1.5; r.setLineDash([4, 4]);
+    rrect(r, -43, -23, 86, 46, 11); r.stroke();
+    r.setLineDash([]);
+    r.save(); r.translate(-21, 2); r.rotate(-0.28); gamepad(r, '#d6c8ff'); r.restore();
+    r.save(); r.translate(21, -1); r.rotate(0.22); gamepad(r, '#ffc2d5'); r.restore();
+    r.restore();
+
     // The together sign: a pink painted board with a heart at the top. Its count is written on each frame.
     r.save();
     r.translate(SIGN.x, SIGN.y); r.rotate(0.1);
@@ -446,7 +473,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   let lastTouch = 0;
   // Where the two settle together: a cuddle, or side by side in one of the corners.
   let pair = null;
-  // The corner they're spending time in: 'nap', 'cook', 'gym' or null.
+  // The corner they're spending time in: 'nap', 'cook', 'gym', 'game' or null.
   let activity = null;
   const BOUNDS = { x0: 160, x1: 740, y0: 150, y1: 450 };
   const LETTER = { x: 450, y: 140, r: 44 };
@@ -454,7 +481,10 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   const PETAL_COLORS = ['#ffb7cd', '#ffd3e0', '#dccbff', '#fff4f8'];
   const blossoms = Array.from({ length: 7 }, (_, i) => ({ x: rand(140, 760), y: rand(130, 470), rot: rand(0, TAU), vr: rand(-0.3, 0.3), size: rand(9, 13), color: PETAL_COLORS[i % PETAL_COLORS.length] }));
   const steam = Array.from({ length: 22 }, () => newPuff(true));
-  let hearts = [], drops = [], ripples = [], zs = [], sweat = [], potPuffs = [], sparkles = [];
+  let hearts = [], drops = [], ripples = [], zs = [], sweat = [], potPuffs = [], sparkles = [], pixels = [];
+  // Gaming: every few seconds a round ends and one of them wins.
+  let roundEndsAt = 0;
+  const PIXEL_COLOURS = ['#ffcf6e', '#7fd3b8', '#ff8fae', '#8fbaff', '#c9b6ff'];
   // How far the cooking tray has faded in, 0 to 1, and where it was last laid out.
   let tray = 0, trayAt = null;
   // How many mandarins are sitting in the basket, and until when they stay before it's tidied.
@@ -513,7 +543,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     if (ripples.length > 8) ripples.shift();
   };
 
-  // ---------- The three corners: nap, cook and gym ----------
+  // ---------- The corners: nap, cook, gym and games ----------
   const setActivity = (next, t) => {
     activity = activity === next ? null : next;
     pair = null;
@@ -531,6 +561,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       c.happy = 1;
       c.nextBite = t + 1 + (c === capys[0] ? 0 : 1.5);
     }
+    roundEndsAt = t + rand(5, 7);
   };
   const cornerAt = (p) => Object.keys(CORNERS).find((k) => {
     const { prop, hit } = CORNERS[k];
@@ -567,6 +598,10 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   };
   // The tray floats just in front of the two of them, across from their noses.
   const trayFrom = (p) => ({ x: p.x + Math.cos(p.face) * 110, y: p.y + Math.sin(p.face) * 110, face: p.face });
+  // Playing a game they both lean into the same turns, -1 to 1.
+  const gameLean = (t) => Math.sin(t * 1.15) * 0.7 + Math.sin(t * 2.9) * 0.3;
+  // Where a capybara's controller is held: in front of its nose.
+  const CONTROLLER_REACH = 54;
   // One rep of a lift: 0 resting, 1 at the top. Each has their own rhythm.
   const repLift = (c, t) => 0.5 - 0.5 * Math.cos((t * 0.75 + c.phase * 0.4) * TAU);
 
@@ -722,6 +757,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     waterline(10, 30, 24, t, c.phase);
     // Cooking: a little sway, and now and then a lean forward to take a bite from the tray.
     if (activity === 'cook' && c.snug) ctx.translate(Math.sin(t * 3.2 + c.phase) * 1.5 + biteLean(c, t) * 13, 0);
+    const gaming = activity === 'game' && c.snug;
+    if (gaming) { ctx.translate(0, gameLean(t) * 3.5); ctx.rotate(gameLean(t) * 0.07); }
     // At the gym the head pushes up out of the water with every lift.
     const lift = activity === 'gym' && c.snug ? repLift(c, t) : 0;
     const boing = Math.sin(c.squish * Math.PI) * 0.08;
@@ -752,7 +789,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       ctx.fillStyle = `rgba(255,140,170,${0.5 + 0.4 * c.happy})`;
       ellipse(ctx, 19, s * 17, 5 + c.happy * 1.5, 3.2); ctx.fill();
       // Closed while snuggled or napping, and squeezed shut at the top of a lift; open to watch the pot or between reps.
-      if (c.eyes === 'closed' || lift >= 0.7 || (c.snug && activity !== 'cook' && activity !== 'gym')) {
+      if (c.eyes === 'closed' || lift >= 0.7 || (c.snug && activity !== 'cook' && activity !== 'gym' && activity !== 'game')) {
         ctx.strokeStyle = '#3e2818'; ctx.lineWidth = 2.2;
         ctx.beginPath(); ctx.moveTo(7, s * 13.5); ctx.quadraticCurveTo(11, s * 16.5, 15, s * 13.5); ctx.stroke();
       } else {
@@ -778,6 +815,16 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
         ctx.fillStyle = c.tag; rrect(ctx, -8, s * 18 - 5, 16, 10, 3.5); ctx.fill();
         ctx.strokeStyle = 'rgba(80,60,110,.3)'; ctx.lineWidth = 1.4; rrect(ctx, -8, s * 18 - 5, 16, 10, 3.5); ctx.stroke();
       }
+      ctx.restore();
+    }
+    if (gaming) {
+      // The controller in their colour, tipped into the turns and jiggling as the buttons get mashed.
+      ctx.save();
+      ctx.translate(CONTROLLER_REACH + Math.sin(t * 31 + c.phase) * 0.5, Math.sin(t * 23 + c.phase * 2) * 0.5);
+      softShadow(3, 4, 20, 13, 0.6);
+      ctx.rotate(Math.PI / 2 + gameLean(t) * 0.3);
+      ctx.scale(0.82, 0.82);
+      gamepad(ctx, c.tag);
       ctx.restore();
     }
     // The tower: each mandarin higher up sits closer to us, so it looks a little bigger, leans up the
@@ -1011,6 +1058,13 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
         const h = headPoint(c);
         hearts.push({ x: h.x + rand(-6, 6), y: h.y - 10, vx: rand(-6, 6), age: -0.45 });
       }
+      // Little pixel stars pop out of each controller while they play.
+      if (activity === 'game' && c.snug && t > (c.pixelAt || 0)) {
+        const hx = c.x + Math.cos(c.a) * CONTROLLER_REACH * c.k, hy = c.y + Math.sin(c.a) * CONTROLLER_REACH * c.k;
+        const a = rand(0, TAU), v = rand(30, 55);
+        pixels.push({ x: hx, y: hy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, age: 0, s: rand(5, 7), colour: PIXEL_COLOURS[Math.floor(rand(0, PIXEL_COLOURS.length))] });
+        c.pixelAt = t + rand(0.3, 0.7);
+      }
       // A couple of sweat drops fly off at the top of every rep.
       const lifting = activity === 'gym' && c.snug;
       const lift = lifting ? repLift(c, t) : 0;
@@ -1034,6 +1088,20 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       pair.heartAt = t + (nap ? 4 : 2.4);
     }
     const together = pair && capys.every((c) => c.snug);
+    if (activity === 'game' && together && t > roundEndsAt) {
+      // A round is over: the winner cheers in a burst of pixels, and the other still gets a heart.
+      const winner = capys[Math.floor(rand(0, capys.length))];
+      const h = headPoint(winner);
+      winner.happy = 1;
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * TAU, v = rand(60, 95);
+        pixels.push({ x: h.x, y: h.y - 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, s: rand(6, 8.5), colour: PIXEL_COLOURS[i % PIXEL_COLOURS.length] });
+      }
+      const other = capys.find((c) => c !== winner);
+      const o = headPoint(other);
+      hearts.push({ x: o.x + rand(-6, 6), y: o.y - 10, vx: rand(-6, 6), age: -0.3 });
+      roundEndsAt = t + rand(5, 8);
+    }
     if (activity === 'cook' && pair) trayAt = trayFrom(pair);
     tray = clamp(tray + (activity === 'cook' && together ? dt * 0.8 : -dt * 1.5), 0, 1);
     for (const sp of sparkles) { sp.age += dt; sp.x += sp.vx * dt; sp.y += sp.vy * dt; sp.vx *= 1 - dt * 3; sp.vy *= 1 - dt * 3; }
@@ -1057,6 +1125,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     potPuffs = potPuffs.filter((p) => p.age < 2.2);
     for (const d of sweat) { d.age += dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vy += 120 * dt; }
     sweat = sweat.filter((d) => d.age < 0.6);
+    for (const px of pixels) { px.age += dt; px.x += px.vx * dt; px.y += px.vy * dt; px.vx *= 1 - dt * 2.5; px.vy *= 1 - dt * 2.5; }
+    pixels = pixels.filter((px) => px.age < 0.9);
     for (const m of mandarins) {
       if (m.flying) {
         m.fly += dt / 0.6;
@@ -1287,6 +1357,16 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       const size = Math.max(0, 2.6 * (1 - d.age / 0.6));
       ellipse(ctx, d.x, d.y, size, size * 1.3); ctx.fill();
     }
+    // Pixel stars stay square and upright, like the ones on a game screen.
+    for (const px of pixels) {
+      const life = 1 - px.age / 0.9, size = px.s * (0.6 + 0.4 * life);
+      ctx.globalAlpha = Math.min(1, life * 1.6);
+      ctx.fillStyle = px.colour;
+      ctx.fillRect(px.x - size / 2, px.y - size / 2, size, size);
+      ctx.fillStyle = 'rgba(255,255,255,.7)';
+      ctx.fillRect(px.x - size / 2, px.y - size / 2, size / 3, size / 3);
+    }
+    ctx.globalAlpha = 1;
     // Where the spout's water lands: a churning white splash.
     ctx.fillStyle = 'rgba(255,255,255,.5)';
     ellipse(ctx, SPOUT.x, SPOUT.y, 11 + Math.sin(t * 7) * 2, 8 + Math.cos(t * 6) * 1.5); ctx.fill();
@@ -1364,13 +1444,27 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   // ---------- The love letter ----------
   const letterDialog = document.getElementById('letter');
   const letterFrame = document.getElementById('letter-frame');
-  const openLetter = () => {
-    // The card loads the first time it's opened, so the spring opens quickly.
+  // The card loads quietly once the spring is up, so tapping the letter doesn't stall while it loads.
+  const loadCard = () => {
     if (!letterFrame.getAttribute('src')) letterFrame.setAttribute('src', 'card.html');
-    // Opened again later, the card closes and opens itself once more. Any origin will do: the message
-    // carries nothing private, and a page opened from a file or inside a preview frame has no origin to name.
-    else if (letterFrame.contentWindow) letterFrame.contentWindow.postMessage('replay', '*');
-    if (!letterDialog.open) letterDialog.showModal();
+  };
+  addEventListener('load', () => setTimeout(loadCard, 1500));
+  // The card says when it's ready, then waits to be told when to open. Any origin will do: the messages
+  // carry nothing private, and a page opened from a file or inside a preview frame has no origin to name.
+  let cardReady = false;
+  const tellCard = (message) => {
+    if (cardReady && letterFrame.contentWindow) letterFrame.contentWindow.postMessage(message, '*');
+  };
+  addEventListener('message', (e) => {
+    if (e.source !== letterFrame.contentWindow || e.data !== 'card-ready') return;
+    cardReady = true;
+    if (letterDialog.open) tellCard('play');
+  });
+  const openLetter = () => {
+    loadCard();
+    if (letterDialog.open) return;
+    letterDialog.showModal();
+    tellCard('play');
   };
   document.getElementById('letter-close').addEventListener('click', () => letterDialog.close());
 
@@ -1418,8 +1512,11 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   addMandarin(300, 200, 1, 0);
   addMandarin(610, 420, 1, 0);
 
-  let last = performance.now();
+  // The letter covers the whole screen, so the spring rests while it's open: the phone's whole
+  // effort goes to the card, and the card turns smoothly.
+  let last = performance.now(), resting = false;
   const frame = (ms) => {
+    if (letterDialog.open) { resting = true; return; }
     const dt = Math.min(0.05, (ms - last) / 1000);
     last = ms;
     const t = now();
@@ -1427,6 +1524,14 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     draw(t);
     requestAnimationFrame(frame);
   };
+  letterDialog.addEventListener('close', () => {
+    // Shut out of sight, so the next visit starts from the front again.
+    tellCard('shut');
+    if (!resting) return;
+    resting = false;
+    last = performance.now();
+    requestAnimationFrame(frame);
+  });
   if (!reduce) requestAnimationFrame(frame);
   else {
     // Without motion, the light still follows the clock, a minute at a time.
