@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jonny &amp; Ellis</title>
-<meta name="claude:search" content="A top-down hot spring where two capybaras named Jonny and Ellis soak together. Three corners of the spring are things to do together: tap the nap mat and they cuddle under a polka-dot blanket and doze, tap the cooking pot and they share a floating tray of soup and mandarin slices, tap the gym and they lift tiny dumbbells in sweatbands. A bamboo spout pours water in, mandarins can be dropped in the water or stacked on their heads, the light follows the time of day with lanterns and fireflies at night, and a letter on a lily pad opens a love card. A cute couple's gift.">
+<meta name="claude:search" content="A top-down hot spring where two capybaras named Jonny and Ellis soak together. Three corners of the spring are things to do together: tap the nap mat and they cuddle up and doze off, tap the cooking pot and they share a floating tray of soup and mandarin slices, tap the gym and they lift tiny dumbbells in sweatbands. A bamboo spout pours water in, mandarins can be dropped in the water or stacked on their heads, the light follows the time of day with lanterns and fireflies at night, and a letter on a lily pad opens a love card. A cute couple's gift.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="For my hubby">
 <!-- Link previews need an absolute image address; this one is the love card, served from the GitHub repo. -->
@@ -415,8 +415,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   const blossoms = Array.from({ length: 7 }, (_, i) => ({ x: rand(140, 760), y: rand(130, 470), rot: rand(0, TAU), vr: rand(-0.3, 0.3), size: rand(9, 13), color: PETAL_COLORS[i % PETAL_COLORS.length] }));
   const steam = Array.from({ length: 22 }, () => newPuff(true));
   let hearts = [], drops = [], ripples = [], zs = [], sweat = [], potPuffs = [], sparkles = [];
-  // How far the nap blanket and the cooking tray have faded in, 0 to 1, and where they were last laid out.
-  let blanket = 0, tray = 0, blanketAt = null, trayAt = null;
+  // How far the cooking tray has faded in, 0 to 1, and where it was last laid out.
+  let tray = 0, trayAt = null;
   const bubbles = Array.from({ length: 7 }, () => ({ x: rand(-16, 16), y: rand(-13, 13), phase: rand(0, 1), speed: rand(0.6, 1.1) }));
   const flies = Array.from({ length: 16 }, () => ({ x: rand(120, 780), y: rand(110, 490), phase: rand(0, TAU), speed: rand(0.2, 0.5) }));
   // Pond units per screen pixel, so the name tags stay readable at any size.
@@ -649,7 +649,9 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     // At the gym the head pushes up out of the water with every lift.
     const lift = activity === 'gym' && c.snug ? repLift(c, t) : 0;
     const boing = Math.sin(c.squish * Math.PI) * 0.08;
-    ctx.scale((1 + boing) * (1 + lift * 0.05), (1 - boing) * (1 + lift * 0.05));
+    // Asleep, each breathes slowly in and out.
+    const breath = activity === 'nap' && c.snug ? Math.sin(t * 1.4 + c.phase) * 0.025 : 0;
+    ctx.scale((1 + boing) * (1 + lift * 0.05 + breath), (1 - boing) * (1 + lift * 0.05 + breath));
     for (const s of [-1, 1]) {
       ctx.fillStyle = '#8a5a36'; ellipse(ctx, -12, s * 20, 6.5, 4.8); ctx.fill();
       ctx.fillStyle = '#f2a7b6'; ellipse(ctx, -12, s * 20, 3.4, 2.5); ctx.fill();
@@ -757,52 +759,6 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     ctx.restore();
   };
 
-  // Napping: a pink polka-dot blanket tucked over both of them, up to their chins, rising and falling as they breathe.
-  const drawBlanket = (t) => {
-    if (blanket <= 0.01 || !blanketAt) return;
-    const half = blanketAt.gap / 2 + 92;
-    // A soft, lumpy outline: it sags between them and bulges over each body.
-    const outline = () => {
-      ctx.beginPath();
-      ctx.moveTo(-half, -6);
-      ctx.bezierCurveTo(-half - 14, -60, -half + 6, -132, -half * 0.45, -138);
-      ctx.bezierCurveTo(-half * 0.15, -142, -12, -118, 0, -120);
-      ctx.bezierCurveTo(12, -118, half * 0.15, -142, half * 0.45, -138);
-      ctx.bezierCurveTo(half - 6, -132, half + 14, -60, half, -6);
-      ctx.bezierCurveTo(half * 0.5, 6, -half * 0.5, 6, -half, -6);
-      ctx.closePath();
-    };
-    ctx.save();
-    ctx.globalAlpha = blanket;
-    ctx.translate(blanketAt.x, blanketAt.y); ctx.rotate(blanketAt.face - Math.PI / 2);
-    ctx.scale(1, 1 + Math.sin(t * 1.3) * 0.018);
-    softShadow(12, -50, half + 26, 100, 0.55);
-    const g = ctx.createLinearGradient(0, -140, 0, 0);
-    g.addColorStop(0, '#ffb8cc'); g.addColorStop(1, '#ffd0de');
-    ctx.fillStyle = g; outline(); ctx.fill();
-    ctx.save();
-    outline(); ctx.clip();
-    ctx.fillStyle = '#fff6f8';
-    for (let j = 0; j < 8; j++) for (let i = 0; i < 12; i++) {
-      ellipse(ctx, -half + 10 + i * (half * 2 / 11) + (j % 2) * 9, -132 + j * 18, 3.4, 3.4); ctx.fill();
-    }
-    // Two soft folds where it drapes over each of them.
-    ctx.strokeStyle = 'rgba(214,120,150,.22)'; ctx.lineWidth = 6; ctx.lineCap = 'round';
-    for (const s of [-1, 1]) {
-      ctx.beginPath(); ctx.moveTo(s * 12, -110); ctx.quadraticCurveTo(s * 26, -60, s * 14, -18); ctx.stroke();
-    }
-    ctx.restore();
-    // The folded-back top edge, tucked under their chins.
-    ctx.fillStyle = '#ffe4ec';
-    ctx.beginPath();
-    ctx.moveTo(-half + 4, -16);
-    ctx.bezierCurveTo(-half * 0.5, -4, half * 0.5, -4, half - 4, -16);
-    ctx.bezierCurveTo(half + 4, -2, half * 0.5, 14, 0, 12);
-    ctx.bezierCurveTo(-half * 0.5, 14, -half - 4, -2, -half + 4, -16);
-    ctx.fill();
-    ctx.restore();
-  };
-
   // Cooking: a little floating tray with a bowl of soup and mandarin slices to share.
   const drawTray = (t) => {
     if (tray <= 0.01 || !trayAt) return;
@@ -894,11 +850,16 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 
   const sleepyZ = (z) => {
     const a = Math.min(1, z.age * 2) * Math.max(0, 1 - z.age / 2.4);
-    ctx.font = `600 ${(15 * z.s).toFixed(1)}px Fredoka, Figtree, sans-serif`;
+    const grow = 0.7 + 0.3 * Math.min(1, z.age * 2);
+    ctx.font = `600 ${(26 * z.s * grow).toFixed(1)}px Fredoka, Figtree, sans-serif`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.globalAlpha = a;
-    ctx.lineWidth = 3; ctx.strokeStyle = '#b9a6f0'; ctx.strokeText('z', z.x, z.y);
-    ctx.fillStyle = '#ffffff'; ctx.fillText('z', z.x, z.y);
+    ctx.save();
+    ctx.translate(z.x, z.y); ctx.rotate(z.side * 0.18 + Math.sin(z.age * 2) * 0.08);
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 4; ctx.strokeStyle = '#b9a6f0'; ctx.strokeText(z.s > 1 ? 'Z' : 'z', 0, 0);
+    ctx.fillStyle = '#ffffff'; ctx.fillText(z.s > 1 ? 'Z' : 'z', 0, 0);
+    ctx.restore();
     ctx.globalAlpha = 1;
   };
 
@@ -961,9 +922,10 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       }
       if (c.toppleAt && t > c.toppleAt) topple(c, t);
       if (nap && c.snug && t > c.zAt) {
-        const h = headPoint(c);
-        zs.push({ x: h.x + rand(-6, 6), y: h.y - 14, age: 0, s: rand(0.85, 1.2) });
-        c.zAt = t + rand(2, 2.8);
+        // A small z, then bigger ones, drifting up and out to their own side; then a pause for breath.
+        const h = headPoint(c), n = c.zN = ((c.zN || 0) + 1) % 4;
+        if (n < 3) zs.push({ x: h.x + (c === pair.left ? -14 : 14), y: h.y - 44, age: 0, s: 0.8 + n * 0.35, side: c === pair.left ? -1 : 1 });
+        c.zAt = t + (n < 3 ? 0.8 : 1.4);
       }
       // Cooking: they take turns leaning in for a bite, then blush with a little heart.
       if (activity === 'cook' && c.snug && t > (c.nextBite || 0)) {
@@ -996,9 +958,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       pair.heartAt = t + (nap ? 4 : 2.4);
     }
     const together = pair && capys.every((c) => c.snug);
-    if (nap && pair) blanketAt = { x: pair.x, y: pair.y, face: pair.face, gap: pair.gap };
     if (activity === 'cook' && pair) trayAt = trayFrom(pair);
-    blanket = clamp(blanket + (nap && together ? dt * 0.8 : -dt * 1.5), 0, 1);
     tray = clamp(tray + (activity === 'cook' && together ? dt * 0.8 : -dt * 1.5), 0, 1);
     for (const sp of sparkles) { sp.age += dt; sp.x += sp.vx * dt; sp.y += sp.vy * dt; sp.vx *= 1 - dt * 3; sp.vy *= 1 - dt * 3; }
     sparkles = sparkles.filter((sp) => sp.age < 0.7);
@@ -1053,7 +1013,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     }
     for (const h of hearts) { h.age += dt; if (h.age > 0) { h.y -= dt * 34; h.x += h.vx * dt; } }
     hearts = hearts.filter((h) => h.age < 1.8);
-    for (const z of zs) { z.age += dt; z.y -= dt * 16; z.x += Math.sin(z.age * 3) * dt * 8; }
+    for (const z of zs) { z.age += dt; z.y -= dt * 40; z.x += (z.side * 22 + Math.sin(z.age * 3) * 10) * dt; }
     zs = zs.filter((z) => z.age < 2.4);
     for (const d of drops) { d.age += dt; d.x += d.vx * dt; d.y += d.vy * dt; }
     drops = drops.filter((d) => d.age < 0.45);
@@ -1139,7 +1099,6 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     for (const m of mandarins) if (m.drop >= 1) softShadow(m.x + 10, m.y + 14, 20, 20, 0.7 * m.alpha);
     for (const b of blossoms) softShadow(b.x + 7, b.y + 9, b.size, b.size, 0.45);
     for (const c of capys) capyUnderwater(c, t);
-    drawBlanket(t);
     drawTray(t);
     drawLetter(t);
     for (const b of blossoms) blossom(b);
