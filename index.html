@@ -1587,17 +1587,26 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     // It was shut when the letter was put away; asking again makes sure it's on its cover.
     tellCard('shut');
     letterDialog.showModal();
+    // A phone sends the end of the tap that opened the letter to whatever is under the finger by then:
+    // the card. For a moment the card takes no taps, so it stays on its cover until tapped on purpose.
+    letterFrame.style.pointerEvents = 'none';
+    setTimeout(() => { letterFrame.style.pointerEvents = ''; }, 450);
   };
   document.getElementById('letter-close').addEventListener('click', () => letterDialog.close());
 
   const near = (p, spot) => Math.hypot(p.x - spot.x, p.y - spot.y) < spot.hit;
+  // The letter opens on a whole tap, once the finger lifts, so that tap is spent on the spring
+  // and can't carry on to open the card.
+  const onLetter = (p, t) => {
+    const lp = letterAt(t);
+    return Math.hypot(p.x - lp.x, p.y - lp.y) < LETTER.r;
+  };
+  pond.addEventListener('click', (e) => {
+    if (onLetter(toPond(e), now())) openLetter();
+  });
   pond.addEventListener('pointerdown', (e) => {
     const p = toPond(e), t = now();
-    const lp = letterAt(t);
-    if (Math.hypot(p.x - lp.x, p.y - lp.y) < LETTER.r) {
-      openLetter();
-      return;
-    }
+    if (onLetter(p, t)) return;
     if (near(p, SIGN)) {
       signUntil = t + SIGN_SECONDS;
       for (let i = 0; i < 5; i++) hearts.push({ x: SIGN.x + rand(-16, 16), y: SIGN.y - 30, vx: rand(-14, 6), age: -i * 0.12 });
