@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<!-- These pages draw their own dark look. Saying so here, and answering the dark-mode media query below,
+     keeps a browser's forced dark mode (Samsung Internet's, Chrome's) from repainting the card's colours. -->
+<meta name="color-scheme" content="light dark">
 <title>For my hubby</title>
 <meta name="claude:search" content="An animated folded love card in 3D: two capybaras chilling in a pond under purple jacaranda trees, the slightly bigger one wearing a golden kiwi slice on its head and the other a strawberry. Ripples spread, jacaranda petals fall and little hearts float up, and the card opens to a handwritten message. A valentine, anniversary or love e-card in a soft painted style.">
 <meta property="og:type" content="website">
@@ -23,6 +26,7 @@
    LAYOUT: one card on an empty table; tap it to open, and the card itself is the only control. */
 :root{color-scheme:light dark;--bg:light-dark(#f8ecea,#1f171d);--ink:light-dark(#3a2a30,#f3e7ea);--soft:light-dark(#7a6469,#c6aab2);--paper:#f4efe8;--w:min(340px,78vw,calc((100vh - 64px) * .714))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#1f171d;--ink:#f3e7ea;--soft:#c6aab2}}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;min-height:100vh;overflow:hidden;touch-action:manipulation;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
 main{flex:1;display:grid;place-items:center;padding:24px 16px 40px;perspective:1800px}
