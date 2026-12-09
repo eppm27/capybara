@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jonny &amp; Ellis</title>
-<meta name="claude:search" content="A cozy focus timer set in a top-down hot spring where two capybaras named Jonny and Ellis soak together. While a focus session runs they cuddle and doze off; when it ends a chime plays and each gets a mandarin. Mandarins can be dropped in the water or stacked on their heads, the light follows the time of day with lanterns and fireflies at night, and a letter on a lily pad opens a love card. A pomodoro timer, a study-with-me pond, a cute couple's gift.">
+<meta name="claude:search" content="A top-down hot spring where two capybaras named Jonny and Ellis soak together. Three corners of the spring are things to do together: a nap mat where they cuddle and doze, a little cooking pot they stir, and a gym corner where they lift tiny dumbbells. A bamboo spout pours water in, mandarins can be dropped in the water or stacked on their heads, the light follows the time of day with lanterns and fireflies at night, and a letter on a lily pad opens a love card. A cute couple's gift.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="For my hubby">
 <!-- Link previews need an absolute image address; this one is the love card, served from the GitHub repo. -->
@@ -31,7 +31,6 @@
 body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip;
   background:radial-gradient(55% 35% at 8% 0%,light-dark(#ffe1ea,#36223b) 0,transparent 70%),radial-gradient(45% 35% at 100% 6%,light-dark(#e3f5ec,#1f312e) 0,transparent 70%),var(--bg)}
 .wrap{max-width:1040px;margin:0 auto;padding:clamp(20px,4vw,40px) max(4vw,16px) 40px}
-h1{margin:0 0 18px;font:600 clamp(30px,5vw,46px)/1.08 Fredoka,Figtree,sans-serif;letter-spacing:-.01em;text-wrap:balance}
 button{font:600 16px/1 Figtree,sans-serif;border:0;border-radius:999px;min-height:44px;padding:0 20px;cursor:pointer}
 button:active{transform:translateY(1px)}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
@@ -40,21 +39,9 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .quiet{color:var(--ink);background:transparent;box-shadow:inset 0 0 0 1.5px var(--line)}
 .quiet:hover{filter:brightness(.97)}
 
-.timer{display:grid;grid-template-columns:1fr auto;grid-template-areas:"modes modes" "clock actions" "bar bar" "today today";gap:12px 20px;align-items:center;
-  background:var(--card);border:1.5px solid var(--line);border-radius:28px;padding:18px clamp(16px,3vw,26px);margin-bottom:18px;box-shadow:0 6px 0 var(--line)}
-.modes{grid-area:modes;display:flex;flex-wrap:wrap;gap:8px}
-.chip{font-size:14px;min-height:36px;padding:0 14px;color:var(--soft);background:transparent;box-shadow:inset 0 0 0 1.5px var(--line)}
+.chip{color:var(--ink);background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line)}
 .chip[aria-pressed=true]{color:var(--mint-ink);background:var(--mint);box-shadow:none}
-.clock{grid-area:clock;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px}
-.time{font:600 clamp(46px,8vw,68px)/1 Fredoka,Figtree,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.01em}
-.phase{color:var(--soft)}
-.timer-actions{grid-area:actions;display:flex;gap:10px}
-.timer-actions .primary{min-width:120px}
-.bar{grid-area:bar;height:10px;border-radius:999px;background:var(--line);overflow:hidden}
-.bar span{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#f7a8c4,#cbb8ff 60%,#a8e3c8);transition:width .3s linear}
-.today{grid-area:today;margin:0;color:var(--soft);font-size:15px;display:flex;align-items:center;flex-wrap:wrap;gap:6px}
-.today[hidden]{display:none}
-.today i{width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffd08a,#f2893a);display:inline-block}
+.controls .gap{flex:1}
 
 .pond{position:relative;width:100%;aspect-ratio:3/2;border-radius:clamp(18px,3vw,34px);overflow:hidden;cursor:pointer;touch-action:manipulation;background:#8ccbbe}
 .pond canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -68,41 +55,24 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 #letter iframe{width:100%;height:100%;border:0;display:block}
 #letter .close{position:absolute;top:14px;right:14px;z-index:1;background:var(--card)}
 @media (max-width:640px){
-  .timer{grid-template-columns:1fr;grid-template-areas:"modes" "clock" "actions" "bar" "today"}
-  .timer-actions .primary{flex:1}
+  .controls .gap{flex-basis:100%}
   .fade{box-shadow:inset 0 0 14px 10px var(--bg)}
 }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>Jonny &amp; Ellis</h1>
-
-  <section class="timer" aria-label="Focus timer">
-    <div class="modes">
-      <button type="button" class="chip" data-mode="focus" aria-pressed="true">focus</button>
-      <button type="button" class="chip" data-mode="short" aria-pressed="false">break</button>
-      <button type="button" class="chip" data-mode="long" aria-pressed="false">long break</button>
-    </div>
-    <div class="clock">
-      <span class="time" id="time" role="timer">25:00</span>
-      <span class="phase" id="phase" aria-live="polite"></span>
-    </div>
-    <div class="timer-actions">
-      <button type="button" id="start" class="primary">start</button>
-      <button type="button" id="reset" class="quiet">reset</button>
-    </div>
-    <div class="bar" aria-hidden="true"><span id="bar"></span></div>
-    <p class="today" id="today"></p>
-  </section>
-
   <div class="pond" id="pond">
     <canvas id="water" aria-hidden="true"></canvas>
-    <canvas id="scene" role="img" aria-label="Jonny and Ellis soaking in a hot spring, with mandarins, petals and a letter on a lily pad"></canvas>
+    <canvas id="scene" role="img" aria-label="Jonny and Ellis soaking in a hot spring, with a nap mat, a cooking pot and a little gym in the corners, and a letter on a lily pad"></canvas>
     <svg class="grain" aria-hidden="true"><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" seed="3"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#grain)"/></svg>
     <div class="fade"></div>
   </div>
   <div class="controls">
+    <button type="button" class="chip" data-activity="nap" aria-pressed="false">nap</button>
+    <button type="button" class="chip" data-activity="cook" aria-pressed="false">cook</button>
+    <button type="button" class="chip" data-activity="gym" aria-pressed="false">gym</button>
+    <span class="gap"></span>
     <button id="drop" class="primary" type="button">drop a mandarin</button>
     <button id="clear" class="quiet" type="button">clear</button>
   </div>
@@ -283,10 +253,22 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     c.fill();
   };
 
-  // ---------- The rock ring, lanterns, bamboo spout, bucket and towel: drawn once per size ----------
+  // ---------- The rock ring, lanterns, bamboo spout and the three corners: drawn once per size ----------
   const rim = document.createElement('canvas');
-  const SPOUT = { x: 168, y: 86 };
-  const LANTERNS = [{ x: 792, y: 62 }, { x: 42, y: 300 }, { x: 560, y: 566 }];
+  // The bamboo runs in over the rocks; its cut end is the mouth the water pours from,
+  // and SPOUT is where that water lands in the spring.
+  const TUBE = { x0: -16, y0: 4, x1: 150, y1: 62 };
+  const TUBE_ANGLE = Math.atan2(TUBE.y1 - TUBE.y0, TUBE.x1 - TUBE.x0);
+  const SPOUT = { x: 178, y: 86 };
+  const LANTERNS = [{ x: 858, y: 300 }, { x: 42, y: 300 }, { x: 560, y: 566 }];
+  // The three corners the two can spend time in. `prop` is what's drawn in the corner (and what a tap
+  // on the spring hits); `at` is where they settle in the water beside it.
+  const CORNERS = {
+    nap: { prop: { x: 92, y: 538 }, at: { x: 250, y: 418 }, hit: 78 },
+    cook: { prop: { x: 808, y: 540 }, at: { x: 676, y: 408 }, hit: 72 },
+    gym: { prop: { x: 800, y: 66 }, at: { x: 684, y: 192 }, hit: 78 },
+  };
+  const POT = CORNERS.cook.prop;
   const FLOWER_COLORS = ['#ffb3cb', '#d9c8ff', '#fff2b0', '#ffffff', '#ffc9b5'];
   const buildRim = () => {
     rim.width = scene.width;
@@ -347,44 +329,74 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       r.fillStyle = '#d6ccd4'; ellipse(r, 0, 0, 7, 7); r.fill();
       r.restore();
     }
-    // Bamboo spout coming in over the rocks at the top left.
-    r.lineCap = 'round';
-    r.strokeStyle = 'rgba(40,40,70,.2)';
-    r.lineWidth = 26;
-    r.beginPath(); r.moveTo(-10, 18); r.lineTo(SPOUT.x - 8, SPOUT.y - 10); r.stroke();
-    r.strokeStyle = '#a3d488';
-    r.lineWidth = 22;
-    r.beginPath(); r.moveTo(-16, 4); r.lineTo(SPOUT.x - 14, SPOUT.y - 22); r.stroke();
-    r.strokeStyle = 'rgba(255,255,255,.3)';
-    r.lineWidth = 5;
-    r.beginPath(); r.moveTo(-12, -1); r.lineTo(SPOUT.x - 18, SPOUT.y - 29); r.stroke();
-    r.strokeStyle = '#7fb766';
-    r.lineWidth = 3;
-    for (const t of [0.3, 0.65]) {
-      const x = -16 + (SPOUT.x + 2) * t, y = 4 + (SPOUT.y - 26) * t;
-      r.beginPath(); r.moveTo(x - 4, y - 11); r.lineTo(x + 4, y + 11); r.stroke();
-    }
-    r.fillStyle = '#5f8f4a';
-    ellipse(r, SPOUT.x - 14, SPOUT.y - 22, 8, 10, -0.5);
-    r.fill();
-    // A little honey-wood bucket, bottom right.
-    r.drawImage(shadowSprite, 772, 512, 96, 80);
-    r.fillStyle = '#e2b07a';
-    ellipse(r, 812, 548, 36, 32); r.fill();
-    r.fillStyle = '#f2cd9c';
-    ellipse(r, 812, 548, 28, 24); r.fill();
-    r.strokeStyle = '#c98f5a'; r.lineWidth = 4;
-    ellipse(r, 812, 548, 35, 31); r.stroke();
-    r.fillStyle = 'rgba(150,215,200,.75)';
-    ellipse(r, 812, 549, 22, 18); r.fill();
-    // A folded pink towel with polka dots, bottom left.
+    // Bamboo spout coming in over the rocks at the top left, drawn along its own length
+    // so the cut end faces straight down the tube.
+    const len = Math.hypot(TUBE.x1 - TUBE.x0, TUBE.y1 - TUBE.y0);
     r.save();
-    r.translate(84, 548); r.rotate(-0.18);
-    r.drawImage(shadowSprite, -46, -26, 104, 70);
-    r.fillStyle = '#ffc4d6'; rrect(r, -40, -24, 84, 50, 9); r.fill();
+    r.translate(TUBE.x0, TUBE.y0); r.rotate(TUBE_ANGLE);
+    r.drawImage(shadowSprite, 0, 2, len + 16, 34);
+    r.fillStyle = '#a3d488'; r.fillRect(0, -11, len, 22);
+    r.fillStyle = 'rgba(255,255,255,.3)'; r.fillRect(0, -8, len - 2, 4);
+    r.fillStyle = 'rgba(60,110,50,.16)'; r.fillRect(0, 5, len, 6);
+    r.strokeStyle = '#7fb766'; r.lineWidth = 3;
+    for (const f of [0.3, 0.65]) { r.beginPath(); r.moveTo(len * f, -11); r.lineTo(len * f, 11); r.stroke(); }
+    // The open cut end: a pale ring of fresh bamboo around the dark hollow.
+    r.fillStyle = '#e2f2cc'; ellipse(r, len, 0, 5.5, 11); r.fill();
+    r.fillStyle = '#4c7639'; ellipse(r, len + 0.6, 0, 3.4, 8); r.fill();
+    r.restore();
+
+    // The nap corner, bottom left: a lavender futon with a pillow and a polka-dot blanket.
+    r.save();
+    r.translate(CORNERS.nap.prop.x, CORNERS.nap.prop.y); r.rotate(-0.18);
+    r.drawImage(shadowSprite, -58, -34, 128, 86);
+    r.fillStyle = '#d9cdfa'; rrect(r, -52, -32, 108, 66, 14); r.fill();
+    r.strokeStyle = 'rgba(90,70,140,.16)'; r.lineWidth = 2; rrect(r, -52, -32, 108, 66, 14); r.stroke();
+    r.fillStyle = '#ffffff'; rrect(r, -46, -24, 28, 50, 11); r.fill();
+    r.strokeStyle = 'rgba(150,130,190,.35)'; r.lineWidth = 1.5;
+    r.beginPath(); r.moveTo(-32, -18); r.lineTo(-32, 20); r.stroke();
+    r.fillStyle = '#ffc4d6'; rrect(r, -10, -32, 66, 66, 12); r.fill();
     r.fillStyle = '#fff6f8';
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { ellipse(r, -30 + i * 21 + (j % 2) * 10, -14 + j * 15, 3.2, 3.2); r.fill(); }
-    r.strokeStyle = 'rgba(160,70,100,.14)'; r.lineWidth = 2; rrect(r, -40, -24, 84, 50, 9); r.stroke();
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) { ellipse(r, 2 + i * 20 + (j % 2) * 9, -22 + j * 15, 3, 3); r.fill(); }
+    r.fillStyle = 'rgba(255,255,255,.35)'; rrect(r, -10, -32, 10, 66, 6); r.fill();
+    r.restore();
+
+    // The cooking corner, bottom right: a clay pot on a ring of little stones, with a ladle.
+    r.drawImage(shadowSprite, POT.x - 54, POT.y - 40, 128, 104);
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * TAU + 0.2;
+      r.fillStyle = i % 2 ? '#bdb2bd' : '#cdc3cb';
+      ellipse(r, POT.x + Math.cos(a) * 44, POT.y + Math.sin(a) * 38, 11, 9, a); r.fill();
+    }
+    r.fillStyle = '#e39d86'; ellipse(r, POT.x, POT.y, 36, 32); r.fill();
+    r.fillStyle = '#f3b9a3'; ellipse(r, POT.x, POT.y, 31, 27); r.fill();
+    r.fillStyle = '#c97c66'; ellipse(r, POT.x - 38, POT.y, 6, 9); r.fill(); ellipse(r, POT.x + 38, POT.y, 6, 9); r.fill();
+    r.fillStyle = '#ffc98e'; ellipse(r, POT.x, POT.y + 1, 26, 22); r.fill();
+    r.save();
+    r.translate(POT.x + 8, POT.y - 4); r.rotate(-0.7);
+    r.fillStyle = '#d8a46c'; rrect(r, 0, -3, 54, 6, 3); r.fill();
+    r.fillStyle = '#e8bb83'; ellipse(r, 0, 0, 8, 6.5); r.fill();
+    r.restore();
+
+    // The gym corner, top right: a mint mat with two little dumbbells and a kettlebell.
+    r.save();
+    r.translate(CORNERS.gym.prop.x, CORNERS.gym.prop.y); r.rotate(0.22);
+    r.drawImage(shadowSprite, -60, -32, 128, 82);
+    r.fillStyle = '#bfead6'; rrect(r, -54, -30, 108, 60, 12); r.fill();
+    r.strokeStyle = 'rgba(40,110,90,.18)'; r.lineWidth = 2; rrect(r, -54, -30, 108, 60, 12); r.stroke();
+    r.strokeStyle = 'rgba(255,255,255,.5)'; r.lineWidth = 1.5;
+    for (const x of [-30, -6, 18]) { r.beginPath(); r.moveTo(x, -26); r.lineTo(x, 26); r.stroke(); }
+    const dumbbell = (x, y, rot, plate) => {
+      r.save();
+      r.translate(x, y); r.rotate(rot);
+      r.fillStyle = '#a9a3b3'; rrect(r, -14, -2.2, 28, 4.4, 2); r.fill();
+      for (const s of [-1, 1]) { r.fillStyle = plate; rrect(r, s * 14 - 4, -8, 8, 16, 3); r.fill(); }
+      r.restore();
+    };
+    dumbbell(-24, -10, 0.2, '#cbb8ff');
+    dumbbell(-20, 12, -0.1, '#ffb3cb');
+    r.fillStyle = '#f7a8c4'; ellipse(r, 24, 4, 15, 15); r.fill();
+    r.fillStyle = 'rgba(255,255,255,.35)'; ellipse(r, 19, -1, 6, 4.5); r.fill();
+    r.strokeStyle = '#7c6f86'; r.lineWidth = 4; r.beginPath(); r.arc(24, 4, 8, Math.PI * 1.1, Math.PI * 1.9); r.stroke();
     r.restore();
   };
 
@@ -400,15 +412,21 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   // while their bodies fan out behind them without overlapping.
   const CUDDLE_GAP = 92;
   const CUDDLE_TILT = 0.5;
+  // Side by side facing the same way (cooking, lifting) their bodies need a little more room.
+  const SIDE_GAP = 108;
   let lastTouch = 0;
-  let cuddle = null;
+  // Where the two settle together: a cuddle, or side by side in one of the corners.
+  let pair = null;
+  // The corner they're spending time in: 'nap', 'cook', 'gym' or null.
+  let activity = null;
   const BOUNDS = { x0: 160, x1: 740, y0: 150, y1: 450 };
-  const LETTER = { x: 716, y: 178, r: 44 };
+  const LETTER = { x: 450, y: 140, r: 44 };
   let mandarins = [];
   const PETAL_COLORS = ['#ffb7cd', '#ffd3e0', '#dccbff', '#fff4f8'];
   const blossoms = Array.from({ length: 7 }, (_, i) => ({ x: rand(140, 760), y: rand(130, 470), rot: rand(0, TAU), vr: rand(-0.3, 0.3), size: rand(9, 13), color: PETAL_COLORS[i % PETAL_COLORS.length] }));
   const steam = Array.from({ length: 22 }, () => newPuff(true));
-  let hearts = [], drops = [], ripples = [], zs = [];
+  let hearts = [], drops = [], ripples = [], zs = [], sweat = [], potPuffs = [];
+  const bubbles = Array.from({ length: 7 }, () => ({ x: rand(-16, 16), y: rand(-13, 13), phase: rand(0, 1), speed: rand(0.6, 1.1) }));
   const flies = Array.from({ length: 16 }, () => ({ x: rand(120, 780), y: rand(110, 490), phase: rand(0, TAU), speed: rand(0.2, 0.5) }));
   // Pond units per screen pixel, so the name tags stay readable at any size.
   let pondPerPx = 1;
@@ -452,137 +470,52 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     if (ripples.length > 8) ripples.shift();
   };
 
-  // ---------- The focus timer ----------
-  const MODES = {
-    focus: { minutes: 25, label: 'focus', idle: '', running: 'shh, napping' },
-    short: { minutes: 5, label: 'break', idle: 'break time', running: 'play time' },
-    long: { minutes: 15, label: 'long break', idle: 'long break', running: 'play time' },
+  // ---------- The three corners: nap, cook and gym ----------
+  const chips = [...document.querySelectorAll('[data-activity]')];
+  const setActivity = (next, t) => {
+    activity = activity === next ? null : next;
+    pair = null;
+    for (const c of capys) c.goal = null;
+    // Lifting needs a clear head, so any tower tumbles into the water.
+    if (activity === 'gym') for (const c of capys) if (c.stack.length) topple(c, t);
+    lastTouch = t;
+    chips.forEach((chip) => chip.setAttribute('aria-pressed', String(chip.dataset.activity === activity)));
   };
-  const timer = { mode: 'focus', running: false, endsAt: 0, left: MODES.focus.minutes * 60000 };
-  const fullTime = () => MODES[timer.mode].minutes * 60000;
-  // The capybaras nap through a focus session, and only then.
-  const napping = () => timer.mode === 'focus' && timer.running;
-
-  const timeEl = document.getElementById('time');
-  const phaseEl = document.getElementById('phase');
-  const startBtn = document.getElementById('start');
-  const barEl = document.getElementById('bar');
-  const todayEl = document.getElementById('today');
-  const chips = [...document.querySelectorAll('.chip')];
-  const BASE_TITLE = document.title;
-
-  // Today's finished focus sessions are kept on this device. If the browser blocks storage
-  // (private mode, a sandboxed frame), the count still works for this visit.
-  const TODAY_KEY = 'jonny-ellis-focus';
-  let todayCount = 0;
-  const readToday = () => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(TODAY_KEY) || 'null');
-      todayCount = saved && saved.day === new Date().toDateString() ? saved.count : 0;
-    } catch (err) {
-      console.info('Focus count is not saved on this device:', err.message);
-    }
-  };
-  const saveToday = () => {
-    try {
-      localStorage.setItem(TODAY_KEY, JSON.stringify({ day: new Date().toDateString(), count: todayCount }));
-    } catch (err) {
-      console.info('Focus count is not saved on this device:', err.message);
-    }
-  };
-  const renderToday = () => {
-    todayEl.hidden = todayCount === 0;
-    todayEl.textContent = `${todayCount} today`;
-    for (let i = 0; i < Math.min(todayCount, 12); i++) todayEl.appendChild(document.createElement('i'));
-  };
-
-  const clockText = (ms) => {
-    const s = Math.ceil(ms / 1000);
-    return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-  };
-  const renderTimer = () => {
-    const full = fullTime();
-    timeEl.textContent = clockText(timer.left);
-    barEl.style.width = `${((1 - timer.left / full) * 100).toFixed(2)}%`;
-    startBtn.textContent = timer.running ? 'pause' : timer.left < full ? 'resume' : 'start';
-    document.title = timer.running ? `${clockText(timer.left)} ${MODES[timer.mode].label}` : BASE_TITLE;
-    chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.mode === timer.mode)));
-  };
-  const setMode = (mode, message) => {
-    timer.mode = mode;
-    timer.running = false;
-    timer.left = fullTime();
-    phaseEl.textContent = message ?? MODES[mode].idle;
-    renderTimer();
-  };
-
-  // A soft three-note chime, made on the spot so there's nothing to download.
-  let audio = null;
-  const wakeAudio = () => {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!audio && AC) audio = new AC();
-    if (audio && audio.state === 'suspended') audio.resume();
-  };
-  const chime = () => {
-    if (!audio) return;
-    const t0 = audio.currentTime;
-    [659.25, 783.99, 1046.5].forEach((f, i) => {
-      const o = audio.createOscillator(), g = audio.createGain(), at = t0 + i * 0.2;
-      o.type = 'sine';
-      o.frequency.value = f;
-      g.gain.setValueAtTime(0, at);
-      g.gain.linearRampToValueAtTime(0.16, at + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.001, at + 1.3);
-      o.connect(g).connect(audio.destination);
-      o.start(at);
-      o.stop(at + 1.4);
-    });
-  };
-
-  const finish = () => {
-    chime();
-    if (timer.mode === 'focus') {
-      todayCount += 1;
-      saveToday();
-      renderToday();
-      rewardCapys();
-      const long = todayCount % 4 === 0;
-      setMode(long ? 'long' : 'short');
-    } else {
-      setMode('focus', 'back to it?');
-    }
-    document.title = `done! ${BASE_TITLE}`;
-  };
-  const tick = () => {
-    if (!timer.running) return;
-    timer.left = Math.max(0, timer.endsAt - Date.now());
-    if (timer.left === 0) finish();
-    else renderTimer();
-  };
-
-  startBtn.addEventListener('click', () => {
-    wakeAudio();
-    if (timer.running) {
-      timer.left = Math.max(0, timer.endsAt - Date.now());
-      timer.running = false;
-      phaseEl.textContent = 'paused';
-    } else {
-      timer.endsAt = Date.now() + timer.left;
-      timer.running = true;
-      phaseEl.textContent = MODES[timer.mode].running;
-    }
-    renderTimer();
-    if (reduce) draw(now());
-  });
-  document.getElementById('reset').addEventListener('click', () => {
-    setMode(timer.mode);
-    if (reduce) draw(now());
-  });
   chips.forEach((chip) => chip.addEventListener('click', () => {
-    setMode(chip.dataset.mode);
+    setActivity(chip.dataset.activity, now());
     if (reduce) draw(now());
   }));
-  setInterval(tick, 250);
+  const cornerAt = (p) => Object.keys(CORNERS).find((k) => {
+    const { prop, hit } = CORNERS[k];
+    return Math.hypot(p.x - prop.x, p.y - prop.y) < hit;
+  });
+
+  // Where the two settle: idle and napping they cuddle in a V facing down the screen; cooking
+  // and at the gym they sit side by side, both facing their corner.
+  const makePair = () => {
+    const [a, b] = capys;
+    let x, y, face, gap, tilt;
+    if (activity && activity !== 'nap') {
+      const { at, prop } = CORNERS[activity];
+      x = at.x; y = at.y; face = Math.atan2(prop.y - at.y, prop.x - at.x); gap = SIDE_GAP; tilt = 0;
+    } else {
+      const at = activity === 'nap' ? CORNERS.nap.at : null;
+      x = at ? at.x : clamp((a.x + b.x) / 2, BOUNDS.x0 + 80, BOUNDS.x1 - 80);
+      y = at ? at.y : clamp((a.y + b.y) / 2, BOUNDS.y0 + 40, BOUNDS.y1 - 40);
+      face = Math.PI / 2; gap = CUDDLE_GAP; tilt = CUDDLE_TILT;
+    }
+    // "Left" is the one on the left as they face their way.
+    const across = { x: Math.cos(face - Math.PI / 2), y: Math.sin(face - Math.PI / 2) };
+    const along = (c) => c.x * across.x + c.y * across.y;
+    return { x, y, face, gap, tilt, across, left: along(a) <= along(b) ? a : b, heartAt: 0 };
+  };
+  const pairSpot = (c) => {
+    const side = c === pair.left ? -1 : 1;
+    return { x: pair.x + pair.across.x * side * pair.gap / 2, y: pair.y + pair.across.y * side * pair.gap / 2, face: pair.face + side * pair.tilt };
+  };
+  // One rep of a lift: 0 resting, 1 at the top. Each has their own rhythm.
+  const repLift = (c, t) => 0.5 - 0.5 * Math.cos((t * 0.75 + c.phase * 0.4) * TAU);
+
 
   // ---------- Mandarins in the water, and on heads ----------
   const addMandarin = (x, y, drop, t) => {
@@ -596,8 +529,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 
   const dropMandarin = (x, y, t) => {
     const m = addMandarin(x, y, 0, t);
-    // Both notice, unless they're napping through a focus session; whoever gets there first is delighted.
-    if (!napping()) {
+    // Both notice, unless they're busy in a corner; whoever gets there first is delighted.
+    if (!activity) {
       for (const c of capys) c.goal = m;
       lastTouch = t;
     }
@@ -608,19 +541,6 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     const h = headPoint(c);
     return Math.hypot(p.x - h.x, p.y - h.y) < 30 * c.k;
   });
-
-  // A finished focus session: a mandarin lands in front of each of them.
-  const rewardCapys = () => {
-    const t = now();
-    for (const c of capys) {
-      const h = headPoint(c), a = c.a + rand(-0.5, 0.5);
-      c.goal = addMandarin(clamp(h.x + Math.cos(a) * 95, 120, 780), clamp(h.y + Math.sin(a) * 95, 120, 480), 0, t);
-      c.happy = 1;
-      for (let i = 0; i < 4; i++) hearts.push({ x: h.x + rand(-12, 12), y: h.y - 8, vx: rand(-10, 10), age: -i * 0.15 });
-    }
-    lastTouch = t;
-    if (reduce) draw(t);
-  };
 
   // How long a name tag shows after a mandarin lands on that capybara's head.
   const TAG_SECONDS = 2.6;
@@ -649,6 +569,13 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   };
 
   const stackOn = (c, t) => {
+    if (activity === 'gym') {
+      // Mid-workout there's no room for mandarins up there, so a tap is a little cheer instead.
+      const h = headPoint(c);
+      c.happy = 1;
+      for (let i = 0; i < 3; i++) hearts.push({ x: h.x + rand(-12, 12), y: h.y - 8, vx: rand(-10, 10), age: -i * 0.12 });
+      return;
+    }
     if (c.stack.length >= MAX_STACK) {
       topple(c, t);
       return;
@@ -667,6 +594,32 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     for (let i = 0; i < 6; i++) { ellipse(ctx, Math.cos(i * 2.2) * 8, Math.sin(i * 2.2) * 8, 0.9, 0.9); ctx.fill(); }
     ctx.fillStyle = '#8fcf72'; ellipse(ctx, 5, -6, 6, 3, -0.6); ctx.fill();
     ctx.fillStyle = '#5f9a4a'; ellipse(ctx, 1, -2, 1.8, 1.8); ctx.fill();
+  };
+
+  // Where something meets the water: a soft bright lip that hugs its outline and wobbles a little,
+  // and now and then a faint ring easing outward. Drawn around the origin of the current transform.
+  const waterline = (x, rx, ry, t, phase) => {
+    ctx.save();
+    ctx.translate(x, 0);
+    ctx.scale(rx, ry);
+    const g = ctx.createRadialGradient(0, 0, 0.82, 0, 0, 1.28);
+    g.addColorStop(0, 'rgba(255,255,255,0)');
+    g.addColorStop(0.3, 'rgba(255,255,255,.32)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    for (let i = 0; i <= 40; i++) {
+      const a = (i / 40) * TAU;
+      const w = 1.28 + 0.05 * Math.sin(a * 5 + t * 2.1 + phase) + 0.04 * Math.sin(a * 3 - t * 1.6);
+      if (i) ctx.lineTo(Math.cos(a) * w, Math.sin(a) * w); else ctx.moveTo(Math.cos(a) * w, Math.sin(a) * w);
+    }
+    ctx.fill();
+    const k = (t * 0.32 + phase) % 1;
+    ctx.strokeStyle = `rgba(255,255,255,${(0.2 * Math.sin(k * Math.PI)).toFixed(3)})`;
+    ctx.lineWidth = 1.2 / rx;
+    ellipse(ctx, 0, 0, 1.05 + k * 0.55, 1.05 + k * 0.55);
+    ctx.stroke();
+    ctx.restore();
   };
 
   const capyUnderwater = (c, t) => {
@@ -688,20 +641,23 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   const capyHead = (c, t) => {
     ctx.save();
     ctx.translate(c.x, c.y); ctx.rotate(c.a); ctx.scale(c.k, c.k);
+    waterline(10, 30, 24, t, c.phase);
+    // Cooking: both lean in and out over the pot, stirring.
+    if (activity === 'cook' && c.snug) ctx.translate(Math.sin(t * 3.2 + c.phase) * 3, 0);
+    // At the gym the head pushes up out of the water with every lift.
+    const lift = activity === 'gym' && c.snug ? repLift(c, t) : 0;
     const boing = Math.sin(c.squish * Math.PI) * 0.08;
-    ctx.scale(1 + boing, 1 - boing);
-    const wob = Math.sin(t * 2 + c.phase);
-    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2.2;
-    ellipse(ctx, 8, 0, 34, 28); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 1.6;
-    ellipse(ctx, 8, 0, 41 + wob * 2, 34 + wob * 2); ctx.stroke();
+    ctx.scale((1 + boing) * (1 + lift * 0.05), (1 - boing) * (1 + lift * 0.05));
     for (const s of [-1, 1]) {
       ctx.fillStyle = '#8a5a36'; ellipse(ctx, -12, s * 20, 6.5, 4.8); ctx.fill();
       ctx.fillStyle = '#f2a7b6'; ellipse(ctx, -12, s * 20, 3.4, 2.5); ctx.fill();
     }
     ctx.fillStyle = '#b98252'; rrect(ctx, -18, -21, 56, 42, 19); ctx.fill();
     ctx.fillStyle = '#c99462'; ellipse(ctx, 27, 0, 13, 18); ctx.fill();
-    ctx.fillStyle = 'rgba(255,232,196,.28)'; ellipse(ctx, 0, -8, 20, 6); ctx.fill();
+    // Soft light across the top of the head, fading out rather than a hard-edged patch.
+    const sheen = ctx.createRadialGradient(2, -9, 2, 2, -9, 30);
+    sheen.addColorStop(0, 'rgba(255,232,200,.3)'); sheen.addColorStop(1, 'rgba(255,232,200,0)');
+    ctx.fillStyle = sheen; rrect(ctx, -18, -21, 56, 42, 19); ctx.fill();
     // A little tuft of hair on top.
     ctx.strokeStyle = '#94623a'; ctx.lineWidth = 2; ctx.lineCap = 'round';
     for (const s of [-1, 0, 1]) { ctx.beginPath(); ctx.moveTo(-9, s * 4); ctx.quadraticCurveTo(-3, s * 5.5, 0, s * 3); ctx.stroke(); }
@@ -709,7 +665,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     for (const s of [-1, 1]) {
       ctx.fillStyle = `rgba(255,140,170,${0.5 + 0.4 * c.happy})`;
       ellipse(ctx, 19, s * 17, 5 + c.happy * 1.5, 3.2); ctx.fill();
-      if (c.eyes === 'closed' || c.snug) {
+      // Closed while snuggled or napping, and squeezed shut at the top of a lift; open to watch the pot or between reps.
+      if (c.eyes === 'closed' || lift >= 0.7 || (c.snug && activity !== 'cook' && activity !== 'gym')) {
         ctx.strokeStyle = '#3e2818'; ctx.lineWidth = 2.2;
         ctx.beginPath(); ctx.moveTo(7, s * 13.5); ctx.quadraticCurveTo(11, s * 16.5, 15, s * 13.5); ctx.stroke();
       } else {
@@ -719,6 +676,23 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
         ctx.fillStyle = '#2e1d12'; ellipse(ctx, 11, s * 14.5, 2.8, 2.8 * open); ctx.fill();
         if (open > 0.6) { ctx.fillStyle = '#fff'; ellipse(ctx, 12, s * 14.5 - 1, 0.9, 0.9); ctx.fill(); }
       }
+    }
+    if (activity === 'gym' && c.snug) {
+      // A little dumbbell held overhead: it looks bigger as it comes up toward us, and its shadow falls further away.
+      const sc = 0.78 + lift * 0.42, off = 4 + lift * 10;
+      ctx.save();
+      ctx.rotate(-c.a);
+      softShadow(off, off * 1.3, 20 * sc, 20 * sc, 0.55);
+      ctx.restore();
+      ctx.save();
+      // Held back over the crown so their faces still show.
+      ctx.translate(-7, 0); ctx.scale(sc, sc);
+      ctx.fillStyle = '#a9a3b3'; rrect(ctx, -2.4, -18, 4.8, 36, 2.4); ctx.fill();
+      for (const s of [-1, 1]) {
+        ctx.fillStyle = c.tag; rrect(ctx, -8, s * 18 - 5, 16, 10, 3.5); ctx.fill();
+        ctx.strokeStyle = 'rgba(80,60,110,.3)'; ctx.lineWidth = 1.4; rrect(ctx, -8, s * 18 - 5, 16, 10, 3.5); ctx.stroke();
+      }
+      ctx.restore();
     }
     // The tower: each mandarin higher up sits closer to us, so it looks a little bigger, leans up the
     // screen whichever way the capybara faces (so every layer shows), and sways more.
@@ -770,10 +744,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     ctx.translate(m.x, m.y - lift * 46 + bob * 0.4);
     ctx.rotate(m.rot);
     ctx.scale(sc, sc);
-    if (m.drop >= 1) {
-      ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 1.8;
-      ellipse(ctx, 0, 0, 19 + bob * 0.6, 19 + bob * 0.6); ctx.stroke();
-    }
+    if (m.drop >= 1) waterline(0, 14.5, 14.5, t, m.bob);
     mandarinBody();
     ctx.restore();
   };
@@ -791,8 +762,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     softShadow(p.x + 10, p.y + 12, 44, 40, 0.7);
     ctx.save();
     ctx.translate(p.x, p.y);
-    ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 1.6;
-    ellipse(ctx, 0, 0, 46 + Math.sin(t * 1.4) * 2, 44 + Math.sin(t * 1.4) * 2); ctx.stroke();
+    waterline(0, 36, 36, t, 0.7);
     // The lily pad, with its notch.
     ctx.rotate(p.rot + 0.8);
     const g = ctx.createRadialGradient(-8, -8, 4, 0, 0, 40);
@@ -856,29 +826,20 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     return d;
   };
 
-  let spoutTimer = 0;
+  let spoutTimer = 0, potPuffAt = 0, potHeartAt = 0;
   const update = (t, dt) => {
-    const nap = napping();
+    const nap = activity === 'nap';
     for (const c of capys) {
-      if (nap || (c.goal && (c.goal.leaving || !mandarins.includes(c.goal)))) c.goal = null;
+      if (activity || (c.goal && (c.goal.leaving || !mandarins.includes(c.goal)))) c.goal = null;
     }
-    // They cuddle through every focus session, and whenever the spring has been quiet for a while.
-    if (nap || (!capys.some((c) => c.goal) && t - lastTouch > CUDDLE_AFTER)) {
-      if (!cuddle) {
-        const [a, b] = capys;
-        cuddle = {
-          x: clamp((a.x + b.x) / 2, BOUNDS.x0 + 80, BOUNDS.x1 - 80),
-          y: clamp((a.y + b.y) / 2, BOUNDS.y0 + 40, BOUNDS.y1 - 40),
-          left: a.x <= b.x ? a : b,
-          heartAt: 0,
-        };
-      }
+    // They settle together while busy in a corner, and cuddle whenever the spring has been quiet for a while.
+    if (activity || (!capys.some((c) => c.goal) && t - lastTouch > CUDDLE_AFTER)) {
+      if (!pair) pair = makePair();
     } else {
-      cuddle = null;
+      pair = null;
     }
     for (const c of capys) {
-      const side = cuddle ? (c === cuddle.left ? -1 : 1) : 0;
-      const spot = cuddle && { x: cuddle.x + side * CUDDLE_GAP / 2, y: cuddle.y };
+      const spot = pair && pairSpot(c);
       if (!c.wander || (!c.goal && !spot && t > c.nextWander)) {
         c.wander = { x: rand(BOUNDS.x0 + 40, BOUNDS.x1 - 40), y: rand(BOUNDS.y0 + 30, BOUNDS.y1 - 30) };
         c.nextWander = t + rand(6, 11);
@@ -886,12 +847,12 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       const target = c.goal && c.goal.drop >= 1 ? c.goal : spot || c.wander;
       const dx = target.x - c.x, dy = target.y - c.y;
       const dist = Math.hypot(dx, dy) || 1;
-      const speed = c.goal ? 34 : spot ? 16 : 12;
+      const speed = c.goal || activity ? 34 : spot ? 16 : 12;
       let wx = (dx / dist) * speed * Math.min(1, dist / 70), wy = (dy / dist) * speed * Math.min(1, dist / 70);
       for (const o of capys) {
         if (o === c) continue;
         const ox = c.x - o.x, oy = c.y - o.y, od = Math.hypot(ox, oy) || 1;
-        const room = cuddle ? CUDDLE_GAP - 8 : 210;
+        const room = pair ? pair.gap - 8 : 210;
         if (od < room) { wx += (ox / od) * (room - od) * 0.5; wy += (oy / od) * (room - od) * 0.5; }
       }
       c.vx += (wx - c.vx) * Math.min(1, dt * 0.9);
@@ -900,8 +861,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       c.y = clamp(c.y + c.vy * dt, BOUNDS.y0, BOUNDS.y1);
       const moving = Math.hypot(c.vx, c.vy);
       c.snug = !!spot && dist < 16;
-      // Snuggled up, both face the same way with heads tipped toward each other.
-      const face = c.goal ? Math.atan2(dy, dx) : c.snug ? Math.PI / 2 + side * CUDDLE_TILT : moving > 3 ? Math.atan2(c.vy, c.vx) : c.a;
+      const face = c.goal ? Math.atan2(dy, dx) : c.snug ? spot.face : moving > 3 ? Math.atan2(c.vy, c.vx) : c.a;
       c.a += angleTo(c.a, face) * Math.min(1, dt * 1.2);
       c.happy = Math.max(0, c.happy - dt * 0.4);
       c.squish = Math.max(0, c.squish - dt * 3);
@@ -915,6 +875,16 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
         zs.push({ x: h.x + rand(-6, 6), y: h.y - 14, age: 0, s: rand(0.85, 1.2) });
         c.zAt = t + rand(2, 2.8);
       }
+      // A couple of sweat drops fly off at the top of every rep.
+      const lifting = activity === 'gym' && c.snug;
+      const lift = lifting ? repLift(c, t) : 0;
+      if (lift > 0.96 && !c.atTop) {
+        c.atTop = true;
+        const h = headPoint(c);
+        for (let i = 0; i < 2; i++) { const a = c.a + Math.PI + rand(-1.2, 1.2); sweat.push({ x: h.x, y: h.y - 6, vx: Math.cos(a) * rand(30, 50), vy: Math.sin(a) * rand(30, 50) - 30, age: 0 }); }
+      } else if (lift < 0.5) {
+        c.atTop = false;
+      }
       if (c.goal && c.goal.drop >= 1 && dist < 58 * c.k) {
         const m = c.goal;
         m.vx += (dx / dist) * 30; m.vy += (dy / dist) * 30;
@@ -923,10 +893,24 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
         for (const o of capys) if (o.goal === m) { o.goal = null; o.nextWander = t + rand(2, 4); }
       }
     }
-    if (cuddle && capys.every((c) => c.snug) && t > cuddle.heartAt) {
-      hearts.push({ x: cuddle.x + rand(-4, 4), y: cuddle.y + 30, vx: rand(-4, 4), age: 0, big: true });
-      cuddle.heartAt = t + (nap ? 4 : 2.4);
+    if (pair && (!activity || nap) && capys.every((c) => c.snug) && t > pair.heartAt) {
+      hearts.push({ x: pair.x + rand(-4, 4), y: pair.y + 30, vx: rand(-4, 4), age: 0, big: true });
+      pair.heartAt = t + (nap ? 4 : 2.4);
     }
+    // The pot: steam rises all the time it's cooking, with a little heart now and then.
+    const cooking = activity === 'cook';
+    if (cooking && t > potPuffAt) {
+      potPuffs.push({ x: POT.x + rand(-12, 12), y: POT.y - 6, r: rand(22, 34), age: 0, vx: rand(-6, 2) });
+      potPuffAt = t + 0.35;
+      if (capys.every((c) => c.snug) && t > potHeartAt) {
+        hearts.push({ x: POT.x + rand(-8, 8), y: POT.y - 18, vx: rand(-6, 6), age: 0 });
+        potHeartAt = t + 2.6;
+      }
+    }
+    for (const p of potPuffs) { p.age += dt; p.y -= dt * 26; p.x += p.vx * dt; p.r += dt * 10; }
+    potPuffs = potPuffs.filter((p) => p.age < 2.2);
+    for (const d of sweat) { d.age += dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vy += 120 * dt; }
+    sweat = sweat.filter((d) => d.age < 0.6);
     for (const m of mandarins) {
       if (m.drop < 1) {
         m.drop = Math.min(1, m.drop + dt / 0.35);
@@ -973,7 +957,48 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     }
     light = mixLight(light, goalLight, Math.min(1, dt * 1.5));
     spoutTimer -= dt;
-    if (spoutTimer <= 0) { addRipple(SPOUT.x + 6, SPOUT.y + 8, 0.35, t); spoutTimer = 0.9; }
+    if (spoutTimer <= 0) { addRipple(SPOUT.x, SPOUT.y, 0.35, t); spoutTimer = 0.9; }
+  };
+
+  // Water pouring out of the bamboo's open end: it fills the mouth, runs out along the tube's line
+  // and curls down into the spring, with streaks sliding along it.
+  const spoutWater = (t) => {
+    const ca = Math.cos(TUBE_ANGLE), sa = Math.sin(TUBE_ANGLE);
+    const mx = TUBE.x1 - ca * 1.5, my = TUBE.y1 - sa * 1.5;
+    const cx = TUBE.x1 + ca * 20, cy = TUBE.y1 + sa * 20;
+    ctx.save();
+    ctx.translate(TUBE.x1, TUBE.y1); ctx.rotate(TUBE_ANGLE);
+    ctx.fillStyle = 'rgba(225,248,248,.9)'; ellipse(ctx, 0.8, 1.5, 2.6, 6.2); ctx.fill();
+    ctx.restore();
+    const stream = () => { ctx.beginPath(); ctx.moveTo(mx, my); ctx.quadraticCurveTo(cx, cy, SPOUT.x, SPOUT.y); };
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(220,246,246,.6)'; ctx.lineWidth = 11 + Math.sin(t * 9) * 1;
+    stream(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(250,255,255,.85)'; ctx.lineWidth = 5;
+    stream(); ctx.stroke();
+    ctx.setLineDash([3, 9]); ctx.lineDashOffset = -t * 70;
+    ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 2;
+    stream(); ctx.stroke();
+    ctx.setLineDash([]);
+  };
+
+  // The soup: bubbles swell and pop, much busier while they're cooking, and steam rises from it.
+  const pot = (t) => {
+    const cooking = activity === 'cook';
+    ctx.save();
+    ctx.translate(POT.x, POT.y + 1);
+    for (const b of bubbles) {
+      const k = (t * b.speed * (cooking ? 1.6 : 0.35) + b.phase) % 1;
+      const r = (cooking ? 4.5 : 2.6) * Math.sin(k * Math.PI);
+      ctx.fillStyle = 'rgba(255,240,210,.85)'; ellipse(ctx, b.x, b.y, r, r * 0.9); ctx.fill();
+      ctx.strokeStyle = 'rgba(214,130,70,.35)'; ctx.lineWidth = 1; ellipse(ctx, b.x, b.y, r, r * 0.9); ctx.stroke();
+    }
+    ctx.restore();
+    for (const p of potPuffs) {
+      ctx.globalAlpha = Math.sin(Math.min(1, p.age / 2.2) * Math.PI) * 0.95;
+      ctx.drawImage(steamSprite, p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
+    }
+    ctx.globalAlpha = 1;
   };
 
   const draw = (t) => {
@@ -1013,17 +1038,19 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       const size = Math.max(0, 2.2 * (1 - d.age / 0.45));
       ellipse(ctx, d.x, d.y, size, size); ctx.fill();
     }
-    // Water falling from the bamboo spout.
-    const sx = SPOUT.x - 12, sy = SPOUT.y - 18;
-    const fall = ctx.createLinearGradient(sx, sy, SPOUT.x + 6, SPOUT.y + 8);
-    fall.addColorStop(0, 'rgba(240,252,252,.9)'); fall.addColorStop(1, 'rgba(240,252,252,.35)');
-    ctx.strokeStyle = fall; ctx.lineWidth = 7 + Math.sin(t * 9) * 1.2; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(SPOUT.x + 6, SPOUT.y + 8); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,.55)';
-    ellipse(ctx, SPOUT.x + 6, SPOUT.y + 8, 10 + Math.sin(t * 7) * 2, 7 + Math.cos(t * 6) * 1.5); ctx.fill();
+    ctx.fillStyle = 'rgba(200,236,255,.95)';
+    for (const d of sweat) {
+      const size = Math.max(0, 2.6 * (1 - d.age / 0.6));
+      ellipse(ctx, d.x, d.y, size, size * 1.3); ctx.fill();
+    }
+    // Where the spout's water lands: a churning white splash.
+    ctx.fillStyle = 'rgba(255,255,255,.5)';
+    ellipse(ctx, SPOUT.x, SPOUT.y, 11 + Math.sin(t * 7) * 2, 8 + Math.cos(t * 6) * 1.5); ctx.fill();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(rim, 0, 0);
     ctx.setTransform(scene.width / VW, 0, 0, scene.height / VH, 0, 0);
+    spoutWater(t);
+    pot(t);
     // Evening and night: a veil over everything already drawn, then lantern light and fireflies on top.
     const [vr, vg, vb, va] = light.veil;
     if (va > 0.005) {
@@ -1103,6 +1130,12 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       openLetter();
       return;
     }
+    const corner = cornerAt(p);
+    if (corner) {
+      setActivity(corner, t);
+      if (reduce) draw(t);
+      return;
+    }
     const capy = capyAt(p);
     if (capy) stackOn(capy, t);
     else dropMandarin(clamp(p.x, 90, 810), clamp(p.y, 90, 510), t);
@@ -1136,9 +1169,6 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   // Two mandarins are already bobbing when the page opens.
   addMandarin(300, 200, 1, 0);
   addMandarin(610, 420, 1, 0);
-  readToday();
-  renderToday();
-  renderTimer();
 
   let last = performance.now();
   const frame = (ms) => {
