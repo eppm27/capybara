@@ -2,9 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Jonny &amp; Ellis</title>
-<meta name="claude:search" content="A top-down hot spring where two capybaras named Jonny and Ellis soak together. Three corners of the spring are things to do together: tap the nap mat and they cuddle up and doze off, tap the cooking pot and they share a floating tray of soup and mandarin slices, tap the gym and they lift tiny dumbbells in sweatbands. A bamboo spout pours water in, mandarins can be dropped in the water or stacked on their heads, the light follows the time of day with lanterns and fireflies at night, and a letter on a lily pad opens a love card. A cute couple's gift.">
+<!-- Added to a phone's home screen, it opens full screen like an app, with its own icon. -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Jonny &amp; Ellis">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#fff5f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#231b29" media="(prefers-color-scheme: dark)">
+<meta name="claude:search" content="A top-down hot spring where two capybaras named Jonny and Ellis soak together. Three corners of the spring are things to do together: tap the nap mat and they cuddle up and doze off, tap the cooking pot and they share a floating tray of soup and mandarin slices, tap the gym and they lift tiny dumbbells in sweatbands. A bamboo spout pours water in, mandarins can be dropped in the water or stacked on their heads and tidied into a basket, the light follows the time of day with lanterns and fireflies at night, and a letter on a lily pad opens a love card. A cute couple's gift.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="For my hubby">
 <!-- Link previews need an absolute image address; this one is the love card, served from the GitHub repo. -->
@@ -28,14 +38,16 @@
 }
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip;
+html{height:100%}
+body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow:hidden;
+  -webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
   background:radial-gradient(55% 35% at 8% 0%,light-dark(#ffe1ea,#36223b) 0,transparent 70%),radial-gradient(45% 35% at 100% 6%,light-dark(#e3f5ec,#1f312e) 0,transparent 70%),var(--bg)}
-.wrap{max-width:1040px;margin:0 auto;padding:clamp(20px,4vw,40px) max(4vw,16px) 40px}
+/* The spring is the whole page: as big as the screen allows at 3:2, clear of notches and rounded corners. */
+.wrap{--gap:max(10px,env(safe-area-inset-top),env(safe-area-inset-bottom),env(safe-area-inset-left),env(safe-area-inset-right));
+  width:min(calc(100vw - var(--gap) * 2),calc((100dvh - var(--gap) * 2) * 1.5))}
 button{font:600 16px/1 Figtree,sans-serif;border:0;border-radius:999px;min-height:44px;padding:0 20px;cursor:pointer}
 button:active{transform:translateY(1px)}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
-.primary{color:var(--pink-ink);background:var(--pink);box-shadow:0 3px 0 light-dark(#e88aab,#b9607f)}
-.primary:hover{filter:brightness(1.04)}
 .quiet{color:var(--ink);background:transparent;box-shadow:inset 0 0 0 1.5px var(--line)}
 .quiet:hover{filter:brightness(.97)}
 
@@ -44,26 +56,19 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .pond canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .pond canvas.flat{background:radial-gradient(80% 80% at 50% 50%,#b3e2d8,#6eaea5)}
 .grain{position:absolute;inset:0;width:100%;height:100%;opacity:.14;mix-blend-mode:multiply;pointer-events:none}
-.controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-top:18px}
 
 #letter{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--bg);color:var(--ink)}
 #letter::backdrop{background:rgba(45,25,40,.45)}
 #letter iframe{width:100%;height:100%;border:0;display:block}
-#letter .close{position:absolute;top:14px;right:14px;z-index:1;background:var(--card)}
-@media (max-width:640px){
-}
+#letter .close{position:absolute;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));z-index:1;background:var(--card)}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="pond" id="pond">
     <canvas id="water" aria-hidden="true"></canvas>
-    <canvas id="scene" role="img" aria-label="Jonny and Ellis soaking in a hot spring. Tap the nap mat, the cooking pot or the little gym in the corners, or the letter on the lily pad"></canvas>
+    <canvas id="scene" role="img" aria-label="Jonny and Ellis soaking in a hot spring. Tap the water to drop a mandarin, the basket to tidy them away, the nap mat, cooking pot or little gym in the corners, or the letter on the lily pad"></canvas>
     <svg class="grain" aria-hidden="true"><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" seed="3"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#grain)"/></svg>
-  </div>
-  <div class="controls">
-    <button id="drop" class="primary" type="button">drop a mandarin</button>
-    <button id="clear" class="quiet" type="button">clear</button>
   </div>
 </div>
 
@@ -258,6 +263,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     gym: { prop: { x: 800, y: 66 }, at: { x: 684, y: 192 }, hit: 78 },
   };
   const POT = CORNERS.cook.prop;
+  // A woven basket on the rocks along the bottom: tap it and every mandarin hops in.
+  const BASKET = { x: 330, y: 560, hit: 54 };
   const FLOWER_COLORS = ['#ffb3cb', '#d9c8ff', '#fff2b0', '#ffffff', '#ffc9b5'];
   const buildRim = () => {
     rim.width = scene.width;
@@ -387,6 +394,17 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     r.fillStyle = 'rgba(255,255,255,.35)'; ellipse(r, 19, -1, 6, 4.5); r.fill();
     r.strokeStyle = '#7c6f86'; r.lineWidth = 4; r.beginPath(); r.arc(24, 4, 8, Math.PI * 1.1, Math.PI * 1.9); r.stroke();
     r.restore();
+
+    // The mandarin basket: a round woven rim around a shady inside. Its handle is drawn over whatever is in it.
+    r.drawImage(shadowSprite, BASKET.x - 40, BASKET.y - 30, 96, 80);
+    r.fillStyle = '#e3b57f'; ellipse(r, BASKET.x, BASKET.y, 36, 30); r.fill();
+    r.strokeStyle = '#c9925a'; r.lineWidth = 2;
+    for (const k of [0.92, 0.8]) { ellipse(r, BASKET.x, BASKET.y, 36 * k, 30 * k); r.stroke(); }
+    r.setLineDash([4, 5]);
+    ellipse(r, BASKET.x, BASKET.y, 36 * 0.86, 30 * 0.86); r.stroke();
+    r.setLineDash([]);
+    r.fillStyle = '#b5824e'; ellipse(r, BASKET.x, BASKET.y + 1, 25, 20); r.fill();
+    r.fillStyle = 'rgba(90,50,30,.25)'; ellipse(r, BASKET.x - 3, BASKET.y - 3, 22, 16); r.fill();
   };
 
   // ---------- Jonny, Ellis and the things floating around them ----------
@@ -417,6 +435,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   let hearts = [], drops = [], ripples = [], zs = [], sweat = [], potPuffs = [], sparkles = [];
   // How far the cooking tray has faded in, 0 to 1, and where it was last laid out.
   let tray = 0, trayAt = null;
+  // How many mandarins are sitting in the basket, and until when they stay before it's tidied.
+  let basketHeld = 0, basketUntil = 0;
   const bubbles = Array.from({ length: 7 }, () => ({ x: rand(-16, 16), y: rand(-13, 13), phase: rand(0, 1), speed: rand(0.6, 1.1) }));
   const flies = Array.from({ length: 16 }, () => ({ x: rand(120, 780), y: rand(110, 490), phase: rand(0, TAU), speed: rand(0.2, 0.5) }));
   // Pond units per screen pixel, so the name tags stay readable at any size.
@@ -568,6 +588,30 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     }
     c.stack = [];
     c.toppleAt = 0;
+  };
+
+  // Every mandarin hops into the basket, one after another; towers come down off their heads too.
+  const clearIntoBasket = (t) => {
+    for (const c of capys) {
+      const h = headPoint(c);
+      c.stack.forEach(() => mandarins.push({ x: h.x, y: h.y, vx: 0, vy: 0, bob: rand(0, TAU), rot: rand(0, TAU), drop: 1, alpha: 1, leaving: false }));
+      c.stack = [];
+      c.toppleAt = 0;
+      c.goal = null;
+    }
+    let order = 0;
+    for (const m of mandarins) {
+      if (m.flying || m.leaving) continue;
+      m.flying = true;
+      m.fromX = m.x; m.fromY = m.y;
+      m.fly = -order * 0.12;
+      order += 1;
+    }
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU, v = rand(60, 90);
+      sparkles.push({ x: BASKET.x, y: BASKET.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0 });
+    }
+    if (reduce) { mandarins = []; basketHeld = Math.min(5, order); basketUntil = t + 4; }
   };
 
   const stackOn = (c, t) => {
@@ -881,7 +925,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   const update = (t, dt) => {
     const nap = activity === 'nap';
     for (const c of capys) {
-      if (activity || (c.goal && (c.goal.leaving || !mandarins.includes(c.goal)))) c.goal = null;
+      if (activity || (c.goal && (c.goal.leaving || c.goal.flying || !mandarins.includes(c.goal)))) c.goal = null;
     }
     // They settle together while busy in a corner, and cuddle whenever the spring has been quiet for a while.
     if (activity || (!capys.some((c) => c.goal) && t - lastTouch > CUDDLE_AFTER)) {
@@ -982,6 +1026,16 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     for (const d of sweat) { d.age += dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vy += 120 * dt; }
     sweat = sweat.filter((d) => d.age < 0.6);
     for (const m of mandarins) {
+      if (m.flying) {
+        m.fly += dt / 0.6;
+        if (m.fly >= 1 && m.alpha > 0) {
+          m.alpha = 0;
+          basketHeld = Math.min(5, basketHeld + 1);
+          basketUntil = t + 4;
+          addRipple(BASKET.x, BASKET.y - 30, 0.3, t);
+        }
+        continue;
+      }
       if (m.drop < 1) {
         m.drop = Math.min(1, m.drop + dt / 0.35);
         if (m.drop >= 1) {
@@ -1026,6 +1080,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       nextLightCheck = t + 1;
     }
     light = mixLight(light, goalLight, Math.min(1, dt * 1.5));
+    if (basketHeld && t > basketUntil) basketHeld = 0;
     spoutTimer -= dt;
     if (spoutTimer <= 0) { addRipple(SPOUT.x, SPOUT.y, 0.35, t); spoutTimer = 0.9; }
   };
@@ -1071,6 +1126,39 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     ctx.globalAlpha = 1;
   };
 
+  // What's in the basket, its handle, and any mandarins on their way in, arcing up toward us and down.
+  const basket = (t) => {
+    const fade = Math.min(1, (basketUntil - t) / 0.6);
+    for (let i = 0; i < basketHeld; i++) {
+      const a = i * 2.4, r = i ? 9 : 0;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, fade);
+      ctx.translate(BASKET.x + Math.cos(a) * r, BASKET.y + Math.sin(a) * r * 0.8);
+      ctx.rotate(a);
+      ctx.scale(0.62, 0.62);
+      mandarinBody();
+      ctx.restore();
+    }
+    // Seen from above, the handle is a band arching across the middle.
+    const handle = (dy) => { ctx.beginPath(); ctx.moveTo(BASKET.x - 35, BASKET.y + 2 + dy); ctx.quadraticCurveTo(BASKET.x, BASKET.y - 22 + dy, BASKET.x + 35, BASKET.y + 2 + dy); };
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(70,40,20,.25)'; ctx.lineWidth = 9; handle(5); ctx.stroke();
+    ctx.strokeStyle = '#a8703c'; ctx.lineWidth = 8; handle(0); ctx.stroke();
+    ctx.strokeStyle = '#e8bf87'; ctx.lineWidth = 3; handle(-1.5); ctx.stroke();
+    for (const m of mandarins) {
+      if (!m.flying || m.fly <= 0 || m.alpha <= 0) continue;
+      const p = Math.min(1, m.fly), e = p * p * (3 - 2 * p), up = Math.sin(p * Math.PI);
+      const x = m.fromX + (BASKET.x - m.fromX) * e, y = m.fromY + (BASKET.y - m.fromY) * e;
+      softShadow(x + 6, y + 8, 18 * (1 - up * 0.4), 18 * (1 - up * 0.4), 0.5);
+      ctx.save();
+      ctx.translate(x, y - up * 70);
+      ctx.rotate(m.rot + p * 4);
+      ctx.scale(1 + up * 0.5 - p * 0.35, 1 + up * 0.5 - p * 0.35);
+      mandarinBody();
+      ctx.restore();
+    }
+  };
+
   const draw = (t) => {
     if (gl) {
       gl.uniform2f(uRes, water.width, water.height);
@@ -1096,13 +1184,13 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       ellipse(ctx, r.x, r.y, age * 132, age * 132); ctx.stroke();
     }
     for (const c of capys) softShadow(c.x + 18, c.y + 22, 70 * c.k, 46 * c.k, 0.9);
-    for (const m of mandarins) if (m.drop >= 1) softShadow(m.x + 10, m.y + 14, 20, 20, 0.7 * m.alpha);
+    for (const m of mandarins) if (m.drop >= 1 && !m.flying) softShadow(m.x + 10, m.y + 14, 20, 20, 0.7 * m.alpha);
     for (const b of blossoms) softShadow(b.x + 7, b.y + 9, b.size, b.size, 0.45);
     for (const c of capys) capyUnderwater(c, t);
     drawTray(t);
     drawLetter(t);
     for (const b of blossoms) blossom(b);
-    for (const m of mandarins) mandarin(m, t);
+    for (const m of mandarins) if (!m.flying) mandarin(m, t);
     for (const c of capys) capyHead(c, t);
     ctx.fillStyle = 'rgba(255,255,255,.8)';
     for (const d of drops) {
@@ -1122,6 +1210,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     ctx.setTransform(scene.width / VW, 0, 0, scene.height / VH, 0, 0);
     spoutWater(t);
     pot(t);
+    basket(t);
     // Evening and night: a veil over everything already drawn, then lantern light and fireflies on top.
     const [vr, vg, vb, va] = light.veil;
     if (va > 0.005) {
@@ -1202,6 +1291,11 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       openLetter();
       return;
     }
+    if (Math.hypot(p.x - BASKET.x, p.y - BASKET.y) < BASKET.hit) {
+      clearIntoBasket(t);
+      if (reduce) draw(t);
+      return;
+    }
     const corner = cornerAt(p);
     if (corner) {
       setActivity(corner, t);
@@ -1221,21 +1315,6 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     lastTrail = t;
     const p = toPond(e);
     addRipple(p.x, p.y, 0.22, t);
-  });
-  document.getElementById('clear').addEventListener('click', () => {
-    // Floating ones fade away; towers just vanish from their heads.
-    for (const m of mandarins) m.leaving = true;
-    if (reduce) mandarins = [];
-    for (const c of capys) {
-      c.goal = null;
-      c.stack = [];
-      c.toppleAt = 0;
-    }
-    if (reduce) draw(now());
-  });
-  document.getElementById('drop').addEventListener('click', () => {
-    dropMandarin(rand(BOUNDS.x0, BOUNDS.x1), rand(BOUNDS.y0, BOUNDS.y1), now());
-    if (reduce) draw(now());
   });
 
   // Two mandarins are already bobbing when the page opens.
