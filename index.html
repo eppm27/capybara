@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#fff5f2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#231b29" media="(prefers-color-scheme: dark)">
-<meta name="claude:search" content="A top-down hot spring where two capybaras named Jonny and Ellis soak together. Three corners of the spring are things to do together: tap the nap mat and they cuddle up and doze off, tap the cooking pot and they share a floating tray of soup and mandarin slices, tap the gym and they lift tiny dumbbells in sweatbands. A bamboo spout pours water in, mandarins can be dropped in the water or stacked on their heads and tidied into a basket, the light follows the time of day with lanterns and fireflies at night, and a letter on a lily pad opens a love card. A cute couple's gift.">
+<meta name="claude:search" content="A top-down hot spring where two capybaras named Jonny and Ellis soak together. Three corners of the spring are things to do together: tap the nap mat and they cuddle up and doze off, tap the cooking pot and they share a floating tray of soup and mandarin slices, tap the gym and they lift tiny dumbbells in sweatbands. A bamboo spout pours water in, mandarins can be dropped in the water or stacked on their heads and tidied into a basket, a music box plays a lullaby and a camera saves a photo, the light follows the time of day with lanterns and fireflies at night, and a letter on a lily pad opens a love card. A cute couple's gift.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="For my hubby">
 <!-- Link previews need an absolute image address; this one is the love card, served from the GitHub repo. -->
@@ -48,8 +48,6 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
 button{font:600 16px/1 Figtree,sans-serif;border:0;border-radius:999px;min-height:44px;padding:0 20px;cursor:pointer}
 button:active{transform:translateY(1px)}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
-.quiet{color:var(--ink);background:transparent;box-shadow:inset 0 0 0 1.5px var(--line)}
-.quiet:hover{filter:brightness(.97)}
 
 
 .pond{position:relative;width:100%;aspect-ratio:3/2;border-radius:clamp(18px,3vw,34px);overflow:hidden;cursor:pointer;touch-action:manipulation;background:#8ccbbe}
@@ -60,20 +58,27 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 #letter{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--bg);color:var(--ink)}
 #letter::backdrop{background:rgba(45,25,40,.45)}
 #letter iframe{width:100%;height:100%;border:0;display:block}
-#letter .close{position:absolute;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));z-index:1;background:var(--card)}
+#letter .close{position:absolute;top:max(14px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));z-index:1;width:44px;padding:0;display:grid;place-items:center;
+  color:var(--ink);background:var(--card);box-shadow:0 2px 10px rgba(60,30,50,.15)}
+/* The letter rises out of the spring rather than blinking in. */
+#letter[open]{animation:letter-in .45s cubic-bezier(.2,.8,.2,1)}
+#letter[open]::backdrop{animation:fade-in .45s ease}
+@keyframes letter-in{from{opacity:0;transform:scale(.94) translateY(12px)}}
+@keyframes fade-in{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){#letter[open],#letter[open]::backdrop{animation:none}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="pond" id="pond">
     <canvas id="water" aria-hidden="true"></canvas>
-    <canvas id="scene" role="img" aria-label="Jonny and Ellis soaking in a hot spring. Tap the water to drop a mandarin, the basket to tidy them away, the nap mat, cooking pot or little gym in the corners, or the letter on the lily pad"></canvas>
+    <canvas id="scene" role="img" aria-label="Jonny and Ellis soaking in a hot spring. Tap the water to drop a mandarin, the basket to tidy them away, the nap mat, cooking pot or little gym in the corners, the music box, the camera, or the letter on the lily pad"></canvas>
     <svg class="grain" aria-hidden="true"><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" seed="3"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#grain)"/></svg>
   </div>
 </div>
 
 <dialog id="letter" aria-label="Love letter">
-  <button type="button" id="letter-close" class="quiet close">back</button>
+  <button type="button" id="letter-close" class="close" aria-label="Back to the spring"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   <iframe id="letter-frame" title="Love letter"></iframe>
 </dialog>
 
@@ -254,7 +259,10 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   const TUBE = { x0: -16, y0: 4, x1: 150, y1: 62 };
   const TUBE_ANGLE = Math.atan2(TUBE.y1 - TUBE.y0, TUBE.x1 - TUBE.x0);
   const SPOUT = { x: 178, y: 86 };
-  const LANTERNS = [{ x: 858, y: 300 }, { x: 42, y: 300 }, { x: 560, y: 566 }];
+  const LANTERNS = [{ x: 292, y: 30 }, { x: 560, y: 566 }];
+  // On the rocks halfway down each side: a music box that plays a lullaby, and a camera that saves a photo.
+  const MUSIC = { x: 46, y: 300, hit: 52 };
+  const CAMERA = { x: 854, y: 300, hit: 52 };
   // The three corners the two can spend time in. `prop` is what's drawn in the corner (and what a tap
   // on the spring hits); `at` is where they settle in the water beside it.
   const CORNERS = {
@@ -395,16 +403,45 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     r.strokeStyle = '#7c6f86'; r.lineWidth = 4; r.beginPath(); r.arc(24, 4, 8, Math.PI * 1.1, Math.PI * 1.9); r.stroke();
     r.restore();
 
-    // The mandarin basket: a round woven rim around a shady inside. Its handle is drawn over whatever is in it.
-    r.drawImage(shadowSprite, BASKET.x - 40, BASKET.y - 30, 96, 80);
-    r.fillStyle = '#e3b57f'; ellipse(r, BASKET.x, BASKET.y, 36, 30); r.fill();
-    r.strokeStyle = '#c9925a'; r.lineWidth = 2;
-    for (const k of [0.92, 0.8]) { ellipse(r, BASKET.x, BASKET.y, 36 * k, 30 * k); r.stroke(); }
-    r.setLineDash([4, 5]);
-    ellipse(r, BASKET.x, BASKET.y, 36 * 0.86, 30 * 0.86); r.stroke();
+    // The music box, left: a lavender box with a heart on its lid. Its crank turns while it plays.
+    r.save();
+    r.translate(MUSIC.x, MUSIC.y); r.rotate(-0.12);
+    r.drawImage(shadowSprite, -34, -30, 80, 72);
+    r.fillStyle = '#cbb8ff'; rrect(r, -26, -24, 52, 48, 10); r.fill();
+    r.strokeStyle = 'rgba(80,60,140,.18)'; r.lineWidth = 2; rrect(r, -26, -24, 52, 48, 10); r.stroke();
+    r.fillStyle = '#e4dbff'; rrect(r, -20, -18, 40, 36, 7); r.fill();
+    r.fillStyle = '#f7a8c4'; heartPath(r, 0, 4, 9); r.fill();
+    r.fillStyle = 'rgba(255,255,255,.4)'; rrect(r, -20, -18, 40, 8, 4); r.fill();
+    r.restore();
+
+    // The camera, right: a mint camera with a big lens and a pink shutter button.
+    r.save();
+    r.translate(CAMERA.x, CAMERA.y); r.rotate(0.12);
+    r.drawImage(shadowSprite, -36, -30, 84, 70);
+    r.fillStyle = '#bfead6'; rrect(r, -28, -21, 56, 42, 10); r.fill();
+    r.strokeStyle = 'rgba(40,110,90,.2)'; r.lineWidth = 2; rrect(r, -28, -21, 56, 42, 10); r.stroke();
+    r.fillStyle = '#f7a8c4'; rrect(r, 10, -27, 12, 8, 3); r.fill();
+    r.fillStyle = '#fff6f8'; rrect(r, -22, -16, 10, 7, 2); r.fill();
+    r.fillStyle = '#ffffff'; ellipse(r, 2, 2, 15, 15); r.fill();
+    r.fillStyle = '#8c86a8'; ellipse(r, 2, 2, 11, 11); r.fill();
+    r.fillStyle = '#5b5577'; ellipse(r, 2, 2, 6.5, 6.5); r.fill();
+    r.fillStyle = 'rgba(255,255,255,.75)'; ellipse(r, -1.5, -1.5, 2.6, 2.6); r.fill();
+    r.restore();
+
+    // The mandarin basket: cream wicker lined with pink gingham. Its handle is drawn over whatever is in it.
+    r.drawImage(shadowSprite, BASKET.x - 42, BASKET.y - 30, 100, 82);
+    r.fillStyle = '#f6e2c6'; ellipse(r, BASKET.x, BASKET.y, 37, 31); r.fill();
+    r.strokeStyle = 'rgba(190,140,100,.28)'; r.lineWidth = 2.4; r.setLineDash([5, 4]);
+    ellipse(r, BASKET.x, BASKET.y, 32, 26.5); r.stroke();
     r.setLineDash([]);
-    r.fillStyle = '#b5824e'; ellipse(r, BASKET.x, BASKET.y + 1, 25, 20); r.fill();
-    r.fillStyle = 'rgba(90,50,30,.25)'; ellipse(r, BASKET.x - 3, BASKET.y - 3, 22, 16); r.fill();
+    r.strokeStyle = 'rgba(160,110,80,.2)'; r.lineWidth = 2; ellipse(r, BASKET.x, BASKET.y, 37, 31); r.stroke();
+    r.save();
+    ellipse(r, BASKET.x, BASKET.y + 1, 26, 21); r.clip();
+    r.fillStyle = '#ffe3ec'; r.fillRect(BASKET.x - 28, BASKET.y - 22, 56, 46);
+    r.fillStyle = 'rgba(247,168,196,.45)';
+    for (let i = -28; i < 28; i += 10) { r.fillRect(BASKET.x + i, BASKET.y - 22, 5, 46); r.fillRect(BASKET.x - 28, BASKET.y + i * 0.85, 56, 4.2); }
+    r.fillStyle = 'rgba(120,70,90,.14)'; ellipse(r, BASKET.x - 3, BASKET.y - 5, 26, 17); r.fill();
+    r.restore();
   };
 
   // ---------- Jonny, Ellis and the things floating around them ----------
@@ -437,6 +474,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   let tray = 0, trayAt = null;
   // How many mandarins are sitting in the basket, and until when they stay before it's tidied.
   let basketHeld = 0, basketUntil = 0;
+  let notes = [], nextNote = 0, flash = 0;
   const bubbles = Array.from({ length: 7 }, () => ({ x: rand(-16, 16), y: rand(-13, 13), phase: rand(0, 1), speed: rand(0.6, 1.1) }));
   const flies = Array.from({ length: 16 }, () => ({ x: rand(120, 780), y: rand(110, 490), phase: rand(0, TAU), speed: rand(0.2, 0.5) }));
   // Pond units per screen pixel, so the name tags stay readable at any size.
@@ -1081,6 +1119,13 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     }
     light = mixLight(light, goalLight, Math.min(1, dt * 1.5));
     if (basketHeld && t > basketUntil) basketHeld = 0;
+    if (music && t > nextNote) {
+      notes.push({ x: MUSIC.x + rand(-6, 10), y: MUSIC.y - 20, age: 0, ch: Math.random() < 0.5 ? '\u266A' : '\u266B', col: ['#f7a8c4', '#b9a6f0', '#8fd3b8'][Math.floor(rand(0, 3))] });
+      nextNote = t + BEAT * 2;
+    }
+    for (const n of notes) { n.age += dt; n.y -= dt * 26; n.x += (14 + Math.sin(n.age * 3) * 10) * dt; }
+    notes = notes.filter((n) => n.age < 2.6);
+    flash = Math.max(0, flash - dt * 2.5);
     spoutTimer -= dt;
     if (spoutTimer <= 0) { addRipple(SPOUT.x, SPOUT.y, 0.35, t); spoutTimer = 0.9; }
   };
@@ -1142,9 +1187,13 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     // Seen from above, the handle is a band arching across the middle.
     const handle = (dy) => { ctx.beginPath(); ctx.moveTo(BASKET.x - 35, BASKET.y + 2 + dy); ctx.quadraticCurveTo(BASKET.x, BASKET.y - 22 + dy, BASKET.x + 35, BASKET.y + 2 + dy); };
     ctx.lineCap = 'round';
-    ctx.strokeStyle = 'rgba(70,40,20,.25)'; ctx.lineWidth = 9; handle(5); ctx.stroke();
-    ctx.strokeStyle = '#a8703c'; ctx.lineWidth = 8; handle(0); ctx.stroke();
-    ctx.strokeStyle = '#e8bf87'; ctx.lineWidth = 3; handle(-1.5); ctx.stroke();
+    ctx.strokeStyle = 'rgba(120,80,60,.18)'; ctx.lineWidth = 9; handle(5); ctx.stroke();
+    ctx.strokeStyle = '#efcfa6'; ctx.lineWidth = 8; handle(0); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,250,240,.8)'; ctx.lineWidth = 2.5; handle(-1.5); ctx.stroke();
+    // A pink bow tied where the handle meets the rim.
+    ctx.fillStyle = '#f7a8c4';
+    for (const s of [-1, 1]) { ellipse(ctx, BASKET.x - 30 + s * 6, BASKET.y - 4, 6.5, 4.5, s * 0.5); ctx.fill(); }
+    ctx.fillStyle = '#f28cb1'; ellipse(ctx, BASKET.x - 30, BASKET.y - 4, 3, 3); ctx.fill();
     for (const m of mandarins) {
       if (!m.flying || m.fly <= 0 || m.alpha <= 0) continue;
       const p = Math.min(1, m.fly), e = p * p * (3 - 2 * p), up = Math.sin(p * Math.PI);
@@ -1157,6 +1206,18 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       mandarinBody();
       ctx.restore();
     }
+  };
+
+  // The music box's little gold crank, turning while it plays.
+  const musicBox = (t) => {
+    const turn = music ? t * 4 : 0.6;
+    ctx.save();
+    ctx.translate(MUSIC.x + 27, MUSIC.y + 2);
+    ctx.fillStyle = '#e8c27a'; ellipse(ctx, 0, 0, 4, 4); ctx.fill();
+    ctx.strokeStyle = '#e8c27a'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(turn) * 11, Math.sin(turn) * 11); ctx.stroke();
+    ctx.fillStyle = '#f7a8c4'; ellipse(ctx, Math.cos(turn) * 11, Math.sin(turn) * 11, 3.6, 3.6); ctx.fill();
+    ctx.restore();
   };
 
   const draw = (t) => {
@@ -1211,6 +1272,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     spoutWater(t);
     pot(t);
     basket(t);
+    musicBox(t);
     // Evening and night: a veil over everything already drawn, then lantern light and fireflies on top.
     const [vr, vg, vb, va] = light.veil;
     if (va > 0.005) {
@@ -1237,6 +1299,14 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
     for (const h of hearts) if (h.age > 0) heart(h);
+    for (const n of notes) {
+      ctx.globalAlpha = Math.min(1, n.age * 3) * Math.max(0, 1 - n.age / 2.6);
+      ctx.font = '600 24px Fredoka, Figtree, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.strokeStyle = '#ffffff'; ctx.strokeText(n.ch, n.x, n.y);
+      ctx.fillStyle = n.col; ctx.fillText(n.ch, n.x, n.y);
+    }
+    ctx.globalAlpha = 1;
     for (const z of zs) sleepyZ(z);
     for (const sp of sparkles) sparkle(sp);
     for (const c of capys) nameTag(c, t);
@@ -1246,6 +1316,10 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       ctx.drawImage(steamSprite, p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
     }
     ctx.globalAlpha = 1;
+    if (flash > 0) {
+      ctx.fillStyle = `rgba(255,255,255,${(flash * 0.85).toFixed(3)})`;
+      ctx.fillRect(0, 0, VW, VH);
+    }
   };
 
   // ---------- Size, input and the loop ----------
@@ -1274,18 +1348,121 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     return { x: ((e.clientX - r.left) / r.width) * VW, y: ((e.clientY - r.top) / r.height) * VH };
   };
 
+  // ---------- The music box: a little lullaby, made on the spot so there's nothing to download ----------
+  // An original tune on a pentatonic scale, one beat per note; 0 is a rest.
+  const TUNE = [659.25, 783.99, 880, 783.99, 659.25, 587.33, 523.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25, 0, 0, 0,
+    523.25, 587.33, 659.25, 783.99, 880, 1046.5, 880, 783.99, 659.25, 587.33, 659.25, 783.99, 659.25, 0, 0, 0];
+  const BEAT = 0.42;
+  let audio = null, music = null;
+  const pluck = (f, at) => {
+    for (const [mult, level, type] of [[1, 0.08, 'triangle'], [2, 0.02, 'sine']]) {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = type;
+      o.frequency.value = f * mult;
+      g.gain.setValueAtTime(0, at);
+      g.gain.linearRampToValueAtTime(level, at + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0008, at + 1.2);
+      o.connect(g).connect(audio.destination);
+      o.start(at);
+      o.stop(at + 1.3);
+    }
+  };
+  const wakeAudio = () => {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!audio && AC) audio = new AC();
+    if (audio && audio.state === 'suspended') audio.resume();
+    return !!audio;
+  };
+  const toggleMusic = () => {
+    if (music) {
+      clearInterval(music.timer);
+      music = null;
+      return;
+    }
+    if (!wakeAudio()) return;
+    const song = { next: audio.currentTime + 0.05, step: 0, timer: 0 };
+    // Notes are booked a little ahead on the audio clock, so the rhythm stays even if the page is busy.
+    song.timer = setInterval(() => {
+      while (song.next < audio.currentTime + 0.5) {
+        const f = TUNE[song.step % TUNE.length];
+        if (f) pluck(f, song.next);
+        song.next += BEAT;
+        song.step += 1;
+      }
+    }, 120);
+    music = song;
+  };
+
+  // ---------- The camera: saves a photo of the spring ----------
+  const shutter = () => {
+    if (!wakeAudio()) return;
+    const len = 0.06;
+    const buf = audio.createBuffer(1, Math.round(audio.sampleRate * len), audio.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3;
+    const src = audio.createBufferSource(), g = audio.createGain();
+    g.gain.value = 0.25;
+    src.buffer = buf;
+    src.connect(g).connect(audio.destination);
+    src.start(audio.currentTime);
+  };
+  const takePhoto = async () => {
+    // The water is drawn on the GPU, so the frame is drawn and copied in one go, before the browser clears it.
+    // The camera's own white flash stays out of the picture.
+    flash = 0;
+    draw(now());
+    const photo = document.createElement('canvas');
+    photo.width = scene.width;
+    photo.height = scene.height;
+    const pc = photo.getContext('2d');
+    pc.drawImage(water, 0, 0, photo.width, photo.height);
+    pc.drawImage(scene, 0, 0);
+    shutter();
+    flash = 1;
+    // Turned into a file straight away, so a phone's share sheet still counts it as part of the tap.
+    const [head, body] = photo.toDataURL('image/png').split(',');
+    const bytes = Uint8Array.from(atob(body), (ch) => ch.charCodeAt(0));
+    const file = new File([bytes], 'jonny-and-ellis.png', { type: head.slice(5, head.indexOf(';')) });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file] });
+        return;
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+        console.info('Sharing the photo failed, so it downloads instead:', err.message);
+      }
+    }
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(file);
+    link.download = file.name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+  };
+
   // ---------- The love letter ----------
   const letterDialog = document.getElementById('letter');
   const letterFrame = document.getElementById('letter-frame');
   const openLetter = () => {
     // The card loads the first time it's opened, so the spring opens quickly.
     if (!letterFrame.getAttribute('src')) letterFrame.setAttribute('src', 'card.html');
+    // Opened again later, the card closes and opens itself once more.
+    else letterFrame.contentWindow.postMessage('replay', location.origin);
     if (!letterDialog.open) letterDialog.showModal();
   };
   document.getElementById('letter-close').addEventListener('click', () => letterDialog.close());
 
+  // The music box and camera answer the full tap: a phone only allows sound and sharing from one.
+  const near = (p, spot) => Math.hypot(p.x - spot.x, p.y - spot.y) < spot.hit;
+  pond.addEventListener('click', (e) => {
+    const p = toPond(e);
+    if (near(p, MUSIC)) toggleMusic();
+    else if (near(p, CAMERA)) takePhoto();
+    else return;
+    if (reduce) draw(now());
+  });
   pond.addEventListener('pointerdown', (e) => {
     const p = toPond(e), t = now();
+    if (near(p, MUSIC) || near(p, CAMERA)) return;
     const lp = letterAt(t);
     if (Math.hypot(p.x - lp.x, p.y - lp.y) < LETTER.r) {
       openLetter();
