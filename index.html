@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Jonny &amp; Ellis</title>
 <!-- Added to a phone's home screen, it opens full screen like an app, with its own icon. -->
 <link rel="manifest" href="manifest.webmanifest">
@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#fff5f2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#231b29" media="(prefers-color-scheme: dark)">
-<meta name="claude:search" content="A top-down hot spring where two capybaras named Jonny and Ellis soak together. Four spots around the spring are things to do together: tap the nap mat and they cuddle up and doze off, tap the cooking pot and they share a floating tray of soup and mandarin slices, tap the gym and they lift tiny dumbbells in sweatbands, tap the cushion of controllers and they play games side by side. A bamboo spout pours water in, mandarins can be dropped in the water or stacked on their heads and tidied into a basket, a little sign counts the days they've been together, the light follows the time of day with lanterns and fireflies at night, and a letter on a lily pad opens a love card. A cute couple's gift.">
+<meta name="claude:search" content="A top-down hot spring where two capybaras named Jonny and Ellis soak together. Four spots around the spring are things to do together: tap the nap mat and they cuddle up and doze off, tap the cooking pot and they share a floating tray of soup and mandarin slices, tap the gym and they lift tiny dumbbells in sweatbands, tap the cushion of controllers and they play games side by side. A bamboo spout pours water in, mandarins can be dropped in the water or stacked on their heads and tidied into a basket, a little sign counts the days they've been together, the light follows the time of day with lanterns and fireflies at night, the seasons follow the Australian calendar with jacaranda in spring, frangipani in summer, falling leaves in autumn and snow in winter, and a letter on a lily pad opens a love card. A cute couple's gift.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="For my hubby">
 <!-- Link previews need an absolute image address; this one is the love card, served from the GitHub repo. -->
@@ -40,7 +40,7 @@
 *{box-sizing:border-box;min-width:0}
 html{height:100%}
 body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow:hidden;
-  -webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+  -webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;
   background:radial-gradient(55% 35% at 8% 0%,light-dark(#ffe1ea,#36223b) 0,transparent 70%),radial-gradient(45% 35% at 100% 6%,light-dark(#e3f5ec,#1f312e) 0,transparent 70%),var(--bg)}
 /* The spring is the whole page: as big as the screen allows at 3:2, clear of notches and rounded corners. */
 .wrap{--gap:max(10px,env(safe-area-inset-top),env(safe-area-inset-bottom),env(safe-area-inset-left),env(safe-area-inset-right));
@@ -83,6 +83,19 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   <iframe id="letter-frame" title="Love letter"></iframe>
 </dialog>
 
+<script>
+// A home-screen app shouldn't zoom: a quick second tap anywhere would zoom in on Safari, and pinching
+// would too. The taps themselves still work, since everything here answers to pointerdown or click.
+{
+  let lastTouchEnd = 0;
+  document.addEventListener('touchend', (e) => {
+    const now = Date.now();
+    if (now - lastTouchEnd < 350) e.preventDefault();
+    lastTouchEnd = now;
+  }, { passive: false });
+  for (const type of ['gesturestart', 'gesturechange']) document.addEventListener(type, (e) => e.preventDefault());
+}
+</script>
 <script>
 {
   // Everything in the spring is laid out in a fixed 900 x 600 "pond space" and scaled to the screen.
@@ -287,7 +300,21 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   const POT = CORNERS.cook.prop;
   // A woven basket on the rocks halfway down the left side: tap it and every mandarin hops in.
   const BASKET = { x: 46, y: 300, hit: 54 };
-  const FLOWER_COLORS = ['#ffb3cb', '#d9c8ff', '#fff2b0', '#ffffff', '#ffc9b5'];
+  // ---------- Seasons, the Australian way: summer is December to February ----------
+  // Spring brings jacaranda purple, summer frangipani and sunshine on the water, autumn falling leaves,
+  // and winter snow on the rocks with the spring steaming harder. ?season=winter (or spring, summer,
+  // autumn) previews one.
+  const SEASON_OF_MONTH = ['summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter', 'winter', 'winter', 'spring', 'spring', 'spring', 'summer'];
+  const SEASONS = {
+    spring: { floater: 'flower', colours: ['#c9b2f5', '#b49af0', '#dccbff', '#ffd3e0'], rim: ['#cdb6ff', '#b9a0f2', '#ffd3e0', '#ffffff', '#dccbff'], moss: ['#a7d391', '#8fc07e'], falling: 'petal', every: 1.4, steam: 1 },
+    summer: { floater: 'frangipani', colours: ['#fffaf2', '#fffaf2', '#ffd9e4'], rim: ['#ffb3cb', '#fff2b0', '#ffffff', '#ffc9b5', '#ff9fb8'], moss: ['#a7d391', '#8fc07e'], falling: null, every: 0, steam: 0.6 },
+    autumn: { floater: 'leaf', colours: ['#f08a4b', '#e5653f', '#f2b84b', '#d9794a'], rim: ['#f2b84b', '#f08a4b', '#e88f6a', '#fff2b0'], moss: ['#c6c27a', '#b3ad66'], falling: 'leaf', every: 2, steam: 1.15 },
+    winter: { floater: 'flower', colours: ['#ffd3e0', '#fff4f8', '#ffb7cd'], rim: ['#ffd3e0', '#ffffff', '#ffb7cd'], moss: ['#a7c99a', '#93b78a'], falling: 'snow', every: 0.09, steam: 1.6 },
+  };
+  const seasonAsked = new URLSearchParams(location.search).get('season');
+  const seasonName = SEASONS[seasonAsked] ? seasonAsked : SEASON_OF_MONTH[new Date().getMonth()];
+  const season = SEASONS[seasonName];
+  const FLOWER_COLORS = season.rim;
   const buildRim = () => {
     rim.width = scene.width;
     rim.height = scene.height;
@@ -322,9 +349,18 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       r.fill();
       if (s.moss) {
         for (let i = 0; i < 7; i++) {
-          r.fillStyle = i % 2 ? '#a7d391' : '#8fc07e';
+          r.fillStyle = season.moss[i % 2];
           ellipse(r, s.x - s.rx * 0.2 + (srnd() - 0.5) * s.rx * 0.8, s.y - s.ry * 0.25 + (srnd() - 0.5) * s.ry * 0.6, 5 + srnd() * 6, 4 + srnd() * 4);
           r.fill();
+        }
+      }
+      if (seasonName === 'winter') {
+        // A light dusting of snow on top of every stone: a few soft lumps that fade out at their edges.
+        for (const [dx, dy, k] of [[-0.3, -0.32, 0.42], [0.05, -0.4, 0.38], [-0.08, -0.12, 0.3]]) {
+          const x = s.x + dx * s.rx, y = s.y + dy * s.ry, rad = k * s.rx;
+          const g = r.createRadialGradient(x, y, 0, x, y, rad);
+          g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(0.55, 'rgba(255,255,255,.8)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+          r.fillStyle = g; ellipse(r, x, y, rad, rad * 0.8); r.fill();
         }
       }
       if (s.flowers) {
@@ -478,8 +514,15 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   const BOUNDS = { x0: 160, x1: 740, y0: 150, y1: 450 };
   const LETTER = { x: 450, y: 140, r: 44 };
   let mandarins = [];
-  const PETAL_COLORS = ['#ffb7cd', '#ffd3e0', '#dccbff', '#fff4f8'];
-  const blossoms = Array.from({ length: 7 }, (_, i) => ({ x: rand(140, 760), y: rand(130, 470), rot: rand(0, TAU), vr: rand(-0.3, 0.3), size: rand(9, 13), color: PETAL_COLORS[i % PETAL_COLORS.length] }));
+  // What floats on the water this season: flowers, frangipani or leaves. Whatever falls in joins them,
+  // and the oldest drift away once there are too many.
+  const newFloater = (x, y, i) => ({ x, y, rot: rand(0, TAU), vr: rand(-0.3, 0.3), size: rand(9, 13), color: season.colours[i % season.colours.length], alpha: 1, leaving: false });
+  let blossoms = Array.from({ length: 7 }, (_, i) => newFloater(rand(140, 760), rand(130, 470), i));
+  const MAX_FLOATERS = 11;
+  // Falling through the air: petals and leaves land and float, snowflakes melt as they touch the water.
+  let falling = [], nextFall = 0;
+  // Summer sun glinting off the water.
+  const glints = seasonName === 'summer' ? Array.from({ length: 9 }, () => ({ x: rand(140, 760), y: rand(130, 470), phase: rand(0, 1), speed: rand(0.25, 0.45) })) : [];
   const steam = Array.from({ length: 22 }, () => newPuff(true));
   let hearts = [], drops = [], ripples = [], zs = [], sweat = [], potPuffs = [], sparkles = [], pixels = [];
   // Gaming: every few seconds a round ends and one of them wins.
@@ -918,11 +961,74 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     ctx.restore();
   };
 
+  // A frangipani from above: five waxy petals turning like a pinwheel around a yellow heart.
+  const frangipani = (c, size, colour) => {
+    for (let i = 0; i < 5; i++) {
+      c.save();
+      c.rotate((i / 5) * TAU);
+      c.fillStyle = colour; ellipse(c, size * 0.55, size * 0.12, size * 0.62, size * 0.34, 0.45); c.fill();
+      c.strokeStyle = 'rgba(214,170,120,.3)'; c.lineWidth = 0.8; c.stroke();
+      c.restore();
+    }
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, size * 0.55);
+    g.addColorStop(0, '#ffc94d'); g.addColorStop(1, 'rgba(255,214,110,0)');
+    c.fillStyle = g; ellipse(c, 0, 0, size * 0.55, size * 0.55); c.fill();
+  };
+  // An autumn leaf: a pointed oval with a pale vein and a little stem.
+  const leaf = (c, size, colour) => {
+    c.fillStyle = colour;
+    c.beginPath();
+    c.moveTo(-size, 0);
+    c.bezierCurveTo(-size * 0.5, -size * 0.85, size * 0.5, -size * 0.7, size, 0);
+    c.bezierCurveTo(size * 0.5, size * 0.7, -size * 0.5, size * 0.85, -size, 0);
+    c.fill();
+    c.strokeStyle = 'rgba(255,240,210,.55)'; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(-size * 0.8, 0); c.lineTo(size * 0.75, 0); c.stroke();
+    c.strokeStyle = colour; c.lineWidth = 1.6;
+    c.beginPath(); c.moveTo(-size, 0); c.lineTo(-size * 1.3, size * 0.12); c.stroke();
+  };
+  const drawFloater = (kind, size, colour) => {
+    if (kind === 'frangipani') frangipani(ctx, size, colour);
+    else if (kind === 'leaf') leaf(ctx, size * 1.15, colour);
+    else flower(ctx, 0, 0, size, colour);
+  };
   const blossom = (b) => {
     ctx.save();
+    ctx.globalAlpha = b.alpha;
     ctx.translate(b.x, b.y); ctx.rotate(b.rot);
-    flower(ctx, 0, 0, b.size, b.color);
+    drawFloater(season.floater, b.size, b.color);
     ctx.restore();
+  };
+  // Something falling toward the water: bigger and further from its shadow the higher it still is.
+  const fallingThing = (f) => {
+    const height = 1 - f.age / f.life, sc = 1 + height * 0.6;
+    if (f.kind === 'snow') {
+      ctx.globalAlpha = Math.min(1, f.age * 3) * (0.55 + 0.45 * height) * 0.9;
+      ctx.fillStyle = '#ffffff';
+      ellipse(ctx, f.x, f.y, f.size * sc, f.size * sc); ctx.fill();
+      ctx.globalAlpha = 1;
+      return;
+    }
+    softShadow(f.x + 6 + height * 26, f.y + 8 + height * 34, f.size, f.size, 0.35 * (1 - height * 0.6));
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, f.age * 2);
+    ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(sc, sc * (0.75 + 0.25 * Math.cos(f.age * 3 + f.rot)));
+    if (f.kind === 'leaf') leaf(ctx, f.size * 1.15, f.colour);
+    else { ctx.fillStyle = f.colour; ellipse(ctx, 0, 0, f.size * 0.6, f.size * 0.38); ctx.fill(); }
+    ctx.restore();
+  };
+  // A summer glint: a small four-pointed twinkle that comes and goes.
+  const glint = (g, t) => {
+    const k = Math.sin(((t * g.speed + g.phase) % 1) * Math.PI);
+    if (k < 0.05) return;
+    const s = 3 + k * 5;
+    ctx.globalAlpha = k * 0.85;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(g.x, g.y - s); ctx.lineTo(g.x + s * 0.22, g.y - s * 0.22); ctx.lineTo(g.x + s, g.y); ctx.lineTo(g.x + s * 0.22, g.y + s * 0.22);
+    ctx.lineTo(g.x, g.y + s); ctx.lineTo(g.x - s * 0.22, g.y + s * 0.22); ctx.lineTo(g.x - s, g.y); ctx.lineTo(g.x - s * 0.22, g.y - s * 0.22);
+    ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = 1;
   };
 
   const letterAt = (t) => ({ x: LETTER.x + Math.sin(t * 0.4) * 6, y: LETTER.y + Math.cos(t * 0.33) * 5, rot: Math.sin(t * 0.27) * 0.15 });
@@ -1161,7 +1267,32 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     for (const b of blossoms) {
       const cur = current(b.x, b.y);
       b.x = clamp(b.x + cur.x * dt * 1.3, 100, 800); b.y = clamp(b.y + cur.y * dt * 1.3, 100, 500); b.rot += b.vr * dt;
+      if (b.leaving) b.alpha -= dt * 0.5;
     }
+    if (blossoms.some((b) => b.alpha <= 0)) blossoms = blossoms.filter((b) => b.alpha > 0);
+    if (season.falling && t > nextFall && !reduce) {
+      const snow = season.falling === 'snow';
+      falling.push({
+        kind: season.falling, x: rand(60, 840), y: rand(40, 520), vx: rand(-14, 8), vy: snow ? rand(6, 16) : rand(4, 12),
+        age: 0, life: snow ? rand(2.5, 4.5) : rand(3, 4.5), size: snow ? rand(1.6, 3.2) : rand(6, 9),
+        rot: rand(0, TAU), vr: rand(-1.4, 1.4), colour: season.colours[Math.floor(rand(0, season.colours.length))],
+      });
+      nextFall = t + season.every * rand(0.6, 1.4);
+    }
+    for (const f of falling) {
+      f.age += dt;
+      f.x += (f.vx + Math.sin(f.age * 1.8 + f.rot) * 12) * dt; f.y += f.vy * dt; f.rot += f.vr * dt;
+      if (f.age >= f.life && f.kind !== 'snow' && f.x > 100 && f.x < 800 && f.y > 100 && f.y < 500) {
+        // Landed on the water: it floats now, with a little ring.
+        addRipple(f.x, f.y, 0.25, t);
+        const b = newFloater(f.x, f.y, 0);
+        b.color = f.colour; b.rot = f.rot; b.size = f.kind === 'leaf' ? f.size * 1.25 : f.size * 1.2;
+        blossoms.push(b);
+        const staying = blossoms.filter((o) => !o.leaving);
+        if (staying.length > MAX_FLOATERS) staying[0].leaving = true;
+      }
+    }
+    falling = falling.filter((f) => f.age < f.life);
     for (let i = 0; i < steam.length; i++) {
       const p = steam[i];
       p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt;
@@ -1340,7 +1471,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     }
     for (const c of capys) softShadow(c.x + 18, c.y + 22, 70 * c.k, 46 * c.k, 0.9);
     for (const m of mandarins) if (m.drop >= 1 && !m.flying) softShadow(m.x + 10, m.y + 14, 20, 20, 0.7 * m.alpha);
-    for (const b of blossoms) softShadow(b.x + 7, b.y + 9, b.size, b.size, 0.45);
+    for (const b of blossoms) softShadow(b.x + 7, b.y + 9, b.size, b.size, 0.45 * b.alpha);
+    for (const g of glints) glint(g, t);
     for (const c of capys) capyUnderwater(c, t);
     drawTray(t);
     drawLetter(t);
@@ -1405,11 +1537,12 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     for (const h of hearts) if (h.age > 0) heart(h);
     for (const z of zs) sleepyZ(z);
     for (const sp of sparkles) sparkle(sp);
+    for (const f of falling) fallingThing(f);
     for (const c of capys) nameTag(c, t);
     signBubble(t);
     const brightness = (light.tint[0] + light.tint[1] + light.tint[2]) / 3;
     for (const p of steam) {
-      ctx.globalAlpha = Math.sin(Math.min(1, p.age / p.life) * Math.PI) * 0.5 * (0.4 + 0.6 * Math.min(1, brightness));
+      ctx.globalAlpha = Math.min(1, Math.sin(Math.min(1, p.age / p.life) * Math.PI) * 0.5 * (0.4 + 0.6 * Math.min(1, brightness)) * season.steam);
       ctx.drawImage(steamSprite, p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
     }
     ctx.globalAlpha = 1;
