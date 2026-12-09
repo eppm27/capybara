@@ -20,7 +20,7 @@
    IDEA: a folded greeting card on cold-press paper, painted in thick gouache.
    PICTURE: two capybaras soaking in a pond under jacaranda trees, a gold kiwi and a strawberry on their heads.
    COLOUR and TYPE: blush sky, pond teal, capybara brown, kiwi gold, strawberry red; Caveat inside, Figtree for the heading.
-   LAYOUT: one card on an empty table; it opens by itself, and the card itself is the only control. */
+   LAYOUT: one card on an empty table; tap it to open, and the card itself is the only control. */
 :root{color-scheme:light dark;--bg:light-dark(#f8ecea,#1f171d);--ink:light-dark(#3a2a30,#f3e7ea);--soft:light-dark(#7a6469,#c6aab2);--paper:#f4efe8;--w:min(340px,78vw,calc((100vh - 64px) * .714))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -230,31 +230,19 @@ main{flex:1;display:grid;place-items:center;padding:24px 16px 40px;perspective:1
     $('status').textContent = open ? 'Card open' : 'Card closed';
   };
   card.addEventListener('click', () => setOpen(!open));
-  // The card opens by itself after a moment to admire the front; it can still be closed and opened by hand.
-  let autoOpen = 0;
-  const play = () => {
-    clearTimeout(autoOpen);
-    setOpen(false);
-    autoOpen = setTimeout(() => setOpen(true), reduce ? 0 : 1100);
-  };
   // Closed out of sight, with no turn to watch, so the next visit starts from the front.
   const shut = () => {
-    clearTimeout(autoOpen);
     document.body.classList.add('instant');
     setOpen(false);
     document.body.classList.remove('turning');
     void card.offsetWidth;
     document.body.classList.remove('instant');
   };
-  // Inside the spring the card waits until it's shown; on its own it plays at once. Only the page holding
-  // the card can ask; its origin isn't checked, since a file or preview frame reports none.
+  // The spring shuts the card when the letter is put away. Only the page holding the card can ask;
+  // its origin isn't checked, since a file or preview frame reports none.
   addEventListener('message', (e) => {
-    if (e.source !== parent) return;
-    if (e.data === 'play') play();
-    else if (e.data === 'shut') shut();
+    if (e.source === parent && e.data === 'shut') shut();
   });
-  if (parent !== window) parent.postMessage('card-ready', '*');
-  else play();
   card.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     e.preventDefault();

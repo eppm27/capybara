@@ -1449,22 +1449,14 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     if (!letterFrame.getAttribute('src')) letterFrame.setAttribute('src', 'card.html');
   };
   addEventListener('load', () => setTimeout(loadCard, 1500));
-  // The card says when it's ready, then waits to be told when to open. Any origin will do: the messages
-  // carry nothing private, and a page opened from a file or inside a preview frame has no origin to name.
-  let cardReady = false;
+  // The card shows its front until it's tapped open. Any origin will do for the message that shuts it:
+  // it carries nothing private, and a page opened from a file or inside a preview frame has no origin to name.
   const tellCard = (message) => {
-    if (cardReady && letterFrame.contentWindow) letterFrame.contentWindow.postMessage(message, '*');
+    if (letterFrame.contentWindow) letterFrame.contentWindow.postMessage(message, '*');
   };
-  addEventListener('message', (e) => {
-    if (e.source !== letterFrame.contentWindow || e.data !== 'card-ready') return;
-    cardReady = true;
-    if (letterDialog.open) tellCard('play');
-  });
   const openLetter = () => {
     loadCard();
-    if (letterDialog.open) return;
-    letterDialog.showModal();
-    tellCard('play');
+    if (!letterDialog.open) letterDialog.showModal();
   };
   document.getElementById('letter-close').addEventListener('click', () => letterDialog.close());
 
