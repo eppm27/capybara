@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#fff5f2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#231b29" media="(prefers-color-scheme: dark)">
-<meta name="claude:search" content="A top-down hot spring where two capybaras named Jonny and Ellis soak together. Three corners of the spring are things to do together: tap the nap mat and they cuddle up and doze off, tap the cooking pot and they share a floating tray of soup and mandarin slices, tap the gym and they lift tiny dumbbells in sweatbands. A bamboo spout pours water in, mandarins can be dropped in the water or stacked on their heads and tidied into a basket, a music box plays a lullaby and a camera saves a photo, the light follows the time of day with lanterns and fireflies at night, and a letter on a lily pad opens a love card. A cute couple's gift.">
+<meta name="claude:search" content="A top-down hot spring where two capybaras named Jonny and Ellis soak together. Three corners of the spring are things to do together: tap the nap mat and they cuddle up and doze off, tap the cooking pot and they share a floating tray of soup and mandarin slices, tap the gym and they lift tiny dumbbells in sweatbands. A bamboo spout pours water in, mandarins can be dropped in the water or stacked on their heads and tidied into a basket, a little sign counts the days they've been together, the light follows the time of day with lanterns and fireflies at night, and a letter on a lily pad opens a love card. A cute couple's gift.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="For my hubby">
 <!-- Link previews need an absolute image address; this one is the love card, served from the GitHub repo. -->
@@ -60,10 +60,11 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 #letter iframe{width:100%;height:100%;border:0;display:block}
 #letter .close{position:absolute;top:max(14px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));z-index:1;width:44px;padding:0;display:grid;place-items:center;
   color:var(--ink);background:var(--card);box-shadow:0 2px 10px rgba(60,30,50,.15)}
-/* The letter rises out of the spring rather than blinking in. */
+/* The letter rises out of the spring rather than blinking in. It only moves, never fades, so if the
+   animation doesn't run (a paused tab, a battery saver) the card is still there. */
 #letter[open]{animation:letter-in .45s cubic-bezier(.2,.8,.2,1)}
 #letter[open]::backdrop{animation:fade-in .45s ease}
-@keyframes letter-in{from{opacity:0;transform:scale(.94) translateY(12px)}}
+@keyframes letter-in{from{transform:scale(.96) translateY(14px)}}
 @keyframes fade-in{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){#letter[open],#letter[open]::backdrop{animation:none}}
 </style>
@@ -72,7 +73,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 <div class="wrap">
   <div class="pond" id="pond">
     <canvas id="water" aria-hidden="true"></canvas>
-    <canvas id="scene" role="img" aria-label="Jonny and Ellis soaking in a hot spring. Tap the water to drop a mandarin, the basket to tidy them away, the nap mat, cooking pot or little gym in the corners, the music box, the camera, or the letter on the lily pad"></canvas>
+    <canvas id="scene" role="img" aria-label="Jonny and Ellis soaking in a hot spring. Tap the water to drop a mandarin, the basket to tidy them away, the nap mat, cooking pot or little gym in the corners, the sign counting your days together, or the letter on the lily pad"></canvas>
     <svg class="grain" aria-hidden="true"><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" seed="3"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#grain)"/></svg>
   </div>
 </div>
@@ -260,9 +261,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   const TUBE_ANGLE = Math.atan2(TUBE.y1 - TUBE.y0, TUBE.x1 - TUBE.x0);
   const SPOUT = { x: 178, y: 86 };
   const LANTERNS = [{ x: 292, y: 30 }, { x: 560, y: 566 }];
-  // On the rocks halfway down each side: a music box that plays a lullaby, and a camera that saves a photo.
-  const MUSIC = { x: 46, y: 300, hit: 52 };
-  const CAMERA = { x: 854, y: 300, hit: 52 };
+  // On the rocks halfway down the right side: a little sign counting the days they've been together.
+  const SIGN = { x: 852, y: 300, hit: 56 };
   // The three corners the two can spend time in. `prop` is what's drawn in the corner (and what a tap
   // on the spring hits); `at` is where they settle in the water beside it.
   const CORNERS = {
@@ -271,8 +271,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     gym: { prop: { x: 800, y: 66 }, at: { x: 684, y: 192 }, hit: 78 },
   };
   const POT = CORNERS.cook.prop;
-  // A woven basket on the rocks along the bottom: tap it and every mandarin hops in.
-  const BASKET = { x: 330, y: 560, hit: 54 };
+  // A woven basket on the rocks halfway down the left side: tap it and every mandarin hops in.
+  const BASKET = { x: 46, y: 300, hit: 54 };
   const FLOWER_COLORS = ['#ffb3cb', '#d9c8ff', '#fff2b0', '#ffffff', '#ffc9b5'];
   const buildRim = () => {
     rim.width = scene.width;
@@ -403,29 +403,14 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     r.strokeStyle = '#7c6f86'; r.lineWidth = 4; r.beginPath(); r.arc(24, 4, 8, Math.PI * 1.1, Math.PI * 1.9); r.stroke();
     r.restore();
 
-    // The music box, left: a lavender box with a heart on its lid. Its crank turns while it plays.
+    // The together sign: a pink painted board with a heart at the top. Its count is written on each frame.
     r.save();
-    r.translate(MUSIC.x, MUSIC.y); r.rotate(-0.12);
-    r.drawImage(shadowSprite, -34, -30, 80, 72);
-    r.fillStyle = '#cbb8ff'; rrect(r, -26, -24, 52, 48, 10); r.fill();
-    r.strokeStyle = 'rgba(80,60,140,.18)'; r.lineWidth = 2; rrect(r, -26, -24, 52, 48, 10); r.stroke();
-    r.fillStyle = '#e4dbff'; rrect(r, -20, -18, 40, 36, 7); r.fill();
-    r.fillStyle = '#f7a8c4'; heartPath(r, 0, 4, 9); r.fill();
-    r.fillStyle = 'rgba(255,255,255,.4)'; rrect(r, -20, -18, 40, 8, 4); r.fill();
-    r.restore();
-
-    // The camera, right: a mint camera with a big lens and a pink shutter button.
-    r.save();
-    r.translate(CAMERA.x, CAMERA.y); r.rotate(0.12);
-    r.drawImage(shadowSprite, -36, -30, 84, 70);
-    r.fillStyle = '#bfead6'; rrect(r, -28, -21, 56, 42, 10); r.fill();
-    r.strokeStyle = 'rgba(40,110,90,.2)'; r.lineWidth = 2; rrect(r, -28, -21, 56, 42, 10); r.stroke();
-    r.fillStyle = '#f7a8c4'; rrect(r, 10, -27, 12, 8, 3); r.fill();
-    r.fillStyle = '#fff6f8'; rrect(r, -22, -16, 10, 7, 2); r.fill();
-    r.fillStyle = '#ffffff'; ellipse(r, 2, 2, 15, 15); r.fill();
-    r.fillStyle = '#8c86a8'; ellipse(r, 2, 2, 11, 11); r.fill();
-    r.fillStyle = '#5b5577'; ellipse(r, 2, 2, 6.5, 6.5); r.fill();
-    r.fillStyle = 'rgba(255,255,255,.75)'; ellipse(r, -1.5, -1.5, 2.6, 2.6); r.fill();
+    r.translate(SIGN.x, SIGN.y); r.rotate(0.1);
+    r.drawImage(shadowSprite, -38, -38, 88, 90);
+    r.fillStyle = '#ffd0de'; rrect(r, -33, -36, 66, 72, 15); r.fill();
+    r.strokeStyle = 'rgba(200,110,140,.25)'; r.lineWidth = 2; rrect(r, -33, -36, 66, 72, 15); r.stroke();
+    r.fillStyle = '#fff6f8'; rrect(r, -27, -30, 54, 60, 11); r.fill();
+    r.fillStyle = '#f28cb1'; heartPath(r, 0, -18, 6); r.fill();
     r.restore();
 
     // The mandarin basket: cream wicker lined with pink gingham. Its handle is drawn over whatever is in it.
@@ -474,7 +459,16 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   let tray = 0, trayAt = null;
   // How many mandarins are sitting in the basket, and until when they stay before it's tidied.
   let basketHeld = 0, basketUntil = 0;
-  let notes = [], nextNote = 0, flash = 0;
+  // How long they've been together: since 17 October 2026, 4:11 am, on this device's clock.
+  const TOGETHER_SINCE = new Date(2026, 9, 17, 4, 11);
+  const timeTogether = () => {
+    const minutes = Math.floor(Math.max(0, Date.now() - TOGETHER_SINCE.getTime()) / 60000);
+    return { days: Math.floor(minutes / 1440), hours: Math.floor(minutes / 60) % 24, minutes: minutes % 60 };
+  };
+  // Tapping the sign shows the full count for a few seconds. On the 17th of each month, and every
+  // hundredth day, little hearts drift up from it all day.
+  const SIGN_SECONDS = 4.5;
+  let signUntil = 0, signHeartAt = 0, specialDay = false;
   const bubbles = Array.from({ length: 7 }, () => ({ x: rand(-16, 16), y: rand(-13, 13), phase: rand(0, 1), speed: rand(0.6, 1.1) }));
   const flies = Array.from({ length: 16 }, () => ({ x: rand(120, 780), y: rand(110, 490), phase: rand(0, TAU), speed: rand(0.2, 0.5) }));
   // Pond units per screen pixel, so the name tags stay readable at any size.
@@ -1115,19 +1109,16 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     }
     if (t > nextLightCheck) {
       goalLight = targetLight();
+      const { days } = timeTogether();
+      specialDay = new Date().getDate() === 17 || (days > 0 && days % 100 === 0);
       nextLightCheck = t + 1;
     }
     light = mixLight(light, goalLight, Math.min(1, dt * 1.5));
     if (basketHeld && t > basketUntil) basketHeld = 0;
-    if (music && t > nextNote) {
-      notes.push({ x: MUSIC.x + rand(-6, 10), y: MUSIC.y - 20, age: 0, ch: Math.random() < 0.5 ? '\u266A' : '\u266B', col: ['#f7a8c4', '#b9a6f0', '#8fd3b8'][Math.floor(rand(0, 3))] });
-      nextNote = t + BEAT * 2;
+    if (specialDay && t > signHeartAt) {
+      hearts.push({ x: SIGN.x + rand(-14, 14), y: SIGN.y - 34, vx: rand(-10, 4), age: 0 });
+      signHeartAt = t + 1.6;
     }
-    for (const n of notes) { n.age += dt; n.y -= dt * 26; n.x += (14 + Math.sin(n.age * 3) * 10) * dt; }
-    notes = notes.filter((n) => n.age < 2.6);
-    flash = Math.max(0, flash - dt * 2.5);
-    spoutTimer -= dt;
-    if (spoutTimer <= 0) { addRipple(SPOUT.x, SPOUT.y, 0.35, t); spoutTimer = 0.9; }
   };
 
   // Water pouring out of the bamboo's open end: it fills the mouth, runs out along the tube's line
@@ -1208,16 +1199,49 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     }
   };
 
-  // The music box's little gold crank, turning while it plays.
-  const musicBox = (t) => {
-    const turn = music ? t * 4 : 0.6;
+  // The number of days on the sign, shrunk to fit if it ever runs to four digits.
+  const drawSign = () => {
+    const { days } = timeTogether();
     ctx.save();
-    ctx.translate(MUSIC.x + 27, MUSIC.y + 2);
-    ctx.fillStyle = '#e8c27a'; ellipse(ctx, 0, 0, 4, 4); ctx.fill();
-    ctx.strokeStyle = '#e8c27a'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(turn) * 11, Math.sin(turn) * 11); ctx.stroke();
-    ctx.fillStyle = '#f7a8c4'; ellipse(ctx, Math.cos(turn) * 11, Math.sin(turn) * 11, 3.6, 3.6); ctx.fill();
+    ctx.translate(SIGN.x, SIGN.y); ctx.rotate(0.1);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '600 28px Fredoka, Figtree, sans-serif';
+    const fit = Math.min(1, 46 / ctx.measureText(String(days)).width);
+    ctx.fillStyle = '#b8466a';
+    ctx.save(); ctx.translate(0, 3); ctx.scale(fit, fit); ctx.fillText(String(days), 0, 0); ctx.restore();
+    ctx.font = '600 11px Fredoka, Figtree, sans-serif';
+    ctx.fillStyle = '#987d8b';
+    ctx.fillText(days === 1 ? 'day' : 'days', 0, 21);
     ctx.restore();
+  };
+
+  // Tapped, the sign shows the whole count beside it, in a bubble that stays readable on a small screen.
+  const signBubble = (t) => {
+    const left = signUntil - t;
+    if (left <= 0) return;
+    const shown = SIGN_SECONDS - left, pop = Math.min(1, shown / 0.18), fade = Math.min(1, left / 0.5);
+    const { days, hours, minutes } = timeTogether();
+    const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+    const line1 = `${plural(days, 'day')}, ${plural(hours, 'hour')}, ${plural(minutes, 'minute')}`;
+    const line2 = 'since 17 Oct 2026, 4:11am';
+    const fs = Math.min(26, 12 * pondPerPx), fs2 = fs * 0.8;
+    ctx.font = `600 ${fs.toFixed(1)}px Fredoka, Figtree, sans-serif`;
+    const w1 = ctx.measureText(line1).width;
+    ctx.font = `500 ${fs2.toFixed(1)}px Fredoka, Figtree, sans-serif`;
+    const w = Math.max(w1, ctx.measureText(line2).width) + fs * 1.4, h = fs * 1.4 + fs2 * 1.3 + fs * 0.6;
+    const x = SIGN.x - 46 - w + (1 - pop) * 10, y = SIGN.y - h / 2;
+    ctx.globalAlpha = 0.96 * fade * pop;
+    ctx.fillStyle = '#ffffff'; rrect(ctx, x, y, w, h, Math.min(18, h / 2)); ctx.fill();
+    ctx.strokeStyle = '#ffc2d5'; ctx.lineWidth = 2; rrect(ctx, x, y, w, h, Math.min(18, h / 2)); ctx.stroke();
+    ctx.globalAlpha = fade * pop;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#b8466a';
+    ctx.font = `600 ${fs.toFixed(1)}px Fredoka, Figtree, sans-serif`;
+    ctx.fillText(line1, x + w / 2, y + fs * 0.3 + fs * 0.7);
+    ctx.fillStyle = '#987d8b';
+    ctx.font = `500 ${fs2.toFixed(1)}px Fredoka, Figtree, sans-serif`;
+    ctx.fillText(line2, x + w / 2, y + h - fs * 0.3 - fs2 * 0.65);
+    ctx.globalAlpha = 1;
   };
 
   const draw = (t) => {
@@ -1272,7 +1296,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     spoutWater(t);
     pot(t);
     basket(t);
-    musicBox(t);
+    drawSign();
     // Evening and night: a veil over everything already drawn, then lantern light and fireflies on top.
     const [vr, vg, vb, va] = light.veil;
     if (va > 0.005) {
@@ -1299,27 +1323,16 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
     for (const h of hearts) if (h.age > 0) heart(h);
-    for (const n of notes) {
-      ctx.globalAlpha = Math.min(1, n.age * 3) * Math.max(0, 1 - n.age / 2.6);
-      ctx.font = '600 24px Fredoka, Figtree, sans-serif';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.strokeStyle = '#ffffff'; ctx.strokeText(n.ch, n.x, n.y);
-      ctx.fillStyle = n.col; ctx.fillText(n.ch, n.x, n.y);
-    }
-    ctx.globalAlpha = 1;
     for (const z of zs) sleepyZ(z);
     for (const sp of sparkles) sparkle(sp);
     for (const c of capys) nameTag(c, t);
+    signBubble(t);
     const brightness = (light.tint[0] + light.tint[1] + light.tint[2]) / 3;
     for (const p of steam) {
       ctx.globalAlpha = Math.sin(Math.min(1, p.age / p.life) * Math.PI) * 0.5 * (0.4 + 0.6 * Math.min(1, brightness));
       ctx.drawImage(steamSprite, p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
     }
     ctx.globalAlpha = 1;
-    if (flash > 0) {
-      ctx.fillStyle = `rgba(255,255,255,${(flash * 0.85).toFixed(3)})`;
-      ctx.fillRect(0, 0, VW, VH);
-    }
   };
 
   // ---------- Size, input and the loop ----------
@@ -1348,127 +1361,34 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     return { x: ((e.clientX - r.left) / r.width) * VW, y: ((e.clientY - r.top) / r.height) * VH };
   };
 
-  // ---------- The music box: a little lullaby, made on the spot so there's nothing to download ----------
-  // An original tune on a pentatonic scale, one beat per note; 0 is a rest.
-  const TUNE = [659.25, 783.99, 880, 783.99, 659.25, 587.33, 523.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25, 0, 0, 0,
-    523.25, 587.33, 659.25, 783.99, 880, 1046.5, 880, 783.99, 659.25, 587.33, 659.25, 783.99, 659.25, 0, 0, 0];
-  const BEAT = 0.42;
-  let audio = null, music = null;
-  const pluck = (f, at) => {
-    for (const [mult, level, type] of [[1, 0.08, 'triangle'], [2, 0.02, 'sine']]) {
-      const o = audio.createOscillator(), g = audio.createGain();
-      o.type = type;
-      o.frequency.value = f * mult;
-      g.gain.setValueAtTime(0, at);
-      g.gain.linearRampToValueAtTime(level, at + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0008, at + 1.2);
-      o.connect(g).connect(audio.destination);
-      o.start(at);
-      o.stop(at + 1.3);
-    }
-  };
-  const wakeAudio = () => {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!audio && AC) audio = new AC();
-    if (audio && audio.state === 'suspended') audio.resume();
-    return !!audio;
-  };
-  const toggleMusic = () => {
-    if (music) {
-      clearInterval(music.timer);
-      music = null;
-      return;
-    }
-    if (!wakeAudio()) return;
-    const song = { next: audio.currentTime + 0.05, step: 0, timer: 0 };
-    // Notes are booked a little ahead on the audio clock, so the rhythm stays even if the page is busy.
-    song.timer = setInterval(() => {
-      while (song.next < audio.currentTime + 0.5) {
-        const f = TUNE[song.step % TUNE.length];
-        if (f) pluck(f, song.next);
-        song.next += BEAT;
-        song.step += 1;
-      }
-    }, 120);
-    music = song;
-  };
-
-  // ---------- The camera: saves a photo of the spring ----------
-  const shutter = () => {
-    if (!wakeAudio()) return;
-    const len = 0.06;
-    const buf = audio.createBuffer(1, Math.round(audio.sampleRate * len), audio.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3;
-    const src = audio.createBufferSource(), g = audio.createGain();
-    g.gain.value = 0.25;
-    src.buffer = buf;
-    src.connect(g).connect(audio.destination);
-    src.start(audio.currentTime);
-  };
-  const takePhoto = async () => {
-    // The water is drawn on the GPU, so the frame is drawn and copied in one go, before the browser clears it.
-    // The camera's own white flash stays out of the picture.
-    flash = 0;
-    draw(now());
-    const photo = document.createElement('canvas');
-    photo.width = scene.width;
-    photo.height = scene.height;
-    const pc = photo.getContext('2d');
-    pc.drawImage(water, 0, 0, photo.width, photo.height);
-    pc.drawImage(scene, 0, 0);
-    shutter();
-    flash = 1;
-    // Turned into a file straight away, so a phone's share sheet still counts it as part of the tap.
-    const [head, body] = photo.toDataURL('image/png').split(',');
-    const bytes = Uint8Array.from(atob(body), (ch) => ch.charCodeAt(0));
-    const file = new File([bytes], 'jonny-and-ellis.png', { type: head.slice(5, head.indexOf(';')) });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file] });
-        return;
-      } catch (err) {
-        if (err.name === 'AbortError') return;
-        console.info('Sharing the photo failed, so it downloads instead:', err.message);
-      }
-    }
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(file);
-    link.download = file.name;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 4000);
-  };
-
   // ---------- The love letter ----------
   const letterDialog = document.getElementById('letter');
   const letterFrame = document.getElementById('letter-frame');
   const openLetter = () => {
     // The card loads the first time it's opened, so the spring opens quickly.
     if (!letterFrame.getAttribute('src')) letterFrame.setAttribute('src', 'card.html');
-    // Opened again later, the card closes and opens itself once more.
-    else letterFrame.contentWindow.postMessage('replay', location.origin);
+    // Opened again later, the card closes and opens itself once more. Any origin will do: the message
+    // carries nothing private, and a page opened from a file or inside a preview frame has no origin to name.
+    else if (letterFrame.contentWindow) letterFrame.contentWindow.postMessage('replay', '*');
     if (!letterDialog.open) letterDialog.showModal();
   };
   document.getElementById('letter-close').addEventListener('click', () => letterDialog.close());
 
-  // The music box and camera answer the full tap: a phone only allows sound and sharing from one.
   const near = (p, spot) => Math.hypot(p.x - spot.x, p.y - spot.y) < spot.hit;
-  pond.addEventListener('click', (e) => {
-    const p = toPond(e);
-    if (near(p, MUSIC)) toggleMusic();
-    else if (near(p, CAMERA)) takePhoto();
-    else return;
-    if (reduce) draw(now());
-  });
   pond.addEventListener('pointerdown', (e) => {
     const p = toPond(e), t = now();
-    if (near(p, MUSIC) || near(p, CAMERA)) return;
     const lp = letterAt(t);
     if (Math.hypot(p.x - lp.x, p.y - lp.y) < LETTER.r) {
       openLetter();
       return;
     }
-    if (Math.hypot(p.x - BASKET.x, p.y - BASKET.y) < BASKET.hit) {
+    if (near(p, SIGN)) {
+      signUntil = t + SIGN_SECONDS;
+      for (let i = 0; i < 5; i++) hearts.push({ x: SIGN.x + rand(-16, 16), y: SIGN.y - 30, vx: rand(-14, 6), age: -i * 0.12 });
+      if (reduce) draw(t);
+      return;
+    }
+    if (near(p, BASKET)) {
       clearIntoBasket(t);
       if (reduce) draw(t);
       return;

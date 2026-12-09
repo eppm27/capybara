@@ -230,9 +230,10 @@ main{flex:1;display:grid;place-items:center;padding:24px 16px 40px;perspective:1
     setOpen(false);
     autoOpen = setTimeout(() => setOpen(true), reduce ? 0 : 1100);
   };
-  // The spring asks for a replay each time the letter is opened again.
+  // The spring asks for a replay each time the letter is opened again. Only the page holding the card
+  // can ask; its origin isn't checked, since a file or preview frame reports none.
   addEventListener('message', (e) => {
-    if (e.origin === location.origin && e.data === 'replay') play();
+    if (e.source === parent && e.data === 'replay') play();
   });
   play();
   card.addEventListener('keydown', (e) => {
@@ -249,7 +250,11 @@ main{flex:1;display:grid;place-items:center;padding:24px 16px 40px;perspective:1
   });
 
   // The open spread is two cards wide; it shrinks as one piece so the message keeps its size.
-  const fit = () => document.documentElement.style.setProperty('--fit', Math.min(1, (innerWidth - 32) / (2 * card.offsetWidth)).toFixed(3));
+  const fit = () => {
+    // Loaded inside a frame that isn't on screen yet, the card has no width; it's sized again on the next resize.
+    if (!card.offsetWidth || innerWidth < 64) return;
+    document.documentElement.style.setProperty('--fit', Math.min(1, (innerWidth - 32) / (2 * card.offsetWidth)).toFixed(3));
+  };
   addEventListener('resize', fit);
   fit();
 
