@@ -242,14 +242,22 @@ main{flex:1;display:grid;place-items:center;padding:24px 16px 40px;perspective:1
     card.setAttribute('aria-label', open ? 'Close the card' : 'Open the card');
     $('status').textContent = open ? 'Card open' : 'Card closed';
   };
-  card.addEventListener('click', () => setOpen(!open));
+  // A shut card holds still until it's touched, so it's on its cover however it's shown again.
+  const toggle = () => {
+    if (document.body.classList.contains('instant')) {
+      document.body.classList.remove('instant');
+      void card.offsetWidth;
+    }
+    setOpen(!open);
+  };
+  card.addEventListener('click', toggle);
   // Closed out of sight, with no turn to watch, so the next visit starts from the front.
+  // Turns stay off until the next tap: a phone may not lay out a hidden page, so switching them back on
+  // straight away could let the card be seen folding shut as the letter comes up.
   const shut = () => {
     document.body.classList.add('instant');
     setOpen(false);
     document.body.classList.remove('turning');
-    void card.offsetWidth;
-    document.body.classList.remove('instant');
   };
   // The spring shuts the card when the letter is put away. Only the page holding the card can ask;
   // its origin isn't checked, since a file or preview frame reports none.
@@ -259,7 +267,7 @@ main{flex:1;display:grid;place-items:center;padding:24px 16px 40px;perspective:1
   card.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     e.preventDefault();
-    setOpen(!open);
+    toggle();
   });
 
   // The card leans gently toward the pointer, like picking it up off a table.

@@ -60,13 +60,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 #letter iframe{width:100%;height:100%;border:0;display:block}
 #letter .close{position:absolute;top:max(14px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));z-index:1;width:44px;padding:0;display:grid;place-items:center;
   color:var(--ink);background:var(--card);box-shadow:0 2px 10px rgba(60,30,50,.15)}
-/* The letter rises out of the spring rather than blinking in. It only moves, never fades, so if the
-   animation doesn't run (a paused tab, a battery saver) the card is still there. */
-#letter[open]{animation:letter-in .45s cubic-bezier(.2,.8,.2,1)}
-#letter[open]::backdrop{animation:fade-in .45s ease}
-@keyframes letter-in{from{transform:scale(.96) translateY(14px)}}
-@keyframes fade-in{from{opacity:0}}
-@media (prefers-reduced-motion:reduce){#letter[open],#letter[open]::backdrop{animation:none}}
+/* The letter comes up still: moving the frame that holds the folding card made it flicker on a phone. */
 </style>
 </head>
 <body>
@@ -1589,7 +1583,10 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   };
   const openLetter = () => {
     loadCard();
-    if (!letterDialog.open) letterDialog.showModal();
+    if (letterDialog.open) return;
+    // It was shut when the letter was put away; asking again makes sure it's on its cover.
+    tellCard('shut');
+    letterDialog.showModal();
   };
   document.getElementById('letter-close').addEventListener('click', () => letterDialog.close());
 
