@@ -170,8 +170,13 @@ const tripsBetween = async (origin, destination) => {
     depArrMacro: 'dep', ...sydneyNow(), type_origin: 'any', name_origin: origin, type_destination: 'any', name_destination: destination,
     calcNumberOfTrips: '6', TfNSWTR: 'true', version: '10.2.1.42', ...NOT_RAIL,
   });
-  return (plan.journeys || []).map(journeyOf).filter(Boolean)
-    .filter((j) => j.leaves > Date.now() - 60e3).sort((a, b) => a.leaves - b.leaves).slice(0, 4);
+  const all = (plan.journeys || []).map(journeyOf).filter(Boolean).filter((j) => j.leaves > Date.now() - 60e3);
+  // A trip is no use if another leaves later and still gets there sooner (or as soon), with no more
+  // changes: you'd just wait for that one. A cancelled trip doesn't count as the better one.
+  const beaten = (a) => all.some((b) => b !== a && !b.cancelled && b.leaves >= a.leaves && b.arrives <= a.arrives
+    && b.rides.length <= a.rides.length && (b.leaves > a.leaves || b.arrives < a.arrives));
+  // Six kept, so there are still some to show if a refresh is missed.
+  return all.filter((j) => !beaten(j)).sort((a, b) => a.leaves - b.leaves).slice(0, 6);
 };
 // A platform's parent is its station; a station's parent is its suburb, so that one isn't used.
 const plainName = (stop) => String((stop?.type === 'platform' && (stop?.parent?.disassembledName || stop?.parent?.name)) || stop?.name || '')
@@ -190,6 +195,13 @@ const alertsOf = (legs) => [...new Set(legs.flatMap((l) => l.infos || [])
 // ride in it, without the walking between them. A journey with any other kind of ride is left out.
 const journeyOf = (j) => {
   const rides = (j.legs || []).filter((l) => MODES[l.transportation?.product?.class]);
+  // The walking between one ride and the next, in minutes, kept with the ride it leads to.
+  const walks = new Map();
+  let walked = 0, seen = 0;
+  for (const l of j.legs || []) {
+    if (MODES[l.transportation?.product?.class]) { if (seen && walked) walks.set(l, Math.max(1, Math.round(walked / 60))); walked = 0; seen++; }
+    else walked += Number(l.duration) || 0;
+  }
   if (!rides.length || rides.some((l) => !RAIL[l.transportation.product.class])) return null;
   const first = rides[0], last = rides[rides.length - 1];
   const leaves = when(first.origin?.departureTimeEstimated) ?? when(first.origin?.departureTimePlanned);
@@ -212,6 +224,7 @@ const journeyOf = (j) => {
       to: plainName(l.destination),
       leaves: when(l.origin?.departureTimeEstimated) ?? when(l.origin?.departureTimePlanned),
       arrives: when(l.destination?.arrivalTimeEstimated) ?? when(l.destination?.arrivalTimePlanned),
+      walk: walks.get(l) || 0,
     })),
   };
 };
@@ -254,9 +267,9 @@ const refreshTrips = async () => {
   const [kept] = await redis(['GET', 'trips:all']);
   const before = kept ? JSON.parse(kept) : { routes: {}, at: 0 };
   if (Date.now() - before.at < TRIPS_SECONDS * 1000) return before;
-  const [got] = await redis(['SET', 'trips:busy', '1', 'NX', 'EX', 50]);
-  if (got !== 'OK') return before;
-  const routes = { ...before.routes };
+  const [locked] = await redis(['SET', 'trips:busy', '1', 'NX', 'EX', 50]);
+  if (locked !== 'OK') return before;
+  const routes = { ...before.routes }, got = { ...before.got };
   let why = null, fresh = 0;
   try {
     // The stations are looked up one after another (only the first time; they're kept after).
@@ -266,14 +279,19 @@ const refreshTrips = async () => {
       ids[k] = known || await stopId(k);
       if (!known) await wait(250);
     }
-    // A few at a time, so as to stay inside the trip planner's limit of five asks a second.
-    for (let i = 0; i < ROUTES.length; i += 4) {
+    // A few at a time, so as to stay inside the trip planner's limit of five asks a second, and none
+    // started after 20 seconds, so a slow day can't run past the server's time limit: the routes not
+    // reached keep what they had, and the next refresh starts with them.
+    const order = [...ROUTES].sort((a, b) => (before.got?.[`${a[0]}:${a[1]}`] || 0) - (before.got?.[`${b[0]}:${b[1]}`] || 0));
+    const begun = Date.now();
+    for (let i = 0; i < order.length; i += 4) {
+      if (Date.now() - begun > 20e3) { why = why || 'slow'; break; }
       const started = Date.now();
-      await Promise.all(ROUTES.slice(i, i + 4).map(async ([from, to]) => {
-        try { routes[`${from}:${to}`] = await tripsBetween(ids[from], ids[to]); fresh++; }
+      await Promise.all(order.slice(i, i + 4).map(async ([from, to]) => {
+        try { routes[`${from}:${to}`] = await tripsBetween(ids[from], ids[to]); got[`${from}:${to}`] = Date.now(); fresh++; }
         catch (e) { console.error('trips', from, to, e.message); why = why || e.why || 'odd'; }
       }));
-      if (i + 4 < ROUTES.length) await wait(Math.max(0, 1000 - (Date.now() - started)));
+      if (i + 4 < order.length) await wait(Math.max(0, 1000 - (Date.now() - started)));
     }
   } catch (e) {
     console.error('trips', e.message);
@@ -283,7 +301,7 @@ const refreshTrips = async () => {
   }
   // Nothing came back: keep what was there, so it isn't asked again at once and the phones still see it.
   if (!fresh) return { ...before, why };
-  const after = { routes, at: Date.now() };
+  const after = { routes, got, at: Date.now() };
   await redis(['SET', 'trips:all', JSON.stringify(after), 'EX', TRIPS_KEEP]);
   return after;
 };
@@ -293,6 +311,10 @@ export default async function handler(req, res) {
   // The scheduler's link: /api/spring?refresh keeps the trips fresh, and says only how it went.
   if (req.method === 'GET' && req.query && 'refresh' in req.query) {
     if (!configured() || !env.TFNSW_API_KEY) return reply(res, 503, { error: 'setup' });
+    // Overnight, from half past one to four, there's hardly anything running: the scheduler's calls
+    // rest, and a phone that's open then asks for its own refresh.
+    const hhmm = Number(sydneyNow().itdTime);
+    if (hhmm >= 130 && hhmm < 400) return reply(res, 200, { ok: true, resting: true });
     try {
       const saved = await refreshTrips();
       return reply(res, saved.why && !saved.at ? 502 : 200, { ok: !saved.why, routes: Object.keys(saved.routes || {}).length, at: saved.at, why: saved.why || undefined });

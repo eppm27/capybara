@@ -124,6 +124,7 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
 .trips .legs em{font-style:normal;color:var(--soft)}
 .trips .legs .change{padding-left:8px;margin-left:12px;border-left:2px dotted var(--line);color:var(--soft);font-size:11.5px}
 .trips .legs small{display:block;font-size:11px;color:var(--soft)}
+.trips .updated{margin-top:8px;font-size:11px;color:var(--soft)}
 .trips .ontime{color:light-dark(#2f8a5f,#8fe0b5);font-weight:600}
 .trips li.off .time{text-decoration:line-through;opacity:.55}
 .trips .alert{grid-column:1 / -1;margin:0;padding:6px 9px;border-radius:10px;background:light-dark(#fff3d6,#3d3320);color:light-dark(#7a5400,#ffd88a);font-size:11.5px;line-height:1.35}
@@ -5132,6 +5133,9 @@ dialog:focus{outline:none}
     }
     else if (!routeTrips()) quiet = !allTrips || tripsBusy ? 'Looking up trips\u2026' : 'No trips found right now';
     else if (!soon.length) quiet = tripsBusy ? 'Updating trips\u2026' : 'Nothing leaving soon';
+    // Said only when the trips haven't been refreshed for a while, so the times can be taken with care.
+    const old = allTrips && !quiet ? Math.floor((Date.now() - allTrips.at) / 60e3) : 0;
+    const updated = old >= 6 ? `<p class="updated">Updated ${old < 60 ? `${old} min` : `${Math.floor(old / 60)} h`} ago</p>` : '';
     if (quiet) list = `<p class="quiet">${quiet}</p>`;
     else list = `<ul>${soon.map((j) => {
       const first = j.rides[0], changes = j.rides.length - 1;
@@ -5148,7 +5152,7 @@ dialog:focus{outline:none}
       const legs = changes && !shut ? `<ol class="legs">${j.rides.map((r, i) => {
         const prev = j.rides[i - 1];
         const gap = i && r.leaves && prev.arrives ? Math.max(0, Math.round((r.leaves - prev.arrives) / 60e3)) : null;
-        const change = i ? `<li class="change">Change at ${esc(r.from)}${prev.arrPlatform && r.platform && prev.mode !== 'bus' && r.mode !== 'bus' ? ` · P${esc(prev.arrPlatform)} to P${esc(r.platform)}` : r.platform && r.mode === 'bus' ? ` · Stand ${esc(r.platform)}` : ''}${gap !== null ? ` · ${gap} min` : ''}</li>` : '';
+        const change = i ? `<li class="change">Change at ${esc(r.from)}${prev.arrPlatform && r.platform && prev.mode !== 'bus' && r.mode !== 'bus' ? ` · P${esc(prev.arrPlatform)} to P${esc(r.platform)}` : r.platform && r.mode === 'bus' ? ` · Stand ${esc(r.platform)}` : ''}${gap !== null ? ` · ${gap} min${r.walk ? ` (${r.walk} min walk)` : ''}` : r.walk ? ` · ${r.walk} min walk` : ''}</li>` : '';
         return `${change}<li>${lineBadge(r)}<span>${r.leaves ? clock(r.leaves) : ''} ${esc(r.from)}${r.platform ? ` <em>${r.mode === 'bus' ? 'Stand ' : 'P'}${esc(r.platform)}</em>` : ''} → ${r.arrives ? clock(r.arrives) : ''} ${esc(r.to || '')}${r.towards ? `<small>towards ${esc(r.towards)}</small>` : ''}</span></li>`;
       }).join('')}</ol>` : '';
       const alerts = (j.alerts || []).map((t) => `<p class="alert">⚠ ${esc(t)}</p>`).join('');
@@ -5166,7 +5170,7 @@ dialog:focus{outline:none}
     tripsBox.classList.toggle('open', tripsOpen);
     tripsBox.innerHTML = tripsOpen ? `<div class="top">${head}<button type="button" class="swap" data-swap aria-label="Switch direction" title="Switch direction">⇄</button></div>
       <div class="pick"><span>From</span><div>${chips(froms, trip.from, 'from')}</div></div>
-      <div class="pick"><span>To</span><div>${chips(tos, trip.to, 'to')}</div></div>${list}` : head;
+      <div class="pick"><span>To</span><div>${chips(tos, trip.to, 'to')}</div></div>${list}${updated}` : head;
   };
   const loadTrips = async () => {
     const age = allTrips ? Date.now() - allTrips.at : Infinity;
