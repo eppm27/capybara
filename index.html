@@ -890,26 +890,76 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     ctx.restore();
   };
 
+  // Each has their own coat: Jonny a deeper chestnut, Ellis a lighter golden brown.
+  const FUR = {
+    Jonny: { main: '#a86f43', rgb: '168,111,67', muzzle: '#ba8255', ear: '#7a4c2c', tuft: '#84552f', deep: '120,76,44' },
+    Ellis: { main: '#cc965f', rgb: '204,150,95', muzzle: '#dcaa74', ear: '#9c6a40', tuft: '#a87445', deep: '150,100,58' },
+  };
+  const furOf = (c) => FUR[c.name] || FUR.Jonny;
+
+  // The body, front at the origin and rump behind: narrow shoulders, round wide hips, like a pear.
+  const pearBody = (f) => {
+    ctx.save();
+    ctx.translate(-37, 0); ctx.scale(f, f); ctx.translate(37, 0);
+    ctx.beginPath();
+    ctx.moveTo(14, 0);
+    ctx.bezierCurveTo(14, 17, -2, 22, -24, 28);
+    ctx.bezierCurveTo(-52, 37, -91, 38, -91, 0);
+    ctx.bezierCurveTo(-91, -38, -52, -37, -24, -28);
+    ctx.bezierCurveTo(-2, -22, 14, -17, 14, 0);
+    ctx.closePath();
+    ctx.restore();
+  };
+
   const capyUnderwater = (c, t) => {
+    const fur = furOf(c);
     ctx.save();
     ctx.translate(c.x, c.y); ctx.rotate(c.a); ctx.scale(c.k, c.k);
-    const paddle = 0.35 + Math.min(1, Math.hypot(c.vx, c.vy) / 18);
-    ctx.fillStyle = 'rgba(110,78,58,.4)';
-    [-54, -6].forEach((lx, i) => {
+    // Four feet paddling under the water while they swim, front and back taking turns, and still at rest.
+    const speed = Math.min(1, Math.hypot(c.vx, c.vy) / 18);
+    const paddle = c.snug ? 0 : 0.12 + speed * 0.88;
+    [-62, -2].forEach((lx, i) => {
       for (const side of [-1, 1]) {
-        const swing = Math.sin(t * 4 + c.phase + i * 1.7 + (side > 0 ? Math.PI : 0)) * 6 * paddle;
-        ellipse(ctx, lx + swing, side * 31, 10, 6); ctx.fill();
+        const stroke = t * (3 + speed * 3) + c.phase + i * Math.PI + (side > 0 ? Math.PI / 2 : 0);
+        const swing = Math.sin(stroke) * 7 * paddle;
+        ctx.save();
+        ctx.translate(lx + swing, side * (i ? 25 : 31));
+        ctx.rotate(side * (0.35 + Math.cos(stroke) * 0.35 * paddle));
+        ctx.fillStyle = `rgba(${fur.deep},.45)`; ellipse(ctx, 0, side * 4, 6.5, 8.5); ctx.fill();
+        ctx.fillStyle = `rgba(${fur.deep},.32)`;
+        for (const toe of [-3.6, 0, 3.6]) { ellipse(ctx, toe, side * 11.5, 2.3, 2.3); ctx.fill(); }
+        ctx.restore();
       }
     });
-    ctx.fillStyle = 'rgba(132,96,66,.6)'; ellipse(ctx, -30, 0, 54, 33); ctx.fill();
-    ctx.fillStyle = 'rgba(104,74,54,.28)'; ellipse(ctx, -38, 0, 40, 12); ctx.fill();
+    // The part under the water, soft and blurred.
+    ctx.fillStyle = `rgba(${fur.deep},.42)`; pearBody(1.06); ctx.fill();
+    // Where the back meets the water.
+    waterline(-38, 48, 25, t, c.phase + 1.3);
+    // The back above the water: the same fur as the head, fading out into the water at its edges.
+    for (let i = 0; i < 7; i++) { ctx.fillStyle = `rgba(${fur.rgb},${i < 6 ? 0.16 : 0.75})`; pearBody(0.97 - i * 0.022); ctx.fill(); }
+    // A darker stripe down the spine, little strokes of fur, and soft light along the back.
+    ctx.lineCap = 'round';
+    for (const [w, a] of [[10, 0.08], [6, 0.1], [3, 0.12]]) {
+      ctx.strokeStyle = `rgba(${fur.deep},${a})`; ctx.lineWidth = w;
+      ctx.beginPath(); ctx.moveTo(-72, 0); ctx.quadraticCurveTo(-42, 1, -12, 0); ctx.stroke();
+    }
+    ctx.strokeStyle = `rgba(${fur.deep},.35)`; ctx.lineWidth = 1.5;
+    for (const [x, y] of [[-72, -16], [-58, -22], [-44, -22], [-30, -18], [-66, 16], [-52, 22], [-38, 21], [-24, 16]]) {
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x - 3, y * 1.08, x - 6, y * 1.02); ctx.stroke();
+    }
+    const shine = ctx.createRadialGradient(-44, -13, 2, -44, -13, 30);
+    shine.addColorStop(0, 'rgba(255,238,210,.42)'); shine.addColorStop(1, 'rgba(255,238,210,0)');
+    ctx.fillStyle = shine; pearBody(0.82); ctx.fill();
     ctx.restore();
   };
 
   const capyHead = (c, t) => {
     ctx.save();
     ctx.translate(c.x, c.y); ctx.rotate(c.a); ctx.scale(c.k, c.k);
+    // The water only meets the head round the front: behind it is the back.
+    ctx.save(); ctx.beginPath(); ctx.rect(-4, -70, 120, 140); ctx.clip();
     waterline(10, 30, 24, t, c.phase);
+    ctx.restore();
     // Cooking: a little sway, and now and then a lean forward to take a bite from the tray.
     if (activity === 'cook' && c.snug) ctx.translate(Math.sin(t * 3.2 + c.phase) * 1.5 + biteLean(c, t) * 13, 0);
     const gaming = activity === 'game' && c.snug;
@@ -920,20 +970,20 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     // Asleep, each breathes slowly in and out.
     const breath = activity === 'nap' && c.snug ? Math.sin(t * 1.4 + c.phase) * 0.025 : 0;
     ctx.scale((1 + boing) * (1 + lift * 0.05 + breath), (1 - boing) * (1 + lift * 0.05 + breath));
-    const worn = outfitOf(c.name);
+    const worn = outfitOf(c.name), fur = furOf(c);
     wornAtNeck(worn.neck, c.tag);
     for (const s of [-1, 1]) {
-      ctx.fillStyle = '#8a5a36'; ellipse(ctx, -12, s * 20, 6.5, 4.8); ctx.fill();
+      ctx.fillStyle = fur.ear; ellipse(ctx, -12, s * 20, 6.5, 4.8); ctx.fill();
       ctx.fillStyle = '#f2a7b6'; ellipse(ctx, -12, s * 20, 3.4, 2.5); ctx.fill();
     }
-    ctx.fillStyle = '#b98252'; rrect(ctx, -18, -21, 56, 42, 19); ctx.fill();
-    ctx.fillStyle = '#c99462'; ellipse(ctx, 27, 0, 13, 18); ctx.fill();
+    ctx.fillStyle = fur.main; rrect(ctx, -18, -21, 56, 42, 19); ctx.fill();
+    ctx.fillStyle = fur.muzzle; ellipse(ctx, 27, 0, 13, 18); ctx.fill();
     // Soft light across the top of the head, fading out rather than a hard-edged patch.
     const sheen = ctx.createRadialGradient(2, -9, 2, 2, -9, 30);
     sheen.addColorStop(0, 'rgba(255,232,200,.3)'); sheen.addColorStop(1, 'rgba(255,232,200,0)');
     ctx.fillStyle = sheen; rrect(ctx, -18, -21, 56, 42, 19); ctx.fill();
     // A little tuft of hair on top.
-    ctx.strokeStyle = '#94623a'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    ctx.strokeStyle = fur.tuft; ctx.lineWidth = 2; ctx.lineCap = 'round';
     for (const s of [-1, 0, 1]) { ctx.beginPath(); ctx.moveTo(-9, s * 4); ctx.quadraticCurveTo(-3, s * 5.5, 0, s * 3); ctx.stroke(); }
     if (activity === 'gym' && c.snug) {
       // A sweatband in their colour.
@@ -2745,14 +2795,14 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       for (let x = -11; x <= 11; x += 4.4) { ellipse(ctx, x, -7.5, 2.4, 2); ctx.fill(); }
       fluff(18, -16, 5.5, '#fffaf2', '#e9e2d8');
     } else if (kind === 'cowboy') {
-      // A brown cowboy hat with its brim turned up at the sides and a dent in the top.
+      // A sandy cowboy hat with its brim turned up at the sides and a dent in the top.
       ctx.fillStyle = 'rgba(60,40,30,.14)'; ellipse(ctx, 1.5, 1.5, 19, 4); ctx.fill();
-      ctx.fillStyle = '#b4804f';
+      ctx.fillStyle = '#ebc386';
       ctx.beginPath(); ctx.moveTo(-10, -3); ctx.lineTo(-11.5, -17); ctx.quadraticCurveTo(-6, -23, 0, -18.5); ctx.quadraticCurveTo(6, -23, 11.5, -17); ctx.lineTo(10, -3); ctx.closePath(); ctx.fill();
       ctx.fillStyle = 'rgba(255,255,255,.18)'; ellipse(ctx, -6, -14, 2.2, 5, 0.1); ctx.fill();
       ctx.fillStyle = '#6f4a2c'; ctx.fillRect(-10.6, -8.5, 21.2, 4);
       ctx.fillStyle = wc.main; starPath(0, -6.5, 3.6); ctx.fill();
-      ctx.fillStyle = '#9b6b3f';
+      ctx.fillStyle = '#d3a463';
       ctx.beginPath(); ctx.moveTo(-22, -10); ctx.quadraticCurveTo(-17, 2, 0, 2); ctx.quadraticCurveTo(17, 2, 22, -10);
       ctx.quadraticCurveTo(16, -3, 0, -3.5); ctx.quadraticCurveTo(-16, -3, -22, -10); ctx.closePath(); ctx.fill();
     } else if (kind === 'bunny') {
@@ -2895,15 +2945,16 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       // dent down the middle.
       const x = -7;
       ctx.fillStyle = 'rgba(60,40,30,.18)'; ellipse(ctx, x + 3, 4, 19, 23); ctx.fill();
-      ctx.fillStyle = '#9b6b3f'; ellipse(ctx, x, 0, 19, 23); ctx.fill();
-      ctx.fillStyle = '#b7854f'; ellipse(ctx, x, 0, 17, 16.5); ctx.fill();
-      ctx.strokeStyle = '#7f5530'; ctx.lineWidth = 2.4;
+      ctx.fillStyle = '#dcae6c'; ellipse(ctx, x, 0, 19, 23); ctx.fill();
+      ctx.strokeStyle = '#a8773f'; ctx.lineWidth = 1.3; ellipse(ctx, x, 0, 19, 23); ctx.stroke();
+      ctx.fillStyle = '#ebc386'; ellipse(ctx, x, 0, 17, 16.5); ctx.fill();
+      ctx.strokeStyle = '#b8854a'; ctx.lineWidth = 2.4;
       for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(x, 0, 18, 22, 0, s > 0 ? 0.35 : Math.PI + 0.35, s > 0 ? Math.PI - 0.35 : TAU - 0.35); ctx.stroke(); }
       let top = column(x, 0, 2.5, 10, 10, '#6f4a2c');
       ctx.fillStyle = wc.main; starPath(x + 1, 8, 3.2); ctx.fill();
-      top = column(top.x, top.y, 6, 10, 9, '#c08a55', '#a8763f');
-      ctx.fillStyle = '#c99561'; ellipse(ctx, top.x, top.y, 9, 9); ctx.fill();
-      ctx.strokeStyle = '#8f6036'; ctx.lineWidth = 2;
+      top = column(top.x, top.y, 6, 10, 9, '#efc98c', '#d9ad6c');
+      ctx.fillStyle = '#f3d49c'; ellipse(ctx, top.x, top.y, 9, 9); ctx.fill();
+      ctx.strokeStyle = '#b8854a'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(top.x - 6, top.y); ctx.quadraticCurveTo(top.x, top.y + 1, top.x + 6, top.y); ctx.stroke();
       ctx.fillStyle = 'rgba(255,255,255,.22)'; ellipse(ctx, top.x - 3, top.y - 4, 3.5, 1.8, -0.2); ctx.fill();
     } else if (kind === 'bunny') {
@@ -2946,18 +2997,20 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       const tip = (h) => ({ x: h * 0.75 + hatUp.x * h * 0.3, y: hatUp.y * h * 0.5 });
       ctx.strokeStyle = 'rgba(60,40,30,.16)'; ctx.lineWidth = 3.4;
       ctx.beginPath(); ctx.moveTo(-3.5, -19); ctx.quadraticCurveTo(2.5, 2, -3.5, 21); ctx.stroke();
-      ctx.strokeStyle = '#c8c2d4'; ctx.lineWidth = 3.2;
+      ctx.strokeStyle = '#9d95b3'; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.moveTo(-5, -20); ctx.quadraticCurveTo(1, 0, -5, 20); ctx.stroke();
-      ctx.fillStyle = '#efecf5'; ctx.strokeStyle = '#bdb6cc'; ctx.lineWidth = 1;
-      const pts = [[-13, 5], [-6.5, 8], [0, 12], [6.5, 8], [13, 5]];
+      ctx.fillStyle = '#fbfaff'; ctx.strokeStyle = '#8e86a6'; ctx.lineWidth = 1.3; ctx.lineJoin = 'round';
+      const pts = [[-13, 7], [-6.5, 11], [0, 16], [6.5, 11], [13, 7]];
       for (const [y, h] of [...pts].sort((a, b) => (a[0] - b[0]) * hatUp.y)) {
         const x = bx(y);
         ctx.beginPath(); ctx.moveTo(x, y - 3.4); ctx.lineTo(x + tip(h).x, y + tip(h).y); ctx.lineTo(x, y + 3.4); ctx.closePath(); ctx.fill(); ctx.stroke();
       }
       ctx.strokeStyle = '#f4f2f8'; ctx.lineWidth = 1.6;
       ctx.beginPath(); ctx.moveTo(-5, -19); ctx.quadraticCurveTo(1, 0, -5, 19); ctx.stroke();
-      const gx = bx(0) + tip(7).x, gy = tip(7).y;
-      ctx.fillStyle = wc.main; ellipse(ctx, gx, gy, 2.8, 2.8); ctx.fill();
+      const gx = bx(0) + tip(9).x, gy = tip(9).y;
+      ctx.fillStyle = '#ff6f9f'; ellipse(ctx, gx, gy, 3.6, 3.6); ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ellipse(ctx, gx, gy, 3.6, 3.6); ctx.stroke();
+      for (const y of [-6.5, 6.5]) { const p = tip(6); ctx.fillStyle = '#9fd3ff'; ellipse(ctx, bx(y) + p.x, y + p.y, 1.9, 1.9); ctx.fill(); }
       ctx.fillStyle = '#fff'; ellipse(ctx, gx - 0.8, gy - 0.8, 0.9, 0.9); ctx.fill();
       ctx.fillStyle = '#bfe3ff';
       for (const y of [-6.5, 6.5]) { ellipse(ctx, bx(y) + tip(4).x, y + tip(4).y, 1.6, 1.6); ctx.fill(); }
@@ -3073,15 +3126,16 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       // A grey band over the top of the head from ear to ear, and a big cream cup over each ear.
       ctx.strokeStyle = 'rgba(60,40,30,.16)'; ctx.lineWidth = 6;
       ctx.beginPath(); ctx.moveTo(-9.5, -18); ctx.quadraticCurveTo(-2.5, 2, -9.5, 22); ctx.stroke();
-      ctx.strokeStyle = '#8f8a9b'; ctx.lineWidth = 5.5;
+      ctx.strokeStyle = '#5f596b'; ctx.lineWidth = 7;
       ctx.beginPath(); ctx.moveTo(-11, -20); ctx.quadraticCurveTo(-4, 0, -11, 20); ctx.stroke();
       ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1.4;
       ctx.beginPath(); ctx.moveTo(-10, -14); ctx.quadraticCurveTo(-5.5, 0, -10, 14); ctx.stroke();
       for (const s of [-1, 1]) {
-        ctx.fillStyle = 'rgba(60,40,30,.17)'; rrect(ctx, -18.5, s * 21 - 5, 15, 12, 6); ctx.fill();
-        ctx.fillStyle = '#f4efe8'; rrect(ctx, -19.5, s * 21 - 6.5, 15, 13, 6.5); ctx.fill();
-        ctx.strokeStyle = '#ddd5ca'; ctx.lineWidth = 1.2; rrect(ctx, -19.5, s * 21 - 6.5, 15, 13, 6.5); ctx.stroke();
-        ctx.fillStyle = wc.main; ellipse(ctx, -12, s * 21, 3, 2.6); ctx.fill();
+        ctx.fillStyle = 'rgba(60,40,30,.2)'; rrect(ctx, -19.5, s * 22 - 6, 18, 15, 7); ctx.fill();
+        ctx.fillStyle = wc.main; rrect(ctx, -21, s * 22 - 8, 18, 16, 7.5); ctx.fill();
+        ctx.strokeStyle = '#5f596b'; ctx.lineWidth = 2; rrect(ctx, -21, s * 22 - 8, 18, 16, 7.5); ctx.stroke();
+        ctx.fillStyle = '#fffaf2'; ellipse(ctx, -12, s * 22, 4.2, 3.6); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.55)'; ellipse(ctx, -16, s * 22 - 4, 2.4, 1.2); ctx.fill();
       }
     } else if (kind === 'sunhat') {
       // A wide straw brim resting on the crown, a ribbon round the crown with a little white flower;
@@ -3089,7 +3143,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       const x = -7;
       shade(x, 0, 20, 20);
       ctx.fillStyle = '#f2d59b'; ellipse(ctx, x, 0, 20, 20); ctx.fill();
-      ctx.strokeStyle = '#dfbd7a'; ctx.lineWidth = 1.3; ellipse(ctx, x, 0, 20, 20); ctx.stroke();
+      ctx.strokeStyle = '#c4934c'; ctx.lineWidth = 1.8; ellipse(ctx, x, 0, 20, 20); ctx.stroke();
       ctx.strokeStyle = 'rgba(190,150,80,.35)'; ctx.lineWidth = 1;
       for (const r of [14, 17]) { ellipse(ctx, x, 0, r, r); ctx.stroke(); }
       let top = column(x, 0, 3, 10.5, 10.5, wc.main);
@@ -3143,38 +3197,42 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       ctx.strokeStyle = '#4a4152'; ctx.lineWidth = 3.4;
       ctx.beginPath(); ctx.moveTo(-7, -21); ctx.quadraticCurveTo(-1, 0, -7, 21); ctx.stroke();
       const ear = (s, k, fill) => {
-        const ax = -3.2, ay = s * 5.5, bx = -5.8, by = s * 17, mx = (ax + bx) / 2, my = (ay + by) / 2;
-        const tx = mx + (8 + hatUp.x * 3.5) * k, ty = my + (s * 2.5 + hatUp.y * 6) * k;
+        const ax = -2.6, ay = s * 3.5, bx = -6.2, by = s * 19, mx = (ax + bx) / 2, my = (ay + by) / 2;
+        const tx = mx + (14 + hatUp.x * 4) * k, ty = my + (s * 4 + hatUp.y * 7) * k;
         const cx = mx + (ax - mx) * k, cy = my + (ay - my) * k, dx = mx + (bx - mx) * k, dy = my + (by - my) * k;
         ctx.fillStyle = fill; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(tx, ty); ctx.lineTo(dx, dy); ctx.closePath(); ctx.fill();
       };
-      for (const s of [-1, 1].sort((a, b) => (a - b) * hatUp.y)) { ear(s, 1, '#4a4152'); ear(s, 0.6, wc.main); }
+      for (const s of [-1, 1].sort((a, b) => (a - b) * hatUp.y)) { ear(s, 1, '#4a4152'); ear(s, 0.62, '#ff9cbf'); }
     } else if (kind === 'beret') {
-      // A mustard beret, soft and puffed up, a stalk on top and a pink heart pin.
+      // A raspberry beret, soft and puffed up, a stalk on top and a little white heart pin.
       const x = -6;
       shade(x, 1.5, 16, 15);
-      const top = column(x, 1.5, 3, 14.5, 15.5, '#e2b558', '#d4a548');
-      ctx.fillStyle = '#efc46b'; ellipse(ctx, top.x, top.y, 16, 15); ctx.fill();
+      const top = column(x, 1.5, 3, 14.5, 15.5, '#cf4f75', '#b8405f');
+      ctx.fillStyle = '#e2648a'; ellipse(ctx, top.x, top.y, 16, 15); ctx.fill();
       const g = ctx.createRadialGradient(top.x - 5, top.y - 4.5, 1, top.x, top.y, 16);
       g.addColorStop(0, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)');
       ctx.fillStyle = g; ellipse(ctx, top.x, top.y, 16, 15); ctx.fill();
-      ctx.strokeStyle = 'rgba(180,130,50,.35)'; ctx.lineWidth = 1; ellipse(ctx, top.x, top.y, 13, 12); ctx.stroke();
-      ctx.fillStyle = '#d9a64c'; ellipse(ctx, top.x, top.y, 2.2, 2.2); ctx.fill();
+      ctx.strokeStyle = 'rgba(140,30,60,.3)'; ctx.lineWidth = 1; ellipse(ctx, top.x, top.y, 13, 12); ctx.stroke();
+      ctx.fillStyle = '#b8405f'; ellipse(ctx, top.x, top.y, 2.2, 2.2); ctx.fill();
       ctx.save(); ctx.translate(top.x + 7, top.y + 7.5); ctx.rotate(-Math.PI / 2);
-      heartPath(ctx, 0, 1.8, 4.6); ctx.fillStyle = wc.main; ctx.fill();
+      heartPath(ctx, 0, 1.8, 4.6); ctx.fillStyle = '#fff4f7'; ctx.fill();
       ctx.restore();
     } else if (kind === 'clips') {
       // Two hair clips, one by each ear: a yellow star and a pink heart.
       for (const s of [-1, 1]) {
-        ctx.fillStyle = 'rgba(60,40,30,.16)'; rrect(ctx, -10, s * 16 - 1, 13, 4, 2); ctx.fill();
-        ctx.fillStyle = '#efe7ef'; rrect(ctx, -11.5, s * 16 - 2, 13, 4, 2); ctx.fill();
+        ctx.fillStyle = 'rgba(60,40,30,.16)'; rrect(ctx, -11, s * 16 - 1.5, 17, 5, 2.5); ctx.fill();
+        ctx.fillStyle = '#efe7ef'; rrect(ctx, -12.5, s * 16 - 2.5, 17, 5, 2.5); ctx.fill();
       }
-      ctx.fillStyle = 'rgba(60,40,30,.16)'; starPath(-1.5, -14.5, 7); ctx.fill();
-      ctx.fillStyle = '#ffd36e'; starPath(-3, -16, 7); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,.5)'; ellipse(ctx, -4.5, -18, 1.4, 1.4); ctx.fill();
+      ctx.lineJoin = 'round';
+      ctx.fillStyle = 'rgba(60,40,30,.18)'; starPath(-1, -14, 9.5); ctx.fill();
+      ctx.fillStyle = '#ffd84d'; starPath(-3, -16, 9.5); ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.4; starPath(-3, -16, 9.5); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.6)'; ellipse(ctx, -5, -19, 1.8, 1.8); ctx.fill();
       ctx.save(); ctx.translate(-3, 16.5); ctx.rotate(-Math.PI / 2);
-      ctx.fillStyle = 'rgba(60,40,30,.16)'; heartPath(ctx, 1.5, 4.2, 7.5); ctx.fill();
-      heartPath(ctx, 0, 2.8, 7.5); ctx.fillStyle = wc.main; ctx.fill();
+      ctx.fillStyle = 'rgba(60,40,30,.18)'; heartPath(ctx, 1.8, 4.4, 10); ctx.fill();
+      heartPath(ctx, 0, 2.8, 10); ctx.fillStyle = '#ff8fb3'; ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.4; ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.6)'; ellipse(ctx, -2.6, 0.6, 1.6, 1.1, -0.5); ctx.fill();
       ctx.restore();
     }
     ctx.restore();
@@ -3213,15 +3271,16 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       ctx.translate(25, 0);
       ctx.save(); ctx.scale(1, open);
       for (const s of [-1, 1]) {
-        ctx.fillStyle = 'rgba(60,40,30,.14)'; ellipse(ctx, 3.5, s * 7 + 1, 6, 6.5); ctx.fill();
-        ctx.fillStyle = '#ffd36e'; ellipse(ctx, 3, s * 7, 6, 6.5, s * 0.3); ctx.fill();
-        ctx.fillStyle = '#ffe9a8'; ellipse(ctx, -4.5, s * 5.5, 4.2, 4.6, -s * 0.3); ctx.fill();
-        ctx.fillStyle = wc.main; ellipse(ctx, 4, s * 8.5, 2, 2); ctx.fill(); ellipse(ctx, -4.5, s * 6, 1.3, 1.3); ctx.fill();
+        ctx.fillStyle = 'rgba(60,40,30,.16)'; ellipse(ctx, 4.5, s * 9 + 1.5, 8, 8.5); ctx.fill();
+        ctx.fillStyle = '#ff8fbf'; ellipse(ctx, 3.5, s * 9, 8, 8.5, s * 0.3); ctx.fill();
+        ctx.fillStyle = '#c3a2ff'; ellipse(ctx, -5.5, s * 7, 5.5, 6, -s * 0.3); ctx.fill();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.1; ellipse(ctx, 3.5, s * 9, 8, 8.5, s * 0.3); ctx.stroke(); ellipse(ctx, -5.5, s * 7, 5.5, 6, -s * 0.3); ctx.stroke();
+        ctx.fillStyle = '#fff'; ellipse(ctx, 5, s * 11, 2.4, 2.4); ctx.fill(); ellipse(ctx, -5.5, s * 7.5, 1.6, 1.6); ctx.fill();
       }
       ctx.restore();
-      ctx.fillStyle = '#4a3a40'; ellipse(ctx, 0, 0, 6, 1.5); ctx.fill();
-      ctx.strokeStyle = '#4a3a40'; ctx.lineWidth = 0.9;
-      for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(5, 0); ctx.quadraticCurveTo(8, s * 1, 9.5, s * 3.5); ctx.stroke(); }
+      ctx.fillStyle = '#4a3a40'; ellipse(ctx, 0, 0, 7.5, 2); ctx.fill();
+      ctx.strokeStyle = '#4a3a40'; ctx.lineWidth = 1.1;
+      for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(6, 0); ctx.quadraticCurveTo(10, s * 1, 11.5, s * 4.5); ctx.stroke(); }
     } else if (kind === 'goggles' || kind === 'snorkel') {
       // One wide lens across both eyes on a strap round the back of the head: mirrored ski goggles,
       // or a yellow snorkel mask with its tube up by one ear.
@@ -3250,9 +3309,9 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
         ctx.fillStyle = wc.main; ellipse(ctx, 2, -26.5, 1.6, 1.6); ctx.fill();
       }
     } else {
-      // Glasses: dark sunglasses, heart-shaped ones, or round specs (tortoiseshell for Jonny, gold for Ellis).
+      // Glasses: dark sunglasses, heart-shaped ones, or round specs (tortoiseshell for Jonny, rose for Ellis).
       const hearts = kind === 'hearts', specs = kind === 'specs';
-      const frame = specs ? (her ? '#d7a94b' : '#7a4b2c') : hearts ? wc.main : '#2e2836';
+      const frame = specs ? (her ? '#d9577f' : '#3a2620') : hearts ? wc.main : '#2e2836';
       ctx.strokeStyle = specs ? frame : wc.main; ctx.lineWidth = 1.6;
       for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(6, s * 18); ctx.lineTo(-8, s * 20.5); ctx.stroke(); }
       ctx.strokeStyle = frame; ctx.lineWidth = specs ? 2 : 1.6;
@@ -3266,8 +3325,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
           ctx.lineWidth = 1.5; ctx.strokeStyle = wc.main; ctx.stroke();
           ctx.fillStyle = 'rgba(255,255,255,.5)'; ellipse(ctx, -2.4, -2.6, 1.7, 1, -0.5); ctx.fill();
         } else if (specs) {
-          ctx.fillStyle = 'rgba(225,240,255,.35)'; ellipse(ctx, 0, 0, 6.4, 6.4); ctx.fill();
-          ctx.lineWidth = 2.1; ctx.strokeStyle = frame; ellipse(ctx, 0, 0, 6.4, 6.4); ctx.stroke();
+          ctx.fillStyle = 'rgba(235,245,255,.5)'; ellipse(ctx, 0, 0, 6.6, 6.6); ctx.fill();
+          ctx.lineWidth = 2.8; ctx.strokeStyle = frame; ellipse(ctx, 0, 0, 6.6, 6.6); ctx.stroke();
           if (!her) { ctx.strokeStyle = 'rgba(40,20,10,.35)'; ctx.lineWidth = 2.1; ctx.beginPath(); ctx.arc(0, 0, 6.4, 0.3, 1.3); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, 6.4, 3.4, 4.2); ctx.stroke(); }
           ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 1.1;
           ctx.beginPath(); ctx.arc(0, 0, 4, 3.6, 4.4); ctx.stroke();
@@ -3498,13 +3557,13 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       return;
     }
     if (key === 'specs') {
-      const frame = her ? '#d7a94b' : '#7a4b2c';
-      ctx.strokeStyle = frame; ctx.lineWidth = 2;
+      const frame = her ? '#d9577f' : '#3a2620';
+      ctx.strokeStyle = frame; ctx.lineWidth = 2.4;
       ctx.beginPath(); ctx.moveTo(-3.5, -1); ctx.quadraticCurveTo(0, -4, 3.5, -1); ctx.stroke();
       for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 16.5, -2); ctx.lineTo(s * 20, -4.5); ctx.stroke(); }
       for (const s of [-1, 1]) {
         ctx.fillStyle = 'rgba(200,225,245,.45)'; ellipse(ctx, s * 10, 0.5, 6.8, 6.8); ctx.fill();
-        ctx.lineWidth = 2.2; ctx.strokeStyle = frame; ellipse(ctx, s * 10, 0.5, 6.8, 6.8); ctx.stroke();
+        ctx.lineWidth = 2.8; ctx.strokeStyle = frame; ellipse(ctx, s * 10, 0.5, 6.8, 6.8); ctx.stroke();
         ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.arc(s * 10, 0.5, 4.2, 3.6, 4.4); ctx.stroke();
       }
       return;
@@ -3548,9 +3607,9 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     }
     if (key === 'butterfly') {
       for (const s of [-1, 1]) {
-        ctx.fillStyle = '#ffd36e'; ellipse(ctx, s * 8, -5, 8, 7, s * 0.4); ctx.fill();
-        ctx.fillStyle = '#ffe9a8'; ellipse(ctx, s * 6.5, 6, 5.5, 5, -s * 0.4); ctx.fill();
-        ctx.fillStyle = wc.main; ellipse(ctx, s * 9.5, -6, 2.4, 2.4); ctx.fill(); ellipse(ctx, s * 6.5, 6.5, 1.5, 1.5); ctx.fill();
+        ctx.fillStyle = '#ff8fbf'; ellipse(ctx, s * 8, -5, 8, 7, s * 0.4); ctx.fill();
+        ctx.fillStyle = '#c3a2ff'; ellipse(ctx, s * 6.5, 6, 5.5, 5, -s * 0.4); ctx.fill();
+        ctx.fillStyle = '#fff'; ellipse(ctx, s * 9.5, -6, 2.4, 2.4); ctx.fill(); ellipse(ctx, s * 6.5, 6.5, 1.5, 1.5); ctx.fill();
       }
       ctx.fillStyle = '#4a3a40'; ellipse(ctx, 0, 0, 1.8, 8); ctx.fill();
       ctx.strokeStyle = '#4a3a40'; ctx.lineWidth = 1;
@@ -3646,12 +3705,12 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     }
     if (key === 'headphones') {
       ctx.translate(0, 2);
-      ctx.strokeStyle = '#8f8a9b'; ctx.lineWidth = 4;
+      ctx.strokeStyle = '#5f596b'; ctx.lineWidth = 4.5;
       ctx.beginPath(); ctx.arc(0, 2, 12, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
       for (const s of [-1, 1]) {
-        ctx.fillStyle = '#f4efe8'; rrect(ctx, s * 13 - 4.5, -2, 9, 14, 4.5); ctx.fill();
-        ctx.strokeStyle = '#ddd5ca'; ctx.lineWidth = 1.2; rrect(ctx, s * 13 - 4.5, -2, 9, 14, 4.5); ctx.stroke();
-        ctx.fillStyle = wc.main; ellipse(ctx, s * 13, 5, 2.2, 3.4); ctx.fill();
+        ctx.fillStyle = wc.main; rrect(ctx, s * 13 - 5, -2.5, 10, 15, 5); ctx.fill();
+        ctx.strokeStyle = '#5f596b'; ctx.lineWidth = 1.6; rrect(ctx, s * 13 - 5, -2.5, 10, 15, 5); ctx.stroke();
+        ctx.fillStyle = '#fffaf2'; ellipse(ctx, s * 13, 5, 2.4, 3.6); ctx.fill();
       }
       return;
     }
@@ -3742,19 +3801,19 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     }
     if (key === 'beret') {
       ctx.translate(0, 4);
-      ctx.fillStyle = '#d9a64c'; ellipse(ctx, 0, 2, 13, 3); ctx.fill();
-      ctx.fillStyle = '#efc46b';
+      ctx.fillStyle = '#b8405f'; ellipse(ctx, 0, 2, 13, 3); ctx.fill();
+      ctx.fillStyle = '#e2648a';
       ctx.beginPath(); ctx.ellipse(-1, 0, 17, 10, -0.12, Math.PI * 0.98, TAU + 0.04); ctx.closePath(); ctx.fill();
       ctx.fillStyle = 'rgba(255,255,255,.3)'; ellipse(ctx, -6, -5, 6, 2.6, -0.15); ctx.fill();
-      ctx.fillStyle = '#d9a64c'; rrect(ctx, -2.5, -13.5, 2.6, 4.5, 1.2); ctx.fill();
-      heartPath(ctx, 8, -1.5, 4.4); ctx.fillStyle = wc.main; ctx.fill();
+      ctx.fillStyle = '#b8405f'; rrect(ctx, -2.5, -13.5, 2.6, 4.5, 1.2); ctx.fill();
+      heartPath(ctx, 8, -1.5, 4.4); ctx.fillStyle = '#fff4f7'; ctx.fill();
       return;
     }
     if (key === 'clips') {
       ctx.rotate(-0.35);
       ctx.fillStyle = '#efe7ef'; rrect(ctx, -16, -7, 15, 3.6, 1.8); ctx.fill(); rrect(ctx, 1, 4, 15, 3.6, 1.8); ctx.fill();
-      ctx.fillStyle = '#ffd36e'; starPath(-5, -5.2, 7); ctx.fill();
-      heartPath(ctx, 6, 9.5, 7); ctx.fillStyle = wc.main; ctx.fill();
+      ctx.fillStyle = '#ffd84d'; starPath(-5, -5.2, 7); ctx.fill();
+      heartPath(ctx, 6, 9.5, 7); ctx.fillStyle = '#ff8fb3'; ctx.fill();
       return;
     }
   };
