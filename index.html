@@ -549,8 +549,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 
   // ---------- Jonny, Ellis and the things floating around them ----------
   const capys = [
-    { name: 'Jonny', tag: '#d6c8ff', tagInk: '#3d2f6b', x: 350, y: 320, a: 0.15, k: 1.6, eyes: 'closed', phase: 0.3, vx: 0, vy: 0, goal: null, wander: null, nextWander: 0, happy: 0, stack: [], squish: 0, wiggle: 0, toppleAt: 0, snug: false, zAt: 0, tagUntil: 0 },
-    { name: 'Ellis', tag: '#ffc2d5', tagInk: '#5a1d39', x: 560, y: 290, a: Math.PI - 0.2, k: 1.4, eyes: 'open', phase: 2.1, vx: 0, vy: 0, goal: null, wander: null, nextWander: 0, happy: 0, stack: [], squish: 0, wiggle: 0, toppleAt: 0, snug: false, zAt: 1.1, tagUntil: 0 },
+    { name: 'Jonny', tag: '#d6c8ff', tagInk: '#3d2f6b', x: 350, y: 320, a: 0.15, k: 1.6, eyes: 'closed', phase: 0.3, vx: 0, vy: 0, goal: null, wander: null, nextWander: 0, happy: 0, stack: [], squish: 0, wiggle: 0, toppleAt: 0, snug: false, zAt: 0, tagFrom: 0, tagUntil: 0 },
+    { name: 'Ellis', tag: '#ffc2d5', tagInk: '#5a1d39', x: 560, y: 290, a: Math.PI - 0.2, k: 1.4, eyes: 'open', phase: 2.1, vx: 0, vy: 0, goal: null, wander: null, nextWander: 0, happy: 0, stack: [], squish: 0, wiggle: 0, toppleAt: 0, snug: false, zAt: 1.1, tagFrom: 0, tagUntil: 0 },
   ];
   const MAX_STACK = 3;
   // Once nobody has dropped a mandarin for this long, the two drift together and cuddle.
@@ -956,8 +956,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   const nameTag = (c, t) => {
     const left = c.tagUntil - t;
     if (left <= 0) return;
-    // Pops in, then fades out over its last half second.
-    const shown = TAG_SECONDS - left, pop = Math.min(1, shown / 0.18), fade = Math.min(1, left / 0.5);
+    // Pops in, then fades out over its last half second, however long it's up for.
+    const shown = Math.max(0, t - c.tagFrom), pop = Math.min(1, shown / 0.18), fade = Math.min(1, left / 0.5);
     const h = headPoint(c);
     const fs = Math.min(30, 12.5 * pondPerPx);
     ctx.font = `600 ${fs.toFixed(1)}px Fredoka, Figtree, sans-serif`;
@@ -1728,7 +1728,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     if (at) saved.set('seen', String(at));
     const t = now(), h = headPoint(c);
     c.happy = 1;
-    c.tagUntil = t + TAG_SECONDS + 1;
+    c.tagFrom = t; c.tagUntil = t + TAG_SECONDS + 1;
     for (let i = 0; i < 10; i++) hearts.push({ x: h.x + rand(-18, 18), y: h.y - 6, vx: rand(-16, 16), age: -i * 0.16, big: i % 3 === 0 });
     if (reduce) draw(t);
   };
@@ -1810,7 +1810,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   const picked = (t) => {
     const c = capyNamed(lucky.winner), h = headPoint(c);
     c.happy = 1;
-    c.tagUntil = t + TAG_SECONDS + 1.5;
+    c.tagFrom = t; c.tagUntil = t + TAG_SECONDS + 1.5;
     for (let i = 0; i < 8; i++) hearts.push({ x: h.x + rand(-18, 18), y: h.y - 6, vx: rand(-16, 16), age: -i * 0.1, big: i % 2 === 0 });
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * TAU, v = rand(50, 80);
@@ -2003,7 +2003,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       try { push = await syncPush(); } catch {}
       const c = capyNamed(me), h = headPoint(c), t = now();
       for (let i = 0; i < 8; i++) hearts.push({ x: h.x + rand(-18, 18), y: h.y - 6, vx: rand(-16, 16), age: -i * 0.12, big: i % 2 === 0 });
-      c.tagUntil = t + TAG_SECONDS;
+      c.tagFrom = t; c.tagUntil = t + TAG_SECONDS;
       checkInbox();
       if (push === 'granted') { pairDialog.close(); return; }
       // Joined, but this phone can't be sent hearts yet; say why, once.
