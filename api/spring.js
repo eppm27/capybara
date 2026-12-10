@@ -246,8 +246,61 @@ const notify = async (to, payload, topic, host) => {
   return results.filter((r) => r.status === 'fulfilled').length;
 };
 
+// Asks for every pair of stations and saves them all as one, for the phones to read straight away.
+// A scheduler calls this every couple of minutes; it does nothing if the trips were refreshed in the
+// last minute or a refresh is already running, so calling it more often costs nothing.
+const TRIPS_KEEP = 60 * 60 * 12;
+const refreshTrips = async () => {
+  const [kept] = await redis(['GET', 'trips:all']);
+  const before = kept ? JSON.parse(kept) : { routes: {}, at: 0 };
+  if (Date.now() - before.at < TRIPS_SECONDS * 1000) return before;
+  const [got] = await redis(['SET', 'trips:busy', '1', 'NX', 'EX', 50]);
+  if (got !== 'OK') return before;
+  const routes = { ...before.routes };
+  let why = null, fresh = 0;
+  try {
+    // The stations are looked up one after another (only the first time; they're kept after).
+    const ids = {};
+    for (const k of Object.keys(STATIONS)) {
+      const known = (await redis(['GET', `stop:${k}`]))[0];
+      ids[k] = known || await stopId(k);
+      if (!known) await wait(250);
+    }
+    // A few at a time, so as to stay inside the trip planner's limit of five asks a second.
+    for (let i = 0; i < ROUTES.length; i += 4) {
+      const started = Date.now();
+      await Promise.all(ROUTES.slice(i, i + 4).map(async ([from, to]) => {
+        try { routes[`${from}:${to}`] = await tripsBetween(ids[from], ids[to]); fresh++; }
+        catch (e) { console.error('trips', from, to, e.message); why = why || e.why || 'odd'; }
+      }));
+      if (i + 4 < ROUTES.length) await wait(Math.max(0, 1000 - (Date.now() - started)));
+    }
+  } catch (e) {
+    console.error('trips', e.message);
+    why = e.why || 'odd';
+  } finally {
+    await redis(['DEL', 'trips:busy']);
+  }
+  // Nothing came back: keep what was there, so it isn't asked again at once and the phones still see it.
+  if (!fresh) return { ...before, why };
+  const after = { routes, at: Date.now() };
+  await redis(['SET', 'trips:all', JSON.stringify(after), 'EX', TRIPS_KEEP]);
+  return after;
+};
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
+  // The scheduler's link: /api/spring?refresh keeps the trips fresh, and says only how it went.
+  if (req.method === 'GET' && req.query && 'refresh' in req.query) {
+    if (!configured() || !env.TFNSW_API_KEY) return reply(res, 503, { error: 'setup' });
+    try {
+      const saved = await refreshTrips();
+      return reply(res, saved.why && !saved.at ? 502 : 200, { ok: !saved.why, routes: Object.keys(saved.routes || {}).length, at: saved.at, why: saved.why || undefined });
+    } catch (e) {
+      console.error('refresh', e.message);
+      return reply(res, 500, { error: 'refresh' });
+    }
+  }
   if (req.method !== 'POST') return reply(res, 405, { error: 'post only' });
   if (!configured()) return reply(res, 503, { error: 'setup' });
   const body = req.body && typeof req.body === 'object' ? req.body : {};
@@ -406,42 +459,17 @@ export default async function handler(req, res) {
     // The next few trains or buses from one of your stations to another.
     if (action === 'trips') {
       if (!env.TFNSW_API_KEY) return reply(res, 503, { error: 'no-key' });
-      const keys = ROUTES.map(([from, to]) => `trips5:${from}:${to}`);
-      const kept = await redis(['MGET', ...keys]);
-      const routes = {};
-      ROUTES.forEach(([from, to], i) => { if (kept[0]?.[i]) routes[`${from}:${to}`] = JSON.parse(kept[0][i]); });
-      const missing = ROUTES.filter(([from, to]) => !routes[`${from}:${to}`]);
-      let why = null;
-      if (missing.length) {
-        try {
-          // The stations are looked up one after another (only the first time; they're kept after).
-          const ids = {};
-          for (const k of Object.keys(STATIONS)) {
-            const known = (await redis(['GET', `stop:${k}`]))[0];
-            ids[k] = known || await stopId(k);
-            if (!known) await wait(250);
-          }
-          // A few at a time, so as to stay inside the trip planner's limit of five asks a second.
-          for (let i = 0; i < missing.length; i += 4) {
-            const started = Date.now();
-            const found = await Promise.all(missing.slice(i, i + 4).map(async ([from, to]) => {
-              try { return [from, to, await tripsBetween(ids[from], ids[to])]; } catch (e) { console.error('trips', from, to, e.message); why = why || e.why || 'odd'; return null; }
-            }));
-            const saving = [];
-            for (const f of found.filter(Boolean)) {
-              routes[`${f[0]}:${f[1]}`] = f[2];
-              saving.push(['SET', `trips5:${f[0]}:${f[1]}`, JSON.stringify(f[2]), 'EX', TRIPS_SECONDS]);
-            }
-            if (saving.length) await redis(...saving);
-            if (i + 4 < missing.length) await new Promise((r) => setTimeout(r, Math.max(0, 1000 - (Date.now() - started))));
-          }
-        } catch (e) {
-          console.error('trips', e.message);
-          why = e.why || 'odd';
-        }
-      }
-      if (!Object.keys(routes).length) return reply(res, 502, { error: 'transport', why });
-      return reply(res, 200, { routes, at: Date.now() });
+      // Whatever was saved last, straight away; the phone asks for a refresh itself if it's old.
+      const [kept] = await redis(['GET', 'trips:all']);
+      const saved = kept ? JSON.parse(kept) : await refreshTrips();
+      if (!Object.keys(saved.routes || {}).length) return reply(res, 502, { error: 'transport', why: saved.why });
+      return reply(res, 200, { routes: saved.routes, at: saved.at });
+    }
+    if (action === 'refresh') {
+      if (!env.TFNSW_API_KEY) return reply(res, 503, { error: 'no-key' });
+      const saved = await refreshTrips();
+      if (!Object.keys(saved.routes || {}).length) return reply(res, 502, { error: 'transport', why: saved.why });
+      return reply(res, 200, { routes: saved.routes, at: saved.at });
     }
 
     // Your capybara's mood, which the other phone shows; an empty mood clears it.

@@ -5111,7 +5111,7 @@ dialog:focus{outline:none}
       list = `<p class="quiet">${said || `Can\u2019t reach Transport NSW (${esc(tripsWhy)})`}</p>`;
     }
     else if (!routeTrips()) list = `<p class="quiet">${!allTrips || tripsBusy ? 'Looking up trips\u2026' : 'No trips found right now'}</p>`;
-    else if (!soon.length) list = '<p class="quiet">Nothing leaving soon</p>';
+    else if (!soon.length) list = `<p class="quiet">${tripsBusy ? 'Updating trips\u2026' : 'Nothing leaving soon'}</p>`;
     else list = `<ul>${soon.map((j) => {
       const first = j.rides[0], changes = j.rides.length - 1;
       // How it's running: cancelled, late, on time (only when it's tracked live), or just the timetable.
@@ -5144,11 +5144,19 @@ dialog:focus{outline:none}
     // Not more than twice a minute, even when something goes wrong.
     if (!tripsBox || !paired() || document.visibilityState !== 'visible' || !stale || tripsBusy || Date.now() - tripsAsked < 30e3) { renderTrips(); return; }
     tripsAsked = Date.now(); tripsBusy = true;
-    try {
-      const data = await api('trips');
-      allTrips = { routes: data.routes || {}, at: Date.now() };
+    const keep = (data) => {
+      allTrips = { routes: data.routes || {}, at: data.at || Date.now() };
       saved.set('trips.all', JSON.stringify(allTrips));
       tripsWhy = '';
+    };
+    try {
+      // The trips the server saved last come straight back; if they're old (the scheduler missed a
+      // turn), they show while a refresh is asked for behind them.
+      keep(await api('trips'));
+      if (Date.now() - allTrips.at > 150e3) {
+        renderTrips();
+        keep(await api('refresh'));
+      }
     } catch (e) {
       tripsWhy = e.why || e.reason || 'transport';
     } finally { tripsBusy = false; }
