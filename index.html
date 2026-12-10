@@ -51,11 +51,44 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
 /* The spring is the whole page: as big as the screen allows at 3:2, clear of notches and rounded corners. */
 .wrap{--gap:max(10px,env(safe-area-inset-top),env(safe-area-inset-bottom),env(safe-area-inset-left),env(safe-area-inset-right));
   width:min(calc(100vw - var(--gap) * 2),calc((100dvh - var(--gap) * 2) * 1.5))}
-/* An upright phone: the spring sits at the top, leaving the room below it free. */
+/* An upright phone: the spring sits at the top, as wide as the screen, with cards below it. The page
+   scrolls if they don't fit, though not from the spring itself, so holding a capybara stays a hold. */
+.below{display:none}
 @media (orientation:portrait){
-  body{place-items:start center}
-  .wrap{margin-top:max(16px,calc(env(safe-area-inset-top) + 10px))}
+  body{place-items:start center;align-content:start;overflow-x:hidden;overflow-y:auto}
+  .wrap{--gap:max(10px,env(safe-area-inset-left),env(safe-area-inset-right));margin-top:max(16px,calc(env(safe-area-inset-top) + 10px))}
+  .wrap .pond{touch-action:pinch-zoom}
+  .below{display:grid;gap:12px;width:calc(100vw - max(10px,env(safe-area-inset-left),env(safe-area-inset-right)) * 2);max-width:640px;
+    margin:14px 0 max(24px,calc(env(safe-area-inset-bottom) + 16px))}
 }
+.wrap.full ~ .below{display:none}
+.below .card{background:var(--card);border-radius:22px;padding:14px 15px;box-shadow:0 1px 0 var(--line),0 8px 20px -14px rgba(120,70,100,.4)}
+.below p,.below h2,.below ul{margin:0}
+.below .quiet{margin-top:8px;font-size:13px;line-height:1.35;color:var(--soft)}
+.skies{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.skies.one{grid-template-columns:1fr}
+.sky .who{display:flex;align-items:center;gap:7px;font:600 14px/1.2 Fredoka,Figtree,sans-serif}
+.sky .who i{width:10px;height:10px;border-radius:50%}
+.sky .now{display:flex;align-items:center;gap:6px;margin:6px 0 2px}
+.sky .now svg{width:42px;height:42px;margin-left:-4px}
+.sky .temp{font:600 30px/1 Fredoka,Figtree,sans-serif}
+.sky .range{font-size:13px;line-height:1.35;color:var(--soft)}
+.sky .tmrw{display:flex;align-items:center;gap:3px;margin-top:4px;font-size:13px;color:var(--soft)}
+.sky .tmrw svg{width:20px;height:20px}
+.sky .nudge{margin-top:9px;padding:6px 10px;border-radius:12px;background:var(--mint);color:var(--mint-ink);font-size:12.5px;font-weight:600;line-height:1.3}
+.sky .ago{margin-top:6px;font-size:11px;color:var(--soft)}
+.sky .ask{margin-top:10px;min-height:36px;padding:0 14px;font-size:13px;background:var(--pink);color:var(--pink-ink)}
+.days .top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.days h2{font:600 15px/1.2 Fredoka,Figtree,sans-serif}
+.days .state{appearance:none;-webkit-appearance:none;border:0;border-radius:999px;padding:5px 12px;background:var(--line);color:var(--ink);font:600 12px/1 Figtree,sans-serif}
+.days .long{margin-top:10px;padding:10px 12px;border-radius:16px;background:light-dark(#fff0f5,#3a2b40)}
+.days .label{font-size:12px;font-weight:600;color:light-dark(#c2416d,#ff9cbc)}
+.days .when{margin-top:2px;font:600 17px/1.25 Fredoka,Figtree,sans-serif}
+.days .when span{margin-left:6px;padding:2px 8px;border-radius:999px;background:var(--pink);color:var(--pink-ink);font:600 11px/1.4 Figtree,sans-serif;vertical-align:2px}
+.days .why{margin-top:2px;font-size:13px;color:var(--soft)}
+.days ul{list-style:none;padding:0;margin-top:10px;display:grid;gap:7px}
+.days li{display:flex;justify-content:space-between;gap:10px;font-size:13.5px}
+.days li .date{color:var(--soft);white-space:nowrap}
 button{font:600 16px/1 Figtree,sans-serif;border:0;border-radius:999px;min-height:44px;padding:0 20px;cursor:pointer}
 button:active{transform:translateY(1px)}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
@@ -167,6 +200,12 @@ dialog:focus{outline:none}
     <svg class="grain" aria-hidden="true"><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" seed="3"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#grain)"/></svg>
   </div>
 </div>
+
+<!-- Below the spring on an upright phone: the weather where each of you is, and public holidays. -->
+<section class="below" aria-label="Weather and public holidays">
+  <div class="skies" id="skies"></div>
+  <div class="card days" id="days" hidden></div>
+</section>
 
 <dialog id="letter" aria-label="Love letter" tabindex="-1">
   <button type="button" id="letter-close" class="close" aria-label="Back to the spring"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -2824,8 +2863,10 @@ dialog:focus{outline:none}
     if (!paired() || Date.now() - lastLook < 5000) return;
     lastLook = Date.now();
     try {
-      const { last, spin, who, key, moods: fresh, together: both, notes, outfits: dressed, news: count } = await api('inbox');
+      const data = await api('inbox');
+      const { last, spin, who, key, moods: fresh, together: both, notes, outfits: dressed, news: count } = data;
       if (Number.isFinite(count)) news = count;
+      if (data.weathers) { forecasts = data.weathers; renderSkies(); }
       // The server has the last word on whose phone this is.
       if (who && who !== me) { me = who; saved.set('me', me); }
       flushOutbox();
@@ -4823,18 +4864,198 @@ dialog:focus{outline:none}
       resolve(p);
     }, () => resolve(null), { enableHighAccuracy: false, maximumAge: 6 * 3600e3, timeout: 20000 });
   });
+  // ---------- Below the spring: the weather where each of you is, and public holidays ----------
+  // Only on an upright phone, under the spring. Each phone shares its own forecast (never where it is)
+  // through the server, so both cards show on both phones.
+  const skiesBox = document.getElementById('skies'), daysBox = document.getElementById('days');
+  const SKY_KINDS = [
+    [[0, 1], 'sun', 'Sunny'], [[2], 'part', 'Partly cloudy'], [[3], 'cloud', 'Cloudy'], [[45, 48], 'fog', 'Foggy'],
+    [[51, 53, 55, 56, 57], 'rain', 'Drizzle'], [[61, 63, 65, 66, 67], 'rain', 'Rain'], [[80, 81, 82], 'rain', 'Showers'],
+    [[71, 73, 75, 77, 85, 86], 'snow', 'Snow'], [[95, 96, 99], 'storm', 'Storms'],
+  ];
+  const skyOf = (code) => { const k = SKY_KINDS.find(([codes]) => codes.includes(code)); return k ? { icon: k[1], word: k[2] } : { icon: 'cloud', word: 'Cloudy' }; };
+  // Small pastel pictures for each kind of weather.
+  const CLOUD = (fill, y = 0) => `<path d="M10 ${26 + y}a7 7 0 0 1 1-13.9A9 9 0 0 1 28.5 10a7.5 7.5 0 1 1 2 15.9H10z" transform="translate(-1 ${y ? 0 : 1})" fill="${fill}" stroke="rgba(120,100,140,.4)" stroke-width="1.3"/>`;
+  const SUN = (cx, cy, r) => `<g fill="#ffd36e">${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const a = (i * Math.PI) / 4; return `<circle cx="${(cx + Math.cos(a) * (r + 4.5)).toFixed(1)}" cy="${(cy + Math.sin(a) * (r + 4.5)).toFixed(1)}" r="1.8"/>`; }).join('')}<circle cx="${cx}" cy="${cy}" r="${r}" fill="#ffc94d"/></g>`;
+  const skyIcon = (code) => {
+    const kind = skyOf(code).icon;
+    const inner = kind === 'sun' ? SUN(20, 20, 8)
+      : kind === 'part' ? SUN(14, 14, 6.5) + CLOUD('#fffaff')
+      : kind === 'cloud' ? CLOUD('#f1eef6')
+      : kind === 'fog' ? CLOUD('#f1eef6', -3) + '<path d="M8 30h22M12 35h18" stroke="#c9c2d6" stroke-width="2.4" stroke-linecap="round"/>'
+      : kind === 'rain' ? CLOUD('#eef1f8', -4) + '<path d="M13 29l-2 5M20 29l-2 5M27 29l-2 5" stroke="#8cc4ee" stroke-width="2.4" stroke-linecap="round"/>'
+      : kind === 'snow' ? CLOUD('#f4f6fb', -4) + '<g fill="#b9d8f2"><circle cx="13" cy="32" r="2"/><circle cx="20" cy="35" r="2"/><circle cx="27" cy="32" r="2"/></g>'
+      : CLOUD('#d9d3e3', -4) + '<path d="M21 26l-4 6h4l-2 6 6-8h-4l2-4z" fill="#ffd36e"/>';
+    return `<svg viewBox="0 0 40 40" aria-hidden="true">${inner}</svg>`;
+  };
+  const esc = (v) => String(v).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+  const deg = (v) => (Number.isFinite(v) ? `${Math.round(v)}°` : '');
+  const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
+  // One gentle line for the day: the most useful thing to know, or nothing.
+  const nudgeFor = (d) => {
+    if (!d) return '';
+    const kind = skyOf(d.code).icon;
+    if (kind === 'storm') return 'Storms about, stay cosy';
+    if (kind === 'snow') return 'Snow! Rug up';
+    if ((d.rain ?? 0) >= 50 || kind === 'rain') return 'Bring an umbrella';
+    if ((d.uv ?? 0) >= 8) return 'UV very high, wear sunscreen';
+    if ((d.uv ?? 0) >= 6) return 'UV high, wear sunscreen';
+    if ((d.max ?? 0) >= 32) return 'A hot one, drink lots of water';
+    if ((d.min ?? 99) <= 6) return 'Chilly, bring a jacket';
+    return '';
+  };
+  let myForecast = (() => { try { return JSON.parse(saved.get('forecast') || 'null'); } catch { return null; } })();
+  let forecasts = { Jonny: null, Ellis: null }, locationOff = false, sharedSky = '', sharedAt = 0;
+  const skyCard = (name, w, mine) => {
+    const c = capyNamed(name);
+    const head = `<p class="who"><i style="background:${c ? c.tag : '#ddd'}"></i>${mine ? 'You' : name}</p>`;
+    if (!w || Date.now() - w.at > 36 * 3600e3) {
+      const why = !mine ? `No weather from ${name} yet`
+        : locationOff ? 'Location is off for the spring, so your weather can’t show'
+        : 'Waiting for your weather';
+      const ask = mine && !locationOff && !place() ? '<button type="button" class="ask" data-ask-place>Show my weather</button>' : '';
+      return `<article class="card sky">${head}<p class="quiet">${why}</p>${ask}</article>`;
+    }
+    // A forecast from yesterday: its "tomorrow" is today now, and there's no "now" to show.
+    let today = w.today, tomorrow = w.tomorrow, now = w.now;
+    if (!sameDay(w.at, Date.now())) { today = tomorrow; tomorrow = null; now = null; }
+    if (!today) return `<article class="card sky">${head}<p class="quiet">No weather from ${mine ? 'you' : name} lately</p></article>`;
+    const evening = new Date().getHours() >= 18 && tomorrow;
+    const nudge = evening ? nudgeFor(tomorrow) : nudgeFor(today);
+    const shown = now && Number.isFinite(now.temp) ? now : { temp: today.max, code: today.code };
+    const hours = Math.floor((Date.now() - w.at) / 3600e3);
+    return `<article class="card sky">${head}
+      <div class="now">${skyIcon(shown.code ?? today.code)}<span class="temp">${deg(shown.temp)}</span></div>
+      <p class="range">${skyOf(today.code).word} · ${deg(today.max)} / ${deg(today.min)}${(today.rain ?? 0) >= 20 ? ` · ${Math.round(today.rain)}% rain` : ''}</p>
+      ${tomorrow ? `<p class="tmrw">Tomorrow ${skyIcon(tomorrow.code)} ${deg(tomorrow.max)} / ${deg(tomorrow.min)}</p>` : ''}
+      ${nudge ? `<p class="nudge">${evening ? 'Tomorrow: ' : ''}${nudge}</p>` : ''}
+      ${hours >= 2 ? `<p class="ago">${hours} hours ago</p>` : ''}
+    </article>`;
+  };
+  const renderSkies = () => {
+    if (!skiesBox) return;
+    const other = me === 'Jonny' ? 'Ellis' : me === 'Ellis' ? 'Jonny' : null;
+    const own = myForecast || (me && forecasts[me]);
+    skiesBox.innerHTML = skyCard(me || 'You', own, true) + (other && paired() ? skyCard(other, forecasts[other], false) : '');
+    skiesBox.classList.toggle('one', !(other && paired()));
+  };
+  skiesBox?.addEventListener('click', async (e) => {
+    if (!e.target.closest('[data-ask-place]')) return;
+    e.target.closest('button').disabled = true;
+    await findPlace();
+    await checkWeather();
+    renderSkies();
+  });
+  // Shares this phone's forecast, when it's changed or every half hour.
+  const shareSky = () => {
+    if (!paired() || !myForecast) return;
+    const { at, ...what } = myForecast, key = JSON.stringify(what);
+    if (key === sharedSky && Date.now() - sharedAt < 30 * 60e3) return;
+    sharedSky = key; sharedAt = Date.now();
+    api('weather', { weather: myForecast }).catch(() => { sharedSky = ''; });
+  };
+  const takeForecast = (data) => {
+    const day = (i) => ({ code: data.daily.weather_code[i], max: data.daily.temperature_2m_max[i], min: data.daily.temperature_2m_min[i], rain: data.daily.precipitation_probability_max[i] ?? 0, uv: data.daily.uv_index_max[i] ?? 0 });
+    myForecast = { now: { temp: data.current.temperature_2m, code: data.current.weather_code }, today: day(0), tomorrow: day(1), at: Date.now() };
+    saved.set('forecast', JSON.stringify(myForecast));
+    renderSkies();
+    shareSky();
+  };
+
+  // Public holidays where this phone is (worked out from its time zone, and changeable), and the next
+  // long weekend: three or more days off in a row with a holiday in them. From the free Nager.Date
+  // service, kept on the phone for a week.
+  const STATES = ['NSW', 'VIC', 'QLD', 'WA', 'SA', 'TAS', 'ACT', 'NT'];
+  const ZONE_STATES = { Sydney: 'NSW', Broken_Hill: 'NSW', Melbourne: 'VIC', Brisbane: 'QLD', Lindeman: 'QLD', Perth: 'WA', Adelaide: 'SA', Hobart: 'TAS', Canberra: 'ACT', ACT: 'ACT', Darwin: 'NT' };
+  const zoneState = () => { try { return ZONE_STATES[Intl.DateTimeFormat().resolvedOptions().timeZone.split('/')[1]]; } catch { return null; } };
+  let homeState = STATES.includes(saved.get('state')) ? saved.get('state') : zoneState() || 'NSW';
+  const holidaysIn = async (year) => {
+    let kept = null;
+    try { kept = JSON.parse(saved.get(`holidays${year}`) || 'null'); } catch {}
+    if (kept && Date.now() - kept.at < 7 * 864e5) return kept.list;
+    try {
+      const res = await fetch(`https://date.nager.at/api/v3/PublicHolidays/${year}/AU`);
+      if (!res.ok) throw new Error(`holidays ${res.status}`);
+      const list = (await res.json()).filter((h) => (h.types || []).includes('Public')).map((h) => ({ date: h.date, name: h.localName || h.name, where: h.counties }));
+      saved.set(`holidays${year}`, JSON.stringify({ at: Date.now(), list }));
+      return list;
+    } catch { return kept ? kept.list : null; }
+  };
+  const dateKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const fromKey = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+  const midnight = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+  const daysAway = (d) => Math.round((d - midnight()) / 864e5);
+  const inDays = (n) => (n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`);
+  const shortDay = (d) => d.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' });
+  const runLabel = (a, b) => {
+    const wd = (d) => d.toLocaleDateString('en-AU', { weekday: 'short' }), mon = (d) => d.toLocaleDateString('en-AU', { month: 'short' });
+    return `${wd(a)} ${a.getDate()}${a.getMonth() === b.getMonth() ? '' : ` ${mon(a)}`} – ${wd(b)} ${b.getDate()} ${mon(b)}`;
+  };
+  const renderDays = async () => {
+    if (!daysBox) return;
+    const year = new Date().getFullYear();
+    const lists = await Promise.all([holidaysIn(year), holidaysIn(year + 1)]);
+    const picker = `<select class="state" aria-label="Which state's holidays">${STATES.map((s) => `<option${s === homeState ? ' selected' : ''}>${s}</option>`).join('')}</select>`;
+    if (!lists[0] && !lists[1]) {
+      daysBox.innerHTML = `<div class="top"><h2>Public holidays</h2>${picker}</div><p class="quiet">Can’t reach the holidays right now</p>`;
+      daysBox.hidden = false;
+      return;
+    }
+    const names = new Map();
+    for (const h of lists.flat().filter(Boolean)) {
+      if (h.where && !h.where.includes(`AU-${homeState}`)) continue;
+      const name = esc(h.name);
+      names.set(h.date, names.has(h.date) && !names.get(h.date).includes(name) ? `${names.get(h.date)} &amp; ${name}` : name);
+    }
+    const start = midnight();
+    // The next long weekend: walk the days ahead, finding runs of days off.
+    let long = null;
+    const off = (d) => d.getDay() === 0 || d.getDay() === 6 || names.has(dateKey(d));
+    const from = new Date(start); while (off(new Date(from.getTime() - 864e5))) from.setDate(from.getDate() - 1);
+    for (let d = new Date(from), run = []; daysAway(d) < 400; d.setDate(d.getDate() + 1)) {
+      if (off(d)) { run.push(new Date(d)); continue; }
+      if (run.length >= 3 && run.some((r) => names.has(dateKey(r))) && daysAway(run[run.length - 1]) >= 0) { long = run; break; }
+      run = [];
+    }
+    const next = [...names.keys()].filter((k) => daysAway(fromKey(k)) >= 0).sort().slice(0, 3);
+    let longHtml = '';
+    if (long) {
+      const a = long[0], b = long[long.length - 1], why = [...new Set(long.map((d) => names.get(dateKey(d))).filter(Boolean))].join(' &amp; ');
+      const now = daysAway(a) <= 0;
+      longHtml = `<div class="long"><p class="label">${now ? 'Long weekend now' : 'Next long weekend'}</p>
+        <p class="when">${runLabel(a, b)} <span>${long.length} days</span></p>
+        <p class="why">${why}${now ? ` · until ${b.toLocaleDateString('en-AU', { weekday: 'long' })}` : ` · ${inDays(daysAway(a))}`}</p></div>`;
+    }
+    const rows = next.map((k) => { const d = fromKey(k); return `<li><span class="name">${names.get(k)}</span><span class="date">${shortDay(d)} · ${inDays(daysAway(d))}</span></li>`; }).join('');
+    daysBox.innerHTML = `<div class="top"><h2>Public holidays</h2>${picker}</div>${longHtml}${rows ? `<ul>${rows}</ul>` : ''}`;
+    daysBox.hidden = false;
+  };
+  daysBox?.addEventListener('change', (e) => {
+    if (!e.target.matches('select.state')) return;
+    homeState = e.target.value;
+    saved.set('state', homeState);
+    renderDays();
+  });
+  renderSkies();
+  renderDays();
+  // Midnight moves "today" along, so both cards are drawn afresh every so often.
+  setInterval(() => { if (document.visibilityState === 'visible') { renderSkies(); renderDays(); } }, 10 * 60 * 1000);
   const checkWeather = async () => {
     if (WEATHER_KINDS.includes(weatherAsked)) { weather = { kind: weatherAsked, strength: 1 }; goalLight = targetLight(); return; }
     let p = place(), state = null;
     try { state = (await navigator.permissions.query({ name: 'geolocation' })).state; } catch {}
-    if (state === 'denied') return;
+    locationOff = state === 'denied';
+    if (locationOff) { renderSkies(); return; }
     const askedAt = Number(saved.get('placeAsked') || 0);
     // Only asks the person once a day at most; once allowed, it just looks again now and then.
     if ((state === 'granted' && (!p || Date.now() - p.at > 6 * 3600e3)) || (!p && Date.now() - askedAt > 864e5)) p = (await findPlace()) || p;
     if (!p) return;
     try {
-      const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=weather_code,temperature_2m`);
-      const cur = (await res.json()).current, code = cur.weather_code;
+      // Now, for the spring's own weather, and today and tomorrow for the card below it.
+      const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=weather_code,temperature_2m`
+        + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max&timezone=auto&forecast_days=2');
+      const data = await res.json(), cur = data.current, code = cur.weather_code;
+      if (data.daily) takeForecast(data);
       if (tempAsked === null && Number.isFinite(cur.temperature_2m)) airTemp = cur.temperature_2m;
       weather = weatherOf(code);
       goalLight = targetLight();
@@ -5129,6 +5350,8 @@ dialog:focus{outline:none}
     sprites.forEach((paint) => paint());
     resize();
     checkInbox();
+    renderSkies();
+    renderDays();
   };
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') { hiddenAt = performance.now(); return; }

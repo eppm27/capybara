@@ -49,6 +49,13 @@ const QUEUED_MAX_AGE = 1000 * 60 * 60 * 48;
 const NOTE_MAX_CHARS = 280;
 const NOTES_WAITING_MAX = 20;
 const NOTE_KEEP_SECONDS = 60 * 60 * 24 * 30;
+// Each phone shares the forecast where it is (never where it is), so the other can see it; it's kept
+// for a day and a half, past which it's too old to be worth showing.
+const WEATHER_SECONDS = 60 * 60 * 36;
+const num = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? Math.round(v * 10) / 10 : null);
+const forecastDay = (d) => (d && typeof d === 'object'
+  ? { code: num(d.code, 0, 99), max: num(d.max, -60, 60), min: num(d.min, -60, 60), rain: num(d.rain, 0, 100), uv: num(d.uv, 0, 20) }
+  : null);
 // How long an unread "thinking of you" waits to be seen when the app next opens.
 const KEEP_SECONDS = 60 * 60 * 24 * 30;
 // Notifications only go to the browsers' own push services, never to any other address.
@@ -179,11 +186,11 @@ export default async function handler(req, res) {
     // Called when the app opens and every half minute while it's on screen: it also marks this one as
     // here, and says whether the other one is too.
     if (action === 'inbox') {
-      const [, last, spin, jonny, ellis, otherHere, waiting, jonnyWears, ellisWears, news] = await redis(
+      const [, last, spin, jonny, ellis, otherHere, waiting, jonnyWears, ellisWears, news, jonnySky, ellisSky] = await redis(
         ['SET', `here:${who}`, Date.now(), 'EX', HERE_SECONDS],
         ['GET', `last:${who}`], ['GET', 'spin:last'], ['GET', 'mood:Jonny'], ['GET', 'mood:Ellis'],
         ['GET', `here:${otherOf(who)}`], ['HGETALL', `notes:${who}`], ['GET', 'outfit:Jonny'], ['GET', 'outfit:Ellis'],
-        ['GET', `news:${who}`],
+        ['GET', `news:${who}`], ['GET', 'weather:Jonny'], ['GET', 'weather:Ellis'],
       );
       // Boats wait a month each to be read; older ones have sunk.
       const notes = [], sunk = [];
@@ -200,6 +207,7 @@ export default async function handler(req, res) {
         moods: { Jonny: jonny ? JSON.parse(jonny) : null, Ellis: ellis ? JSON.parse(ellis) : null },
         together: Boolean(otherHere),
         news: Number(news) || 0,
+        weathers: { Jonny: jonnySky ? JSON.parse(jonnySky) : null, Ellis: ellisSky ? JSON.parse(ellisSky) : null },
         notes,
         outfits: { Jonny: jonnyWears ? JSON.parse(jonnyWears) : {}, Ellis: ellisWears ? JSON.parse(ellisWears) : {} },
       });
@@ -268,6 +276,16 @@ export default async function handler(req, res) {
       const keep = left !== null ? Math.ceil(left / 1000) : 2 * 24 * 60 * 60;
       await redis(['SET', `outfit:${who}`, JSON.stringify(wearing), 'EX', keep]);
       return reply(res, 200, { ok: true, ...wearing });
+    }
+
+    // The forecast where this phone is: now, today and tomorrow. Only the weather is kept, not the place.
+    if (action === 'weather') {
+      const w = body.weather && typeof body.weather === 'object' ? body.weather : {};
+      const today = forecastDay(w.today), tomorrow = forecastDay(w.tomorrow);
+      if (!today || today.code === null || today.max === null) return reply(res, 400, { error: 'weather' });
+      const sky = { now: { temp: num(w.now?.temp, -60, 60), code: num(w.now?.code, 0, 99) }, today, tomorrow, at: Date.now() };
+      await redis(['SET', `weather:${who}`, JSON.stringify(sky), 'EX', WEATHER_SECONDS]);
+      return reply(res, 200, { ok: true });
     }
 
     // Your capybara's mood, which the other phone shows; an empty mood clears it.
