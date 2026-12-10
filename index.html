@@ -157,7 +157,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 <div class="wrap">
   <div class="pond" id="pond">
     <canvas id="water" aria-hidden="true"></canvas>
-    <canvas id="scene" role="img" aria-label="Jonny and Ellis soaking in a hot spring. Tap the water to drop a mandarin, the basket to tidy them away, the nap mat, cooking pot, little gym or game cushion around the edge, the sign counting your days together, or the letter on the lily pad. Hold the other one's capybara to send them a heart on their phone. Tap the mandarin on the lily pad near the bottom and it spins to pick one of you. Hold your own capybara to pick a mood the other phone sees. Late at night with both of you here, they curl up on the nap mat among fireflies. Tap the paper boat on the rocks at the top to send a note; notes from the other one float in as paper boats to tap and read. The wardrobe on the right dresses your capybara up. When the other one opens the spring, their capybara gives a splash. Rain and snow follow the real weather, and birthdays and the anniversary bring party hats, confetti and a cake"></canvas>
+    <canvas id="scene" role="img" aria-label="Jonny and Ellis soaking in a hot spring. Tap the water to drop a mandarin, the basket to tidy them away, the nap mat, cooking pot, little gym or game cushion around the edge, the sign counting your days together, or the letter on the lily pad. Hold the other one's capybara to send them a heart on their phone. Tap the mandarin on the lily pad near the bottom and it spins to pick one of you. Hold your own capybara to pick a mood the other phone sees. Late at night with both of you here, they curl up on the nap mat among fireflies. Tap the paper boat on the rocks at the top to send a note; notes from the other one float in as paper boats to tap and read. The wardrobe on the left dresses your capybara up. When the other one opens the spring, their capybara gives a splash. Rain and snow follow the real weather, and birthdays and the anniversary bring party hats, confetti and a cake"></canvas>
     <svg class="grain" aria-hidden="true"><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" seed="3"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#grain)"/></svg>
   </div>
 </div>
@@ -423,8 +423,12 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   const TUBE_ANGLE = Math.atan2(TUBE.y1 - TUBE.y0, TUBE.x1 - TUBE.x0);
   const SPOUT = { x: 178, y: 86 };
   const LANTERNS = [{ x: 292, y: 30 }, { x: 560, y: 566 }];
-  // On the rocks halfway down the right side: a little sign counting the days they've been together.
-  const SIGN = { x: 852, y: 300, hit: 56 };
+  // The rocks are laid out in three little groups:
+  //   along the top, the two of them: the days-together sign above the letter, and the paper boats;
+  //   down the left, getting cosy: the wardrobe (pyjamas and all) above the nap mat;
+  //   down the right, the mandarins: the basket above the cooking pot, by the lucky mandarin.
+  // Top-centre, over the letter: a little sign counting the days they've been together.
+  const SIGN = { x: 450, y: 42, hit: 56 };
   // The three corners the two can spend time in. `prop` is what's drawn in the corner (and what a tap
   // on the spring hits); `at` is where they settle in the water beside it.
   const CORNERS = {
@@ -434,8 +438,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     game: { prop: { x: 340, y: 552 }, at: { x: 386, y: 408 }, hit: 72 },
   };
   const POT = CORNERS.cook.prop;
-  // A woven basket on the rocks halfway down the left side: tap it and every mandarin hops in.
-  const BASKET = { x: 46, y: 300, hit: 54 };
+  // A woven basket on the rocks halfway down the right side: tap it and every mandarin hops in.
+  const BASKET = { x: 852, y: 300, hit: 54 };
   // ---------- Seasons, the Australian way: summer is December to February ----------
   // Spring brings jacaranda purple, summer frangipani and sunshine on the water, autumn falling leaves,
   // and winter snow on the rocks with the spring steaming harder. ?season=winter (or spring, summer,
@@ -600,16 +604,6 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     r.setLineDash([]);
     r.save(); r.translate(-21, 2); r.rotate(-0.28); gamepad(r, '#d6c8ff'); r.restore();
     r.save(); r.translate(21, -1); r.rotate(0.22); gamepad(r, '#ffc2d5'); r.restore();
-    r.restore();
-
-    // The together sign: a pink painted board with a heart at the top. Its count is written on each frame.
-    r.save();
-    r.translate(SIGN.x, SIGN.y); r.rotate(0.1);
-    r.drawImage(shadowSprite, -38, -38, 88, 90);
-    r.fillStyle = '#ffd0de'; rrect(r, -33, -36, 66, 72, 15); r.fill();
-    r.strokeStyle = 'rgba(200,110,140,.25)'; r.lineWidth = 2; rrect(r, -33, -36, 66, 72, 15); r.stroke();
-    r.fillStyle = '#fff6f8'; rrect(r, -27, -30, 54, 60, 11); r.fill();
-    r.fillStyle = '#f28cb1'; heartPath(r, 0, -18, 6); r.fill();
     r.restore();
 
     // The mandarin basket: cream wicker lined with pink gingham. Its handle is drawn over whatever is in it.
@@ -1633,7 +1627,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     light = mixLight(light, goalLight, Math.min(1, dt * 1.5));
     if (basketHeld && t > basketUntil) basketHeld = 0;
     if (specialDay && t > signHeartAt) {
-      hearts.push({ ...viewAt(SIGN, rand(-14, 14), -(34)), vx: rand(-10, 4), age: 0 });
+      hearts.push({ ...signHeart(14, -34), vx: rand(-10, 4), age: 0 });
       signHeartAt = t + 1.6;
     }
   };
@@ -1721,6 +1715,12 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     const { days } = timeTogether();
     ctx.save();
     ctx.translate(SIGN.x, SIGN.y); ctx.rotate(0.1);
+    // A pink painted board with a heart at the top.
+    ctx.drawImage(shadowSprite, -38, -38, 88, 90);
+    ctx.fillStyle = '#ffd0de'; rrect(ctx, -33, -36, 66, 72, 15); ctx.fill();
+    ctx.strokeStyle = 'rgba(200,110,140,.25)'; ctx.lineWidth = 2; rrect(ctx, -33, -36, 66, 72, 15); ctx.stroke();
+    ctx.fillStyle = '#fff6f8'; rrect(ctx, -27, -30, 54, 60, 11); ctx.fill();
+    ctx.fillStyle = '#f28cb1'; heartPath(ctx, 0, -18, 6); ctx.fill();
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.font = '600 28px Fredoka, Figtree, sans-serif';
     const fit = Math.min(1, 46 / ctx.measureText(String(days)).width);
@@ -1732,6 +1732,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     ctx.restore();
   };
 
+  // Hearts from the sign rise from just under it when it's along the top of the screen, else from above it.
+  const signHeart = (spread, dy) => { const v = toView(SIGN); return { x: v.x + rand(-spread, spread), y: v.y + (v.y < 160 ? 46 : dy) }; };
   // Tapped, the sign shows the whole count beside it, in a bubble that stays readable on a small screen.
   const signBubble = (t) => {
     const left = signUntil - t;
@@ -1746,10 +1748,17 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     const w1 = ctx.measureText(line1).width;
     ctx.font = `500 ${fs2.toFixed(1)}px Fredoka, Figtree, sans-serif`;
     const w = Math.max(w1, ctx.measureText(line2).width) + fs * 1.4, h = fs * 1.4 + fs2 * 1.3 + fs * 0.6;
-    // Beside the sign, or above it when the spring is upright and the sign is along the bottom.
-    const sv = toView(SIGN);
-    const x = VIEW ? clamp(sv.x - w / 2, 8, VIEW_W - w - 8) : sv.x - 46 - w + (1 - pop) * 10;
-    const y = VIEW ? sv.y - 50 - h + (1 - pop) * 10 : sv.y - h / 2;
+    // It opens toward the middle of the spring: below the sign when it's along the top, beside it
+    // when it's down a side.
+    const sv = toView(SIGN), dx = VIEW_W / 2 - sv.x, dy = VIEW_H / 2 - sv.y, slide = (1 - pop) * 10;
+    let x, y;
+    if (Math.abs(dx) / VIEW_W > Math.abs(dy) / VIEW_H) {
+      x = clamp(dx < 0 ? sv.x - 46 - w + slide : sv.x + 46 - slide, 8, VIEW_W - w - 8);
+      y = clamp(sv.y - h / 2, 8, VIEW_H - h - 8);
+    } else {
+      x = clamp(sv.x - w / 2, 8, VIEW_W - w - 8);
+      y = dy > 0 ? sv.y + 50 - slide : sv.y - 50 - h + slide;
+    }
     ctx.globalAlpha = 0.96 * fade * pop;
     ctx.fillStyle = '#ffffff'; rrect(ctx, x, y, w, h, Math.min(18, h / 2)); ctx.fill();
     ctx.strokeStyle = '#ffc2d5'; ctx.lineWidth = 2; rrect(ctx, x, y, w, h, Math.min(18, h / 2)); ctx.stroke();
@@ -2769,7 +2778,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   // Each has a big wardrobe of their own, Jonny's a little more boyish and Ellis's a little more girly:
   // one thing on the head, one on the face and one at the neck. Each thing says what weather it suits:
   // hot, mild, cold, rain or snow, or any. Each day eight of them come out, picked to suit the weather.
-  const WARDROBE = { x: 856, y: 432, hit: 54 };
+  const WARDROBE = { x: 46, y: 300, hit: 54 };
   const WARDROBES = {
     Jonny: [
       ['beanie', 'head', 'cold snow mild'], ['cap', 'head', 'hot mild'], ['bucket', 'head', 'hot mild rain'], ['chef', 'head', 'any'],
@@ -4479,7 +4488,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     if (near(p, NOTEPAD) || boatAt(p)) return;
     if (near(p, SIGN)) {
       signUntil = t + SIGN_SECONDS;
-      for (let i = 0; i < 5; i++) hearts.push({ ...viewAt(SIGN, rand(-16, 16), -(30)), vx: rand(-14, 6), age: -i * 0.12 });
+      for (let i = 0; i < 5; i++) hearts.push({ ...signHeart(16, -30), vx: rand(-14, 6), age: -i * 0.12 });
       if (reduce) draw(t);
       return;
     }
