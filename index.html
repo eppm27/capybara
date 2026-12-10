@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- These pages draw their own dark look. Saying so here, and answering the dark-mode media query below,
      keeps a browser's forced dark mode (Samsung Internet's, Chrome's) from repainting the card's colours. -->
 <meta name="color-scheme" content="light dark">
@@ -56,6 +56,9 @@ button:active{transform:translateY(1px)}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 
 
+/* On a phone held upright the spring turns on its side and fills the screen at 2:3. */
+.wrap.tall{width:min(calc(100vw - var(--gap) * 2),calc((100dvh - var(--gap) * 2) * 2 / 3))}
+.wrap.tall .pond{aspect-ratio:2/3}
 .pond{position:relative;width:100%;aspect-ratio:3/2;border-radius:clamp(18px,3vw,34px);overflow:hidden;cursor:pointer;touch-action:manipulation;background:#8ccbbe}
 .pond canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .pond canvas.flat{background:radial-gradient(80% 80% at 50% 50%,#b3e2d8,#6eaea5)}
@@ -132,6 +135,22 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   to{transform:none;opacity:1;clip-path:polygon(-20% -20%,120% -20%,120% 120%,-20% 120%)}
 }
 @media (prefers-reduced-motion:reduce){#boat.shake,#read[open] .paper{animation:none}}
+
+/* The wardrobe: everything each one has, a row for each place it's worn. Tapping puts it on or takes it off. */
+#wear{width:min(380px,calc(100vw - 24px));max-height:calc(100dvh - 24px);margin:auto;padding:18px 14px 14px;border:0;border-radius:26px;
+  background:var(--card);color:var(--ink);box-shadow:0 18px 50px rgba(60,30,50,.28);text-align:center;overflow:auto;overscroll-behavior:contain}
+#wear::backdrop{background:rgba(45,25,40,.2)}
+#wear h2{margin:0 0 4px;font:600 21px/1.2 Fredoka,Figtree,sans-serif}
+#wear h3{margin:12px 0 6px;padding-left:4px;font:600 13px/1.2 Figtree,sans-serif;color:var(--soft);text-align:left}
+#wear .items{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:8px}
+#wear .item{position:relative;width:100%;min-height:0;aspect-ratio:1;padding:0;border-radius:50%;background:#fff8ef;display:grid;place-items:center;
+  border:3px solid transparent;box-shadow:0 2px 6px rgba(60,40,70,.14)}
+#wear .item[aria-pressed=true]{border-color:var(--sel)}
+#wear .item canvas{width:86%;height:86%;pointer-events:none}
+#wear .row{margin-top:14px;display:flex;justify-content:center}
+#wear .go{background:var(--pink);color:var(--pink-ink);min-width:110px}
+#wear .forget{display:block;margin:10px auto 0;min-height:0;padding:6px 10px;background:none;border:0;box-shadow:none;font:500 12px/1.3 Figtree,sans-serif;color:var(--soft);text-decoration:underline;text-underline-offset:2px}
+#wear .forget[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -176,14 +195,21 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   </form>
 </dialog>
 
+<dialog id="wear" aria-labelledby="wear-title">
+  <h2 id="wear-title">Wardrobe</h2>
+  <div id="wear-rows"></div>
+  <div class="row"><button type="button" class="go" id="wear-done">Done</button></div>
+  <button type="button" class="forget" id="wear-forget">Lost a phone? Sign out every phone</button>
+</dialog>
+
 <dialog id="read" aria-labelledby="read-from">
   <div class="paper"><p class="text" id="read-text"></p><p class="from" id="read-from"></p></div>
   <div class="row"><button type="button" class="go" id="read-done">Close</button></div>
 </dialog>
 
 <script>
-// A home-screen app shouldn't zoom: a quick second tap anywhere would zoom in on Safari, and pinching
-// would too. The taps themselves still work, since everything here answers to pointerdown or click.
+// A quick second tap shouldn't zoom in on Safari, since taps here feed the capybaras. Pinching to zoom
+// still works, for a closer look.
 {
   let lastTouchEnd = 0;
   document.addEventListener('touchend', (e) => {
@@ -191,17 +217,29 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     if (now - lastTouchEnd < 350) e.preventDefault();
     lastTouchEnd = now;
   }, { passive: false });
-  for (const type of ['gesturestart', 'gesturechange']) document.addEventListener(type, (e) => e.preventDefault());
 }
 </script>
 <script>
 {
   // Everything in the spring is laid out in a fixed 900 x 600 "pond space" and scaled to the screen.
   const VW = 900, VH = 600;
+  // On a phone held upright, the spring is shown turned on its side so it fills the screen. The pond
+  // itself stays 900 x 600 ("world"); only how it's shown turns. "View" space is the pond as seen on
+  // the screen (600 x 900 when upright): hearts, bubbles, name tags, rain and anything else that rises
+  // or falls live there, so up is always up the screen.
+  let VIEW = 0, VIEW_W = VW, VIEW_H = VH;
+  const toView = (p) => (VIEW ? { x: VH - p.y, y: p.x } : { x: p.x, y: p.y });
+  const toWorld = (v) => (VIEW ? { x: v.y, y: VH - v.x } : { x: v.x, y: v.y });
+  // A spot in view space, a little way from somewhere in the pond.
+  const viewAt = (p, dx = 0, dy = 0) => { const v = toView(p); return { x: v.x + dx, y: v.y + dy }; };
+  const worldTransform = (c, w, h) => { if (VIEW) c.setTransform(0, h / VW, -w / VH, 0, w, 0); else c.setTransform(w / VW, 0, 0, h / VH, 0, 0); };
+  const viewTransform = (c, w, h) => c.setTransform(w / VIEW_W, 0, 0, h / VIEW_H, 0, 0);
+  // Something that stands up (the sign, the wardrobe, the basket) turns back upright about its spot.
+  const upright = (c, x, y) => { if (VIEW) { c.translate(x, y); c.rotate(-VIEW); c.translate(-x, -y); } };
   const pond = document.getElementById('pond');
   const water = document.getElementById('water');
   const scene = document.getElementById('scene');
-  const ctx = scene.getContext('2d');
+  let ctx = scene.getContext('2d');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const rand = (a, b) => a + Math.random() * (b - a);
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -417,7 +455,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     rim.width = scene.width;
     rim.height = scene.height;
     const r = rim.getContext('2d');
-    r.setTransform(rim.width / VW, 0, 0, rim.height / VH, 0, 0);
+    worldTransform(r, rim.width, rim.height);
     seed = 7;
     const edges = [[0, 0, VW, 0], [VW, 0, VW, VH], [VW, VH, 0, VH], [0, VH, 0, 0]];
     const stones = [];
@@ -685,7 +723,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 
   function newPuff(anyAge) {
     const life = rand(7, 12);
-    return { x: rand(80, 820), y: rand(120, 560), r: rand(70, 130), vx: rand(4, 10), vy: rand(-12, -6), life, age: anyAge ? rand(0, life) : 0 };
+    return { x: rand(80, 820) * VIEW_W / VW, y: rand(120, 560) * VIEW_H / VH, r: rand(70, 130), vx: rand(4, 10), vy: rand(-12, -6), life, age: anyAge ? rand(0, life) : 0 };
   }
 
   const addRipple = (x, y, s, t) => {
@@ -705,7 +743,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     const { prop } = CORNERS[next];
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * TAU + rand(-0.2, 0.2), v = rand(70, 110);
-      sparkles.push({ x: prop.x, y: prop.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0 });
+      sparkles.push({ ...viewAt(prop, 0, 0), vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0 });
     }
     for (const c of capys) {
       c.happy = 1;
@@ -798,7 +836,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       // A full tower: a proud moment, then it wobbles and topples a few seconds later.
       c.happy = 1;
       c.toppleAt = t + 3.2;
-      for (let i = 0; i < 6; i++) hearts.push({ x: h.x + rand(-16, 16), y: h.y - 6, vx: rand(-14, 14), age: -i * 0.12 });
+      for (let i = 0; i < 6; i++) hearts.push({ ...viewAt(h, rand(-16, 16), -(6)), vx: rand(-14, 14), age: -i * 0.12 });
     }
   };
 
@@ -831,7 +869,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     }
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * TAU, v = rand(60, 90);
-      sparkles.push({ x: BASKET.x, y: BASKET.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0 });
+      sparkles.push({ ...viewAt(BASKET, 0, 0), vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0 });
     }
     if (reduce) { mandarins = []; basketHeld = Math.min(5, order); basketUntil = t + 4; }
   };
@@ -841,7 +879,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       // Mid-workout there's no room for mandarins up there, so a tap is a little cheer instead.
       const h = headPoint(c);
       c.happy = 1;
-      for (let i = 0; i < 3; i++) hearts.push({ x: h.x + rand(-12, 12), y: h.y - 8, vx: rand(-10, 10), age: -i * 0.12 });
+      for (let i = 0; i < 3; i++) hearts.push({ ...viewAt(h, rand(-12, 12), -(8)), vx: rand(-10, 10), age: -i * 0.12 });
       return;
     }
     if (c.stack.length >= MAX_STACK) {
@@ -911,8 +949,90 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     ctx.restore();
   };
 
+  // Pyjamas and wedding clothes, worn on the back. Each is drawn over the fur, clipped to the body,
+  // with anything that trails (tails, a train, a veil) outside it.
+  const moon = (x, y, r, col, base) => {
+    ctx.fillStyle = col; ellipse(ctx, x, y, r, r); ctx.fill();
+    ctx.fillStyle = base; ellipse(ctx, x + r * 0.45, y - r * 0.35, r * 0.82, r * 0.82); ctx.fill();
+  };
+  const wornOnBody = (kind, her, wc) => {
+    const clipBody = () => { pearBody(0.97); ctx.clip(); };
+    if (kind === 'pjs' && !her) {
+      // Jonny's pyjama bottoms: long striped pants with little moons, and a drawstring at the waist.
+      ctx.save(); clipBody();
+      ctx.fillStyle = '#8e9be0'; ctx.fillRect(-112, -50, 64, 100);
+      ctx.strokeStyle = 'rgba(255,255,255,.32)'; ctx.lineWidth = 2.2;
+      for (let y = -42; y <= 42; y += 7) { ctx.beginPath(); ctx.moveTo(-112, y); ctx.lineTo(-48, y); ctx.stroke(); }
+      for (const [x, y] of [[-60, -17], [-74, 5], [-62, 21], [-84, -9], [-82, 23], [-71, -29]]) moon(x, y, 3, '#ffe08a', '#8e9be0');
+      ctx.fillStyle = '#6f7bc4'; ctx.fillRect(-53, -50, 5.5, 100);
+      ctx.restore();
+      ctx.strokeStyle = '#fffaf2'; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+      for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(-50, s * 1.5); ctx.quadraticCurveTo(-56, s * 5, -60, s * 3); ctx.stroke(); }
+    } else if (kind === 'pjs') {
+      // Ellis's pyjamas: a pink top with white dots and buttons, and short pants with little hearts.
+      ctx.save(); clipBody();
+      ctx.fillStyle = '#ff9fc2'; ctx.fillRect(-112, -50, 64, 100);
+      ctx.fillStyle = 'rgba(255,255,255,.85)';
+      for (const [x, y] of [[-62, -18], [-76, 4], [-64, 20], [-86, -10], [-84, 22], [-72, -30]]) heartPath(ctx, x, y + 2, 5.5), ctx.fill();
+      ctx.fillStyle = '#ffc4da'; ctx.fillRect(-50, -50, 70, 100);
+      ctx.fillStyle = 'rgba(255,255,255,.9)';
+      for (let x = -46; x < 0; x += 8) for (let y = -36 + ((x / 8) % 2 ? 4 : 0); y <= 36; y += 8) { ellipse(ctx, x, y, 1.5, 1.5); ctx.fill(); }
+      ctx.fillStyle = '#fff'; for (let y = -40; y <= 40; y += 5) { ellipse(ctx, -50, y, 2.6, 2.6); ctx.fill(); }
+      ctx.restore();
+      for (const x of [-24, -34, -44]) { ctx.fillStyle = '#fff'; ellipse(ctx, x, 0, 2.2, 2.2); ctx.fill(); ctx.fillStyle = wc.deep; ellipse(ctx, x, 0, 0.8, 0.8); ctx.fill(); }
+    } else if (kind === 'tux') {
+      // A black tailcoat: satin lapels, a white shirt at the collar with a flower in his colour, and
+      // two tails split over the back.
+      for (const s of [-1, 1]) {
+        ctx.fillStyle = 'rgba(30,20,40,.25)'; ctx.beginPath(); ctx.moveTo(-74, s * 2); ctx.lineTo(-74, s * 15); ctx.quadraticCurveTo(-92, s * 18, -107, s * 11); ctx.quadraticCurveTo(-92, s * 4, -74, s * 2); ctx.fill();
+        ctx.fillStyle = '#2b2733'; ctx.beginPath(); ctx.moveTo(-74, s * 1); ctx.lineTo(-74, s * 14); ctx.quadraticCurveTo(-92, s * 17, -106, s * 9.5); ctx.quadraticCurveTo(-92, s * 3, -74, s * 1); ctx.fill();
+      }
+      ctx.save(); clipBody();
+      ctx.fillStyle = '#2b2733'; ctx.fillRect(-80, -50, 100, 100);
+      const g = ctx.createRadialGradient(-44, -14, 2, -44, -14, 34);
+      g.addColorStop(0, 'rgba(255,255,255,.16)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g; ctx.fillRect(-80, -50, 100, 100);
+      ctx.strokeStyle = '#17141d'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(-46, 0); ctx.lineTo(-80, 0); ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = '#fffaf5'; ctx.beginPath(); ctx.moveTo(-12, -10); ctx.lineTo(-36, 0); ctx.lineTo(-12, 10); ctx.closePath(); ctx.fill();
+      for (const s of [-1, 1]) { ctx.fillStyle = '#4a4555'; ctx.beginPath(); ctx.moveTo(-12, s * 10); ctx.lineTo(-36, 0); ctx.lineTo(-28, s * 15); ctx.lineTo(-12, s * 19); ctx.closePath(); ctx.fill(); }
+      for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; ctx.fillStyle = wc.main; ellipse(ctx, -24 + Math.cos(a) * 2.2, 13 + Math.sin(a) * 2.2, 1.8, 1.8); ctx.fill(); }
+      ctx.fillStyle = '#ffe08a'; ellipse(ctx, -24, 13, 1.3, 1.3); ctx.fill();
+    } else if (kind === 'gown') {
+      // A white wedding dress with lace at the edges and a pink sash and bow, a train floating out
+      // behind, and a sheer veil from the back of her head over it all.
+      ctx.fillStyle = 'rgba(60,40,50,.12)'; ellipse(ctx, -98, 3, 24, 29); ctx.fill();
+      ctx.fillStyle = 'rgba(255,251,248,.95)'; ellipse(ctx, -100, 0, 24, 29); ctx.fill();
+      ctx.strokeStyle = 'rgba(232,205,218,.95)'; ctx.lineWidth = 1.2; ctx.setLineDash([2, 3]); ellipse(ctx, -100, 0, 21, 26); ctx.stroke(); ctx.setLineDash([]);
+      ctx.save(); clipBody();
+      const g = ctx.createLinearGradient(0, -40, 0, 40);
+      g.addColorStop(0, '#efe4ea'); g.addColorStop(0.3, '#fffbf8'); g.addColorStop(0.7, '#fffbf8'); g.addColorStop(1, '#efe4ea');
+      ctx.fillStyle = g; ctx.fillRect(-112, -50, 132, 100);
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(232,205,218,.95)'; ctx.lineWidth = 1.2; ctx.setLineDash([2, 3]); pearBody(0.9); ctx.stroke(); ctx.setLineDash([]);
+      ctx.save(); clipBody(); ctx.fillStyle = wc.main; ctx.fillRect(-46, -50, 6.5, 100); ctx.restore();
+      ctx.fillStyle = wc.main;
+      for (const s of [-1, 1]) { ellipse(ctx, -43, s * 5, 4, 5.5, s * 0.5); ctx.fill(); }
+      ctx.fillStyle = wc.deep; ellipse(ctx, -43, 0, 2.4, 2.4); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.42)'; ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(-10, -15); ctx.quadraticCurveTo(-62, -48, -122, -28); ctx.quadraticCurveTo(-134, 0, -122, 28); ctx.quadraticCurveTo(-62, 48, -10, 15); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.9)';
+      for (const [x, y] of [[-70, -24], [-92, 12], [-110, -8], [-58, 22], [-104, 26]]) { ellipse(ctx, x, y, 1, 1); ctx.fill(); }
+    }
+  };
+  // Sleeves and trouser legs on the feet under the water.
+  const legWear = (kind, her, hind, side) => {
+    const sleeve = (col, cuff, end) => {
+      ctx.fillStyle = col; rrect(ctx, -7, side > 0 ? -8 : -end, 14, 8 + end, 5); ctx.fill();
+      ctx.fillStyle = cuff; rrect(ctx, -7.4, side > 0 ? end - 2.5 : -end - 0.5, 14.8, 3, 1.5); ctx.fill();
+    };
+    if (kind === 'pjs' && !her && hind) sleeve('rgba(142,155,224,.8)', 'rgba(111,123,196,.9)', 8);
+    else if (kind === 'pjs' && her) sleeve(hind ? 'rgba(255,159,194,.8)' : 'rgba(255,196,218,.8)', 'rgba(255,255,255,.85)', hind ? 1 : 0);
+    else if (kind === 'tux') sleeve('rgba(43,39,51,.75)', hind ? 'rgba(43,39,51,.85)' : 'rgba(255,250,245,.9)', 8);
+  };
+
   const capyUnderwater = (c, t) => {
-    const fur = furOf(c);
+    const fur = furOf(c), dress = outfitOf(c.name).body, her = c.tag === '#ffc2d5', wc = wearColours(c.tag);
     ctx.save();
     ctx.translate(c.x, c.y); ctx.rotate(c.a); ctx.scale(c.k, c.k);
     // Four feet paddling under the water while they swim, front and back taking turns, and still at rest.
@@ -928,6 +1048,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
         ctx.fillStyle = `rgba(${fur.deep},.45)`; ellipse(ctx, 0, side * 4, 6.5, 8.5); ctx.fill();
         ctx.fillStyle = `rgba(${fur.deep},.32)`;
         for (const toe of [-3.6, 0, 3.6]) { ellipse(ctx, toe, side * 11.5, 2.3, 2.3); ctx.fill(); }
+        if (dress) legWear(dress, her, i === 0, side);
         ctx.restore();
       }
     });
@@ -950,6 +1071,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     const shine = ctx.createRadialGradient(-44, -13, 2, -44, -13, 30);
     shine.addColorStop(0, 'rgba(255,238,210,.42)'); shine.addColorStop(1, 'rgba(255,238,210,0)');
     ctx.fillStyle = shine; pearBody(0.82); ctx.fill();
+    if (dress) wornOnBody(dress, her, wc);
     ctx.restore();
   };
 
@@ -1011,7 +1133,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       // A little dumbbell held overhead: it looks bigger as it comes up toward us, and its shadow falls further away.
       const sc = 0.78 + lift * 0.42, off = 4 + lift * 10;
       ctx.save();
-      ctx.rotate(-c.a);
+      ctx.rotate(-c.a - VIEW);
       softShadow(off, off * 1.3, 20 * sc, 20 * sc, 0.55);
       ctx.restore();
       ctx.save();
@@ -1041,18 +1163,18 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     const wear = activity === 'gym' && c.snug ? null : party ? 'party' : worn.head;
     if (wear === 'party') {
       ctx.save();
-      ctx.translate(-4, 0); ctx.rotate(-c.a); ctx.translate(0, -5);
+      ctx.translate(-4, 0); ctx.rotate(-c.a - VIEW); ctx.translate(0, -5);
       hatItem(wear, c.tag, t);
       ctx.restore();
     } else if (wear) {
       // Which way is up the screen, in the head's own frame, for the tall hats to lean.
-      hatUp = { x: -Math.sin(c.a), y: -Math.cos(c.a) };
+      hatUp = { x: -Math.sin(c.a + VIEW), y: -Math.cos(c.a + VIEW) };
       wornOnHead(wear, c.tag);
     }
     // The tower: each mandarin higher up sits closer to us, so it looks a little bigger, leans up the
     // screen whichever way the capybara faces (so every layer shows), and sways more.
     ctx.translate(-2, 0);
-    const up = { x: -Math.sin(c.a), y: -Math.cos(c.a) };
+    const up = { x: -Math.sin(c.a + VIEW), y: -Math.cos(c.a + VIEW) };
     c.stack.forEach((item, i) => {
       const level = i + 1, lift = 1 - item.drop;
       const sway = Math.sin(t * 1.8 + level * 0.8 + c.phase) * level * (c.toppleAt ? 2.6 : 1.3);
@@ -1075,7 +1197,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     if (left <= 0) return;
     // Pops in, then fades out over its last half second, however long it's up for.
     const shown = Math.max(0, t - c.tagFrom), pop = Math.min(1, shown / 0.18), fade = Math.min(1, left / 0.5);
-    const h = headPoint(c);
+    const h = toView(headPoint(c));
     const fs = Math.min(30, 12.5 * pondPerPx);
     ctx.font = `600 ${fs.toFixed(1)}px Fredoka, Figtree, sans-serif`;
     const w = ctx.measureText(c.name).width + fs * 1.1, hgt = fs * 1.55;
@@ -1333,7 +1455,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       if (nap && c.snug && t > c.zAt) {
         // A small z, then bigger ones, drifting up and out to their own side; then a pause for breath.
         const h = headPoint(c), n = c.zN = ((c.zN || 0) + 1) % 4;
-        if (n < 3) zs.push({ x: h.x + (c === pair.left ? -14 : 14), y: h.y - 44, age: 0, s: 0.8 + n * 0.35, side: c === pair.left ? -1 : 1 });
+        if (n < 3) zs.push({ ...viewAt(h, (c === pair.left ? -14 : 14), -(44)), age: 0, s: 0.8 + n * 0.35, side: c === pair.left ? -1 : 1 });
         c.zAt = t + (n < 3 ? 0.8 : 1.4);
       }
       // Cooking: they take turns leaning in for a bite, then blush with a little heart.
@@ -1342,13 +1464,13 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
         c.nextBite = t + rand(2.6, 3.8);
         c.happy = 1;
         const h = headPoint(c);
-        hearts.push({ x: h.x + rand(-6, 6), y: h.y - 10, vx: rand(-6, 6), age: -0.45 });
+        hearts.push({ ...viewAt(h, rand(-6, 6), -(10)), vx: rand(-6, 6), age: -0.45 });
       }
       // Little pixel stars pop out of each controller while they play.
       if (activity === 'game' && c.snug && t > (c.pixelAt || 0)) {
         const hx = c.x + Math.cos(c.a) * CONTROLLER_REACH * c.k, hy = c.y + Math.sin(c.a) * CONTROLLER_REACH * c.k;
         const a = rand(0, TAU), v = rand(30, 55);
-        pixels.push({ x: hx, y: hy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, age: 0, s: rand(5, 7), colour: PIXEL_COLOURS[Math.floor(rand(0, PIXEL_COLOURS.length))] });
+        pixels.push({ ...viewAt({ x: hx, y: hy }), vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, age: 0, s: rand(5, 7), colour: PIXEL_COLOURS[Math.floor(rand(0, PIXEL_COLOURS.length))] });
         c.pixelAt = t + rand(0.3, 0.7);
       }
       // A couple of sweat drops fly off at the top of every rep.
@@ -1357,20 +1479,20 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       if (lift > 0.96 && !c.atTop) {
         c.atTop = true;
         const h = headPoint(c);
-        for (let i = 0; i < 2; i++) { const a = c.a + Math.PI + rand(-1.2, 1.2); sweat.push({ x: h.x, y: h.y - 6, vx: Math.cos(a) * rand(30, 50), vy: Math.sin(a) * rand(30, 50) - 30, age: 0 }); }
+        for (let i = 0; i < 2; i++) { const a = c.a + VIEW + Math.PI + rand(-1.2, 1.2); sweat.push({ ...viewAt(h, 0, -(6)), vx: Math.cos(a) * rand(30, 50), vy: Math.sin(a) * rand(30, 50) - 30, age: 0 }); }
       } else if (lift < 0.5) {
         c.atTop = false;
       }
       if (c.goal && c.goal.drop >= 1 && dist < 58 * c.k) {
         const m = c.goal;
         m.vx += (dx / dist) * 30; m.vy += (dy / dist) * 30;
-        for (let i = 0; i < 3; i++) hearts.push({ x: c.x + rand(-10, 10), y: c.y - 10, vx: rand(-8, 8), age: -i * 0.18 });
+        for (let i = 0; i < 3; i++) hearts.push({ ...viewAt(c, rand(-10, 10), -(10)), vx: rand(-8, 8), age: -i * 0.18 });
         c.happy = 1;
         for (const o of capys) if (o.goal === m) { o.goal = null; o.nextWander = t + rand(2, 4); }
       }
     }
     if (pair && (!activity || nap) && capys.every((c) => c.snug) && t > pair.heartAt) {
-      hearts.push({ x: pair.x + rand(-4, 4), y: pair.y + 30, vx: rand(-4, 4), age: 0, big: true });
+      hearts.push({ ...viewAt(pair, rand(-4, 4), 30), vx: rand(-4, 4), age: 0, big: true });
       pair.heartAt = t + (nap ? 4 : 2.4);
     }
     const together = pair && capys.every((c) => c.snug);
@@ -1381,11 +1503,11 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       winner.happy = 1;
       for (let i = 0; i < 10; i++) {
         const a = (i / 10) * TAU, v = rand(60, 95);
-        pixels.push({ x: h.x, y: h.y - 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, s: rand(6, 8.5), colour: PIXEL_COLOURS[i % PIXEL_COLOURS.length] });
+        pixels.push({ ...viewAt(h, 0, -(6)), vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, s: rand(6, 8.5), colour: PIXEL_COLOURS[i % PIXEL_COLOURS.length] });
       }
       const other = capys.find((c) => c !== winner);
       const o = headPoint(other);
-      hearts.push({ x: o.x + rand(-6, 6), y: o.y - 10, vx: rand(-6, 6), age: -0.3 });
+      hearts.push({ ...viewAt(o, rand(-6, 6), -(10)), vx: rand(-6, 6), age: -0.3 });
       roundEndsAt = t + rand(5, 8);
     }
     if (activity === 'cook' && pair) trayAt = trayFrom(pair);
@@ -1403,7 +1525,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       }
       potPuffAt = t + 0.35;
       if (capys.every((c) => c.snug) && t > potHeartAt) {
-        hearts.push({ x: POT.x + rand(-8, 8), y: POT.y - 18, vx: rand(-6, 6), age: 0 });
+        hearts.push({ ...viewAt(POT, rand(-8, 8), -(18)), vx: rand(-6, 6), age: 0 });
         potHeartAt = t + 2.6;
       }
     }
@@ -1456,7 +1578,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     while (fallKind && t > nextFall && !reduce) {
       const snow = fallKind === 'snow', real = weather.kind === 'snow';
       falling.push({
-        kind: fallKind, x: rand(60, 840), y: rand(40, 520), vx: rand(-14, 8), vy: snow ? rand(6, 16) : rand(4, 12),
+        kind: fallKind, x: rand(60, 840) * VIEW_W / VW, y: rand(40, 520) * VIEW_H / VH, vx: rand(-14, 8), vy: snow ? rand(6, 16) : rand(4, 12),
         age: 0, life: snow ? rand(2.5, 4.5) : rand(3, 4.5), size: snow ? (real ? rand(2.6, 4.6) : rand(1.6, 3.2)) : rand(6, 9),
         rot: rand(0, TAU), vr: rand(-1.4, 1.4), colour: season.colours[Math.floor(rand(0, season.colours.length))],
       });
@@ -1465,10 +1587,11 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     for (const f of falling) {
       f.age += dt;
       f.x += (f.vx + Math.sin(f.age * 1.8 + f.rot) * 12) * dt; f.y += f.vy * dt; f.rot += f.vr * dt;
-      if (f.age >= f.life && f.kind !== 'snow' && f.x > 100 && f.x < 800 && f.y > 100 && f.y < 500) {
+      const w = toWorld(f);
+      if (f.age >= f.life && f.kind !== 'snow' && w.x > 100 && w.x < 800 && w.y > 100 && w.y < 500) {
         // Landed on the water: it floats now, with a little ring.
-        addRipple(f.x, f.y, 0.25, t);
-        const b = newFloater(f.x, f.y, 0);
+        addRipple(w.x, w.y, 0.25, t);
+        const b = newFloater(w.x, w.y, 0);
         b.color = f.colour; b.rot = f.rot; b.size = f.kind === 'leaf' ? f.size * 1.25 : f.size * 1.2;
         blossoms.push(b);
         const staying = blossoms.filter((o) => !o.leaving);
@@ -1510,7 +1633,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     light = mixLight(light, goalLight, Math.min(1, dt * 1.5));
     if (basketHeld && t > basketUntil) basketHeld = 0;
     if (specialDay && t > signHeartAt) {
-      hearts.push({ x: SIGN.x + rand(-14, 14), y: SIGN.y - 34, vx: rand(-10, 4), age: 0 });
+      hearts.push({ ...viewAt(SIGN, rand(-14, 14), -(34)), vx: rand(-10, 4), age: 0 });
       signHeartAt = t + 1.6;
     }
   };
@@ -1623,7 +1746,10 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     const w1 = ctx.measureText(line1).width;
     ctx.font = `500 ${fs2.toFixed(1)}px Fredoka, Figtree, sans-serif`;
     const w = Math.max(w1, ctx.measureText(line2).width) + fs * 1.4, h = fs * 1.4 + fs2 * 1.3 + fs * 0.6;
-    const x = SIGN.x - 46 - w + (1 - pop) * 10, y = SIGN.y - h / 2;
+    // Beside the sign, or above it when the spring is upright and the sign is along the bottom.
+    const sv = toView(SIGN);
+    const x = VIEW ? clamp(sv.x - w / 2, 8, VIEW_W - w - 8) : sv.x - 46 - w + (1 - pop) * 10;
+    const y = VIEW ? sv.y - 50 - h + (1 - pop) * 10 : sv.y - h / 2;
     ctx.globalAlpha = 0.96 * fade * pop;
     ctx.fillStyle = '#ffffff'; rrect(ctx, x, y, w, h, Math.min(18, h / 2)); ctx.fill();
     ctx.strokeStyle = '#ffc2d5'; ctx.lineWidth = 2; rrect(ctx, x, y, w, h, Math.min(18, h / 2)); ctx.stroke();
@@ -1643,7 +1769,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       gl.uniform2f(uRes, water.width, water.height);
       gl.uniform1f(uTime, t);
       const arr = new Float32Array(32);
-      ripples.forEach((r, i) => arr.set([r.x / VW, r.y / VH, r.t, r.s], i * 4));
+      ripples.forEach((r, i) => { const v = toView(r); arr.set([v.x / VIEW_W, v.y / VIEW_H, r.t, r.s], i * 4); });
       gl.uniform4fv(uRip, arr);
       gl.uniform3fv(uTint, light.tint);
       gl.uniform1f(uSun, light.sun);
@@ -1653,7 +1779,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       const dim = `brightness(${((light.tint[0] + light.tint[1] + light.tint[2]) / 3).toFixed(2)})`;
       if (dim !== flatDim) { water.style.filter = dim; flatDim = dim; }
     }
-    ctx.setTransform(scene.width / VW, 0, 0, scene.height / VH, 0, 0);
+    worldTransform(ctx, scene.width, scene.height);
     ctx.clearRect(0, 0, VW, VH);
     for (const r of ripples) {
       const age = t - r.t;
@@ -1680,33 +1806,18 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       const size = Math.max(0, 2.2 * (1 - d.age / 0.45));
       ellipse(ctx, d.x, d.y, size, size); ctx.fill();
     }
-    ctx.fillStyle = 'rgba(200,236,255,.95)';
-    for (const d of sweat) {
-      const size = Math.max(0, 2.6 * (1 - d.age / 0.6));
-      ellipse(ctx, d.x, d.y, size, size * 1.3); ctx.fill();
-    }
-    // Pixel stars stay square and upright, like the ones on a game screen.
-    for (const px of pixels) {
-      const life = 1 - px.age / 0.9, size = px.s * (0.6 + 0.4 * life);
-      ctx.globalAlpha = Math.min(1, life * 1.6);
-      ctx.fillStyle = px.colour;
-      ctx.fillRect(px.x - size / 2, px.y - size / 2, size, size);
-      ctx.fillStyle = 'rgba(255,255,255,.7)';
-      ctx.fillRect(px.x - size / 2, px.y - size / 2, size / 3, size / 3);
-    }
-    ctx.globalAlpha = 1;
     // Where the spout's water lands: a churning white splash.
     ctx.fillStyle = 'rgba(255,255,255,.5)';
     ellipse(ctx, SPOUT.x, SPOUT.y, 11 + Math.sin(t * 7) * 2, 8 + Math.cos(t * 6) * 1.5); ctx.fill();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(rim, 0, 0);
-    ctx.setTransform(scene.width / VW, 0, 0, scene.height / VH, 0, 0);
+    worldTransform(ctx, scene.width, scene.height);
     spoutWater(t);
     pot(t);
-    basket(t);
-    drawSign();
+    ctx.save(); upright(ctx, BASKET.x, BASKET.y); basket(t); ctx.restore();
+    ctx.save(); upright(ctx, SIGN.x, SIGN.y); drawSign(); ctx.restore();
     drawNotepad(t);
-    drawWardrobe(t);
+    ctx.save(); upright(ctx, WARDROBE.x, WARDROBE.y); drawWardrobe(t); ctx.restore();
     drawBunting(t);
     // Evening and night: a veil over everything already drawn, then lantern light and fireflies on top.
     const [vr, vg, vb, va] = light.veil;
@@ -1734,6 +1845,23 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     drawNightFlies(t);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
+    // From here on, the screen's own way up.
+    viewTransform(ctx, scene.width, scene.height);
+    ctx.fillStyle = 'rgba(200,236,255,.95)';
+    for (const d of sweat) {
+      const size = Math.max(0, 2.6 * (1 - d.age / 0.6));
+      ellipse(ctx, d.x, d.y, size, size * 1.3); ctx.fill();
+    }
+    // Pixel stars stay square and upright, like the ones on a game screen.
+    for (const px of pixels) {
+      const life = 1 - px.age / 0.9, size = px.s * (0.6 + 0.4 * life);
+      ctx.globalAlpha = Math.min(1, life * 1.6);
+      ctx.fillStyle = px.colour;
+      ctx.fillRect(px.x - size / 2, px.y - size / 2, size, size);
+      ctx.fillStyle = 'rgba(255,255,255,.7)';
+      ctx.fillRect(px.x - size / 2, px.y - size / 2, size / 3, size / 3);
+    }
+    ctx.globalAlpha = 1;
     for (const h of hearts) if (h.age > 0) heart(h);
     for (const f of flights) flight(f);
     holdHeart(t);
@@ -1756,7 +1884,19 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   };
 
   // ---------- Size, input and the loop ----------
+  // Upright or sideways: decided by the screen, and changed whenever the phone turns.
+  const setShape = () => {
+    const tall = innerHeight > innerWidth * 1.15;
+    if (tall === Boolean(VIEW)) return;
+    pond.parentElement.classList.toggle('tall', tall);
+    VIEW = tall ? Math.PI / 2 : 0; VIEW_W = tall ? VH : VW; VIEW_H = tall ? VW : VH;
+    // Anything already rising or falling up the screen starts afresh the new way round.
+    for (const list of [hearts, zs, sweat, sparkles, pixels, falling, flights, rain, splashes, confetti]) list.length = 0;
+    steam.forEach((_, i) => { steam[i] = newPuff(true); });
+    picker = null;
+  };
   const resize = () => {
+    setShape();
     const r = pond.getBoundingClientRect();
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     scene.width = Math.max(1, Math.round(r.width * dpr));
@@ -1764,7 +1904,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     const gd = Math.min(1.5, dpr);
     water.width = Math.max(1, Math.round(r.width * gd));
     water.height = Math.max(1, Math.round(r.height * gd));
-    pondPerPx = VW / Math.max(1, r.width);
+    pondPerPx = VIEW_W / Math.max(1, r.width);
     if (gl) gl.viewport(0, 0, water.width, water.height);
     buildRim();
     draw(now());
@@ -1776,10 +1916,12 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   // The name tags use Fredoka; redraw once it has loaded.
   document.fonts.ready.then(() => { if (reduce) draw(now()); });
 
-  const toPond = (e) => {
+  // Where a finger is: on the screen (view), and in the pond (world).
+  const toViewPt = (e) => {
     const r = pond.getBoundingClientRect();
-    return { x: ((e.clientX - r.left) / r.width) * VW, y: ((e.clientY - r.top) / r.height) * VH };
+    return { x: ((e.clientX - r.left) / r.width) * VIEW_W, y: ((e.clientY - r.top) / r.height) * VIEW_H };
   };
+  const toPond = (e) => toWorld(toViewPt(e));
 
   // ---------- The love letter ----------
   const letterDialog = document.getElementById('letter');
@@ -1862,14 +2004,13 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
         try { await api('read', { id }); sentReads.push(id); }
         catch (err) { if (err.reason === 'offline' || err.reason === 'device') { cut = true; break; } sentReads.push(id); }
       }
-      for (const kind of cut ? [] : ['mood', 'outfit', 'spin', 'heart']) {
+      for (const kind of cut ? [] : ['mood', 'outfit', 'heart']) {
         const item = waiting[kind];
         if (!item) continue;
         if (Date.now() - item.at > OUTBOX_MAX_AGE) { gone[kind] = item.at; continue; }
         try {
           if (kind === 'heart') await api('send');
-          else if (kind === 'spin') await api('spin', { winner: item.winner, at: item.at });
-          else if (kind === 'outfit') await api('outfit', { head: item.head, face: item.face, neck: item.neck, day: item.day });
+          else if (kind === 'outfit') await api('outfit', { head: item.head, face: item.face, neck: item.neck, body: item.body, until: item.until, day: item.day });
           else await api('mood', { mood: item.mood });
           gone[kind] = item.at;
         } catch (err) {
@@ -2046,12 +2187,12 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     const m = moodOf(c.name);
     // While the picker is out, it gets the room; the one picked is marked among its choices.
     if (!m || picker) return;
-    const h = headPoint(c), r = moodSize();
+    const h = toView(headPoint(c)), r = moodSize();
     const pop = moodPopAt[c.name] ? backOut(Math.min(1, (t - moodPopAt[c.name]) / 0.35)) : 1;
     const bob = Math.sin(t * 1.6 + c.phase) * 2;
     // Each leans away from the other, so they don't crowd when the two are cuddled up.
-    const other = capys.find((o) => o !== c), side = other && other.x > c.x ? -1 : 1;
-    const x = clamp(h.x + side * r * 1.35, r + 12, VW - r - 12), y = Math.max(r + 12, h.y - 30 * c.k - r * 0.75 + bob);
+    const other = capys.find((o) => o !== c), side = other && toView(other).x > toView(c).x ? -1 : 1;
+    const x = clamp(h.x + side * r * 1.35, r + 12, VIEW_W - r - 12), y = Math.max(r + 12, h.y - 30 * c.k - r * 0.75 + bob);
     ctx.save();
     ctx.fillStyle = 'rgba(255,255,255,.9)';
     ctx.globalAlpha = Math.min(1, pop);
@@ -2070,13 +2211,13 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   };
   // The faces to pick from fan out above your capybara (below it, near the top edge).
   let picker = null;
-  const pickerItems = () => (picker.kind === 'outfit' ? todaysWear(picker.capy.name) : MOODS);
+  const pickerItems = () => MOODS;
   const pickerSpots = () => {
-    const items = pickerItems(), c = picker.capy, h = headPoint(c);
+    const items = pickerItems(), c = picker.capy, h = toView(headPoint(c));
     if (items.length > 6) {
       // All the way round the head, starting at the top, moved in from the edges to stay in view.
       const r = moodSize() * 1.05, R = (r * 1.16) / Math.sin(Math.PI / items.length);
-      const cx = clamp(h.x, R + r + 8, VW - R - r - 8), cy = clamp(h.y, R + r + 8, VH - R - r - 8);
+      const cx = clamp(h.x, R + r + 8, VIEW_W - R - r - 8), cy = clamp(h.y, R + r + 8, VIEW_H - R - r - 8);
       return items.map((m, i) => {
         const a = -Math.PI / 2 + (i / items.length) * TAU;
         return { item: m, r, x: cx + Math.cos(a) * R, y: cy + Math.sin(a) * R };
@@ -2088,13 +2229,13 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       const a = (i - (items.length - 1) / 2) * 0.58;
       return {
         item: m, r,
-        x: clamp(h.x + Math.sin(a) * R, r + 10, VW - r - 10),
+        x: clamp(h.x + Math.sin(a) * R, r + 10, VIEW_W - r - 10),
         y: h.y + (down ? 1 : -1) * (12 * c.k + Math.cos(a) * R),
       };
     });
   };
-  const openPicker = (capy, kind = 'mood') => {
-    picker = { capy, kind, at: now(), until: now() + 8 };
+  const openPicker = (capy) => {
+    picker = { capy, at: now(), until: now() + 8 };
     if (navigator.vibrate) navigator.vibrate(15);
     if (reduce) draw(now());
   };
@@ -2102,7 +2243,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   const drawPicker = (t) => {
     if (!picker) return;
     if (t > picker.until) { picker = null; return; }
-    const current = moodOf(me), worn = outfitOf(me);
+    const current = moodOf(me);
     pickerSpots().forEach((s, i) => {
       const u = backOut(Math.min(1, Math.max(0, (t - picker.at - i * 0.05) / 0.3)));
       if (u <= 0) return;
@@ -2113,16 +2254,13 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       ellipse(ctx, 0, 0, s.r, s.r); ctx.fill();
       ctx.shadowColor = 'transparent';
       ctx.fillStyle = s.item.tint; ellipse(ctx, 0, 0, s.r - 2.5, s.r - 2.5); ctx.fill();
-      const on = picker.kind === 'outfit'
-        ? worn[s.item.slot] === s.item.key
-        : current && current.key === s.item.key;
+      const on = current && current.key === s.item.key;
       if (on) {
         ctx.lineWidth = 3; ctx.strokeStyle = picker.capy.tag;
         ellipse(ctx, 0, 0, s.r - 1.5, s.r - 1.5); ctx.stroke();
       }
       ctx.scale(s.r / 22, s.r / 22);
-      if (picker.kind === 'outfit') outfitIcon(s.item.key, picker.capy.tag, t);
-      else moodFace(s.item.key, picker.capy.tag);
+      moodFace(s.item.key, picker.capy.tag);
       ctx.restore();
     });
   };
@@ -2196,7 +2334,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     const t = now(), h = headPoint(c);
     c.happy = 1;
     c.tagFrom = t; c.tagUntil = t + TAG_SECONDS + 1;
-    for (let i = 0; i < 10; i++) hearts.push({ x: h.x + rand(-18, 18), y: h.y - 6, vx: rand(-16, 16), age: -i * 0.16, big: i % 3 === 0 });
+    for (let i = 0; i < 10; i++) hearts.push({ ...viewAt(h, rand(-18, 18), -(6)), vx: rand(-16, 16), age: -i * 0.16, big: i % 3 === 0 });
     if (reduce) draw(t);
   };
   // Opening the app shows a heart that came while it was closed, once.
@@ -2248,15 +2386,15 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   const sendLove = (c) => {
     const t = now(), h = headPoint(c);
     c.happy = 1;
-    flights.push({ x: h.x, y: h.y - 38 * c.k, age: 0, wob: rand(0, TAU) });
-    for (let i = 0; i < 4; i++) hearts.push({ x: h.x + rand(-14, 14), y: h.y - 8, vx: rand(-12, 12), age: -i * 0.1 });
+    flights.push({ ...viewAt(h, 0, -(38 * c.k)), age: 0, wob: rand(0, TAU) });
+    for (let i = 0; i < 4; i++) hearts.push({ ...viewAt(h, rand(-14, 14), -(8)), vx: rand(-12, 12), age: -i * 0.1 });
     if (reduce) draw(t);
     api('send').catch((err) => {
       // No signal: it waits, and goes on its own once there is.
       if (err.reason === 'offline') { queue('heart', { at: Date.now() }); return; }
       // It didn't go: a few grey hearts sink back into the water instead.
       const hh = headPoint(c);
-      for (let i = 0; i < 3; i++) hearts.push({ x: hh.x + rand(-12, 12), y: hh.y - 10, vx: rand(-6, 6), age: -i * 0.15, grey: true, sink: true });
+      for (let i = 0; i < 3; i++) hearts.push({ ...viewAt(hh, rand(-12, 12), -(10)), vx: rand(-6, 6), age: -i * 0.15, grey: true, sink: true });
       if (reduce) draw(now());
     });
   };
@@ -2290,10 +2428,10 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     const c = capyNamed(lucky.winner), h = headPoint(c);
     c.happy = 1;
     c.tagFrom = t; c.tagUntil = t + TAG_SECONDS + 1.5;
-    for (let i = 0; i < 8; i++) hearts.push({ x: h.x + rand(-18, 18), y: h.y - 6, vx: rand(-16, 16), age: -i * 0.1, big: i % 2 === 0 });
+    for (let i = 0; i < 8; i++) hearts.push({ ...viewAt(h, rand(-18, 18), -(6)), vx: rand(-16, 16), age: -i * 0.1, big: i % 2 === 0 });
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * TAU, v = rand(50, 80);
-      sparkles.push({ x: LUCKY.x, y: LUCKY.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0 });
+      sparkles.push({ ...viewAt(LUCKY, 0, 0), vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0 });
     }
     if (navigator.vibrate) navigator.vibrate(15);
     if (reduce) draw(t);
@@ -2322,10 +2460,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     // Without the server (not joined yet, or offline) it still spins; it just isn't shared.
     const pick = paired()
       ? api('spin').then((r) => { if (r.at) saved.set('seenSpin', String(r.at)); return r.winner; }).catch((err) => {
-        const winner = local();
-        // No signal: this pick is the one the other phone hears about once it's back.
-        if (err.reason === 'offline') { const at = Date.now(); queue('spin', { winner, at }); saved.set('seenSpin', String(at)); }
-        return winner;
+        // No signal: it still spins, just for this phone. Only the server's picks are shared.
+        return local();
       })
       : Promise.resolve(local());
     spinTo(pick);
@@ -2341,7 +2477,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     lucky.angle = toward(spin.winner);
     const c = capyNamed(spin.winner), h = headPoint(c);
     c.happy = 1;
-    for (let i = 0; i < 8; i++) hearts.push({ x: h.x + rand(-18, 18), y: h.y - 6, vx: rand(-16, 16), age: -i * 0.1, big: i % 2 === 0 });
+    for (let i = 0; i < 8; i++) hearts.push({ ...viewAt(h, rand(-18, 18), -(6)), vx: rand(-16, 16), age: -i * 0.1, big: i % 2 === 0 });
     if (reduce) draw(now());
   };
   const drawLucky = (t) => {
@@ -2460,7 +2596,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     boats.push({ ...note, hull, sail, x: at.x, y: at.y, vx: 0, vy: 0, goal: null, nextGoal: 0, phase: rand(0, TAU), born: t, mode: 'float' });
     if (live) {
       addRipple(at.x, at.y, 0.6, t);
-      for (let i = 0; i < 6; i++) sparkles.push({ x: at.x, y: at.y, vx: rand(-60, 60), vy: rand(-60, 30), age: 0 });
+      for (let i = 0; i < 6; i++) sparkles.push({ ...viewAt(at, 0, 0), vx: rand(-60, 60), vy: rand(-60, 30), age: 0 });
     }
     if (reduce) draw(t);
   };
@@ -2554,12 +2690,12 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     const [hull, sail] = PAPER[me] || PAPER.Ellis;
     boats.push({ id, hull, sail, x: NOTEPAD.x - 10, y: NOTEPAD.y + 90, vx: 0, vy: -10, phase: rand(0, TAU), born: t, mode: 'leave', age: 0 });
     addRipple(NOTEPAD.x - 10, NOTEPAD.y + 90, 0.5, t);
-    for (let i = 0; i < 5; i++) hearts.push({ x: NOTEPAD.x - 10 + rand(-16, 16), y: NOTEPAD.y + 80, vx: rand(-14, 14), age: -i * 0.12 });
+    for (let i = 0; i < 5; i++) hearts.push({ ...viewAt(NOTEPAD, -(10 + rand(-16, 16)), 80), vx: rand(-14, 14), age: -i * 0.12 });
     if (navigator.vibrate) navigator.vibrate(15);
     api('note', { id, text, at }).catch((err) => {
       // No signal: the note waits on this phone, and sails once there is.
       if (err.reason === 'offline') { const o = outbox(); o.notes = [...(o.notes || []), { id, text, at }]; keepOutbox(o); return; }
-      for (let i = 0; i < 3; i++) hearts.push({ x: NOTEPAD.x + rand(-12, 12), y: NOTEPAD.y + 60, vx: rand(-6, 6), age: -i * 0.15, grey: true, sink: true });
+      for (let i = 0; i < 3; i++) hearts.push({ ...viewAt(NOTEPAD, rand(-12, 12), 60), vx: rand(-6, 6), age: -i * 0.15, grey: true, sink: true });
       if (reduce) draw(now());
     });
     if (reduce) draw(t);
@@ -2601,7 +2737,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     readIds.add(b.id);
     boats = boats.filter((x) => x !== b);
     const t = now();
-    for (let i = 0; i < 6; i++) hearts.push({ x: b.x + rand(-16, 16), y: b.y - 10, vx: rand(-14, 14), age: -i * 0.1 });
+    for (let i = 0; i < 6; i++) hearts.push({ ...viewAt(b, rand(-16, 16), -(10)), vx: rand(-14, 14), age: -i * 0.1 });
     addRipple(b.x, b.y, 0.4, t);
     api('read', { id: b.id }).catch((err) => {
       if (err.reason === 'offline') { const o = outbox(); o.reads = [...(o.reads || []), b.id]; keepOutbox(o); }
@@ -2642,6 +2778,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       ['cowboy', 'head', 'hot'], ['mortarboard', 'head', 'mild'],
       ['sunglasses', 'face', 'hot mild'], ['specs', 'face', 'any'], ['goggles', 'face', 'snow'], ['moustache', 'face', 'any'], ['snorkel', 'face', 'hot'],
       ['bowtie', 'neck', 'any'], ['scarf', 'neck', 'cold snow rain'], ['cape', 'neck', 'mild rain'], ['lei', 'neck', 'hot'], ['swimring', 'neck', 'hot'],
+      ['pjs', 'body', 'any'], ['tux', 'body', 'any'],
     ],
     Ellis: [
       ['bow', 'head', 'any'], ['flower', 'head', 'hot mild'], ['clips', 'head', 'any'], ['sunhat', 'head', 'hot'], ['beret', 'head', 'mild cold'],
@@ -2649,11 +2786,12 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       ['umbrella', 'head', 'rain'], ['bobble', 'head', 'cold snow'], ['antlers', 'head', 'cold snow'], ['headscarf', 'head', 'rain mild'], ['tiara', 'head', 'any'],
       ['hearts', 'face', 'hot mild'], ['specs', 'face', 'any'], ['goggles', 'face', 'snow'], ['gum', 'face', 'hot mild'], ['stars', 'face', 'any'],
       ['pearls', 'neck', 'any'], ['scarf', 'neck', 'cold snow rain'], ['lei', 'neck', 'hot'], ['swimring', 'neck', 'hot'], ['ribbon', 'neck', 'mild rain'],
+      ['pjs', 'body', 'any'], ['gown', 'body', 'any'],
     ],
   };
   // Plain cream bubbles in the picker, so each one's own colours stand out on them.
   for (const name in WARDROBES) WARDROBES[name] = WARDROBES[name].map(([key, slot, w]) => ({ key, slot, w: w.split(' '), tint: '#fff8ef' }));
-  const SLOTS = ['head', 'face', 'neck'];
+  const SLOTS = ['head', 'face', 'neck', 'body'];
   // What each one wears comes in a richer shade of their own name-tag colour: lavender for Jonny,
   // pink for Ellis. Keyed by the tag colour, which is what the drawing code has to hand.
   const WEAR_COLOURS = {
@@ -2663,17 +2801,19 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   const wearColours = (tag) => WEAR_COLOURS[tag] || WEAR_COLOURS['#ffc2d5'];
   let outfits = {};
   try { outfits = JSON.parse(saved.get('outfits') || '{}') || {}; } catch {}
-  // Dressed for the day only: what's worn is kept with the date it was put on, and the next day starts
-  // undressed. Only what's in their own wardrobe counts.
+  // Dressed for the day only: what's put on lasts until midnight where the one wearing it is, and
+  // both phones take it off at that same moment, wherever each is. Only their own wardrobe counts.
   const dayKey = () => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   };
   let today = dayKey();
+  const nextMidnight = () => { const d = new Date(); d.setHours(24, 0, 0, 0); return d.getTime(); };
   const outfitOf = (name) => {
     const o = outfits[name] || {}, mine = WARDROBES[name] || [], worn = {};
-    if (o.day !== today) return { head: null, face: null, neck: null };
-    for (const slot of SLOTS) worn[slot] = mine.some((i) => i.slot === slot && i.key === o[slot]) ? o[slot] : null;
+    // An outfit saved before `until` existed carries the day it was put on instead.
+    const on = Number.isFinite(o.until) ? Date.now() < o.until : o.day === today;
+    for (const slot of SLOTS) worn[slot] = on && mine.some((i) => i.slot === slot && i.key === o[slot]) ? o[slot] : null;
     return worn;
   };
   // What the weather's like for dressing: snow, rain, or else hot, mild or cold by the temperature
@@ -2684,28 +2824,6 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     const c = airTemp ?? { winter: 5, spring: 16, autumn: 13, summer: 27 }[seasonName];
     return c >= 23 ? 'hot' : c <= 10 ? 'cold' : 'mild';
   };
-  const hashOf = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
-  // Today's eight: mostly things for today's weather, topped up with things that go with anything,
-  // shuffled the same way all day. Always something for the face and the neck, and whatever's on
-  // stays in the picker so it can be taken off.
-  const todaysWear = (name) => {
-    const all = WARDROBES[name] || [], w = wearWeather(), worn = outfitOf(name);
-    const roll = (i) => hashOf(`${today}:${name}:${i.key}`), byRoll = (a, b) => roll(a) - roll(b);
-    const suits = all.filter((i) => i.w.includes(w)).sort(byRoll);
-    const rest = [...suits.slice(5), ...all.filter((i) => i.w.includes('any'))].sort(byRoll);
-    const pick = [...suits.slice(0, 5), ...rest].slice(0, 8);
-    const swapIn = (item) => {
-      if (!item || pick.includes(item)) return;
-      for (let i = pick.length - 1; i >= 0; i--) {
-        const p = pick[i];
-        if (worn[p.slot] === p.key) continue;
-        if (p.slot === item.slot || pick.filter((q) => q.slot === p.slot).length > 1) { pick[i] = item; return; }
-      }
-    };
-    for (const slot of ['face', 'neck']) if (!pick.some((i) => i.slot === slot)) swapIn([...suits, ...rest].find((i) => i.slot === slot));
-    for (const slot of SLOTS) if (worn[slot]) swapIn(all.find((i) => i.slot === slot && i.key === worn[slot]));
-    return pick.sort((a, b) => SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot) || byRoll(a, b));
-  };
   const takeOutfits = (fresh) => {
     for (const name of ['Jonny', 'Ellis']) {
       // Something put on here with no signal is newer than what the server has.
@@ -2715,7 +2833,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     saved.set('outfits', JSON.stringify(outfits));
   };
   const toggleOutfit = (item) => {
-    const next = { ...outfitOf(me), day: today };
+    const next = { ...outfitOf(me), until: nextMidnight() };
     next[item.slot] = next[item.slot] === item.key ? null : item.key;
     outfits[me] = next;
     saved.set('outfits', JSON.stringify(outfits));
@@ -2723,18 +2841,92 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     c.happy = 1;
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * TAU, v = rand(40, 70);
-      sparkles.push({ x: h.x, y: h.y - 10, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0 });
+      sparkles.push({ ...viewAt(h, 0, -(10)), vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0 });
     }
     if (navigator.vibrate) navigator.vibrate(10);
     api('outfit', next).catch((err) => { if (err.reason === 'offline') queue('outfit', { ...next, at: Date.now() }); });
     if (reduce) draw(t);
   };
-  // Picking from a picker: a mood puts it away; outfits stay out to try on more.
   const choose = (spot) => {
-    if (picker.kind === 'outfit') { toggleOutfit(spot.item); picker.until = now() + 8; return; }
     setMood(spot.item.key);
     picker = null;
   };
+  // The wardrobe panel. Each piece is a round button with its picture, drawn by the same code as the
+  // spring itself; what suits today's weather comes first in each row.
+  const WEAR_NAMES = {
+    beanie: 'Beanie', cap: 'Cap', bucket: 'Bucket hat', chef: "Chef's hat", bandana: 'Bandana', headphones: 'Headphones', souwester: 'Rain hat',
+    umbrella: 'Umbrella', earmuffs: 'Earmuffs', trapper: 'Trapper hat', santa: 'Christmas hat', tophat: 'Top hat', cowboy: 'Cowboy hat',
+    mortarboard: 'Graduation cap', bow: 'Bow', flower: 'Flower', clips: 'Hair clips', sunhat: 'Sun hat', beret: 'Beret', crown: 'Flower crown',
+    catears: 'Cat ears', bunny: 'Bunny ears', bobble: 'Bobble hat', antlers: 'Antlers', headscarf: 'Headscarf', tiara: 'Tiara',
+    sunglasses: 'Sunglasses', specs: 'Round glasses', goggles: 'Ski goggles', moustache: 'Moustache', snorkel: 'Snorkel mask',
+    hearts: 'Heart glasses', gum: 'Bubblegum', stars: 'Star stickers', bowtie: 'Bow tie', scarf: 'Scarf', cape: 'Cape', lei: 'Flower necklace',
+    swimring: 'Swim ring', pearls: 'Pearls', ribbon: 'Ribbon bow', pjs: 'Pyjamas', tux: 'Wedding suit', gown: 'Wedding dress',
+  };
+  const SLOT_NAMES = { head: 'On the head', face: 'On the face', neck: 'Round the neck', body: 'To wear' };
+  const wearDialog = document.getElementById('wear');
+  const wearRows = document.getElementById('wear-rows');
+  const iconInto = (cv, key, tag) => {
+    const dpr = Math.min(2, window.devicePixelRatio || 1), px = 48 * dpr;
+    cv.width = cv.height = px;
+    const keep = ctx;
+    ctx = cv.getContext('2d');
+    try { ctx.setTransform(dpr, 0, 0, dpr, px / 2, px / 2); outfitIcon(key, tag, now()); } finally { ctx = keep; }
+  };
+  const markWorn = () => {
+    const worn = outfitOf(me);
+    for (const b of wearRows.querySelectorAll('.item')) b.setAttribute('aria-pressed', String(worn[b.dataset.slot] === b.dataset.key));
+  };
+  const openWear = () => {
+    if (wearDialog.open) return;
+    const c = capyNamed(me), w = wearWeather();
+    wearDialog.style.setProperty('--sel', wearColours(c.tag).deep);
+    document.getElementById('wear-title').textContent = `${me}'s wardrobe`;
+    wearRows.replaceChildren();
+    for (const slot of SLOTS) {
+      const items = WARDROBES[me].filter((i) => i.slot === slot);
+      const suits = (i) => (i.w.includes(w) ? 0 : 1);
+      const h3 = document.createElement('h3'); h3.textContent = SLOT_NAMES[slot];
+      const row = document.createElement('div'); row.className = 'items';
+      for (const item of [...items].sort((a, b) => suits(a) - suits(b))) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'item'; b.dataset.key = item.key; b.dataset.slot = slot;
+        b.setAttribute('aria-label', WEAR_NAMES[item.key] || item.key);
+        const cv = document.createElement('canvas'); iconInto(cv, item.key, c.tag); b.append(cv);
+        b.addEventListener('click', () => { toggleOutfit(item); markWorn(); });
+        row.append(b);
+      }
+      wearRows.append(h3, row);
+    }
+    markWorn();
+    forgetButton.hidden = !paired();
+    wearDialog.showModal();
+    wearRows.scrollTop = 0;
+    // The end of the tap that opened it mustn't land on a piece.
+    wearDialog.style.pointerEvents = 'none';
+    setTimeout(() => { wearDialog.style.pointerEvents = ''; }, 400);
+  };
+  document.getElementById('wear-done').addEventListener('click', () => wearDialog.close());
+  // A lost phone: every phone is signed out, this one too, and both join again with the code.
+  // It asks for a second tap first, so it can't happen by accident.
+  const forgetButton = document.getElementById('wear-forget'), FORGET_TEXT = forgetButton.textContent;
+  let forgetArmed = 0;
+  wearDialog.addEventListener('close', () => { forgetArmed = 0; forgetButton.textContent = FORGET_TEXT; });
+  forgetButton.addEventListener('click', async () => {
+    if (Date.now() - forgetArmed > 5000) { forgetArmed = Date.now(); forgetButton.textContent = 'Tap again to sign out every phone'; return; }
+    forgetArmed = 0;
+    forgetButton.disabled = true;
+    try {
+      await api('forget');
+      token = null; saved.set('token', null);
+      wearDialog.close();
+      openPair();
+      pairNote.textContent = 'Every phone is signed out. Join again with the code.';
+    } catch (err) {
+      forgetButton.textContent = err.reason === 'offline' ? 'No signal. Try again in a bit' : FORGET_TEXT;
+    } finally { forgetButton.disabled = false; }
+  });
+  wearDialog.addEventListener('click', (e) => { if (e.target === wearDialog) wearDialog.close(); });
+
   // Hats drawn side-on, standing upright with their bottom edge at y = 0: the party hat on the head on
   // a birthday or the anniversary, and in the picker the tall hats, which read best from the side.
   const UPRIGHT = { party: [0.8, 13], chef: [0.78, 14], tophat: [0.86, 12], santa: [0.85, 12], cowboy: [0.95, 9], bunny: [0.8, 14], antlers: [0.85, 12], tiara: [0.95, 9] };
@@ -3614,6 +3806,52 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       ctx.fillStyle = wc.deep; for (const [x, y] of [[-15, -10], [16, 1], [-13, 12]]) { ellipse(ctx, x, y, 1.1, 1.1); ctx.fill(); }
       return;
     }
+    if (key === 'pjs' && !her) {
+      ctx.fillStyle = '#8e9be0';
+      ctx.beginPath(); ctx.moveTo(-12, -14); ctx.lineTo(12, -14); ctx.lineTo(14, 19); ctx.lineTo(3.5, 19); ctx.lineTo(0, 0); ctx.lineTo(-3.5, 19); ctx.lineTo(-14, 19); ctx.closePath(); ctx.fill();
+      ctx.save(); ctx.clip(); ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1.8;
+      for (let x = -12; x <= 12; x += 5) { ctx.beginPath(); ctx.moveTo(x, -14); ctx.lineTo(x * 1.1, 19); ctx.stroke(); }
+      ctx.restore();
+      moon(-7, 8, 2.6, '#ffe08a', '#8e9be0'); moon(7, 2, 2.6, '#ffe08a', '#8e9be0');
+      ctx.fillStyle = '#6f7bc4'; rrect(ctx, -12.5, -17, 25, 5, 2); ctx.fill();
+      ctx.strokeStyle = '#fffaf2'; ctx.lineWidth = 1.2;
+      for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(0, -13); ctx.quadraticCurveTo(s * 3, -8, s * 2, -5); ctx.stroke(); }
+      return;
+    }
+    if (key === 'pjs') {
+      ctx.fillStyle = '#ff9fc2';
+      ctx.beginPath(); ctx.moveTo(-11, 5); ctx.lineTo(11, 5); ctx.lineTo(12.5, 18); ctx.lineTo(2.5, 18); ctx.lineTo(0, 12); ctx.lineTo(-2.5, 18); ctx.lineTo(-12.5, 18); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.9)'; heartPath(ctx, -6, 12, 4); ctx.fill(); heartPath(ctx, 6, 12, 4); ctx.fill();
+      ctx.fillStyle = '#ffc4da';
+      ctx.beginPath(); ctx.moveTo(-8, -18); ctx.lineTo(8, -18); ctx.lineTo(18, -11); ctx.lineTo(14, -4); ctx.lineTo(10, -7); ctx.lineTo(10, 5); ctx.lineTo(-10, 5); ctx.lineTo(-10, -7); ctx.lineTo(-14, -4); ctx.lineTo(-18, -11); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.9)';
+      for (const [x, y] of [[-6, -12], [5, -13], [-4, -3], [6, -4], [-13, -10], [13, -10]]) { ellipse(ctx, x, y, 1.3, 1.3); ctx.fill(); }
+      ctx.fillStyle = '#fff'; for (const y of [-12, -6, 0]) { ellipse(ctx, 0, y, 1.6, 1.6); ctx.fill(); }
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(-5, -18); ctx.lineTo(0, -13); ctx.lineTo(5, -18); ctx.closePath(); ctx.fill();
+      return;
+    }
+    if (key === 'tux') {
+      ctx.fillStyle = '#2b2733';
+      ctx.beginPath(); ctx.moveTo(-9, -18); ctx.lineTo(9, -18); ctx.lineTo(16, -12); ctx.lineTo(16, 18); ctx.lineTo(-16, 18); ctx.lineTo(-16, -12); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fffaf5'; ctx.beginPath(); ctx.moveTo(-6, -18); ctx.lineTo(0, 4); ctx.lineTo(6, -18); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#4a4555';
+      for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 6, -18); ctx.lineTo(0, 4); ctx.lineTo(s * 9, -6); ctx.lineTo(s * 9, -18); ctx.closePath(); ctx.fill(); }
+      ctx.fillStyle = wc.main; ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(-5, -17); ctx.lineTo(-5, -11); ctx.closePath(); ctx.moveTo(0, -14); ctx.lineTo(5, -17); ctx.lineTo(5, -11); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#6a6475'; for (const y of [8, 13]) { ellipse(ctx, 0, y, 1.4, 1.4); ctx.fill(); }
+      for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; ctx.fillStyle = wc.main; ellipse(ctx, -9 + Math.cos(a) * 1.8, -4 + Math.sin(a) * 1.8, 1.5, 1.5); ctx.fill(); }
+      return;
+    }
+    if (key === 'gown') {
+      ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.strokeStyle = 'rgba(220,200,215,.9)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(-3, -21); ctx.quadraticCurveTo(-16, -10, -19, 12); ctx.lineTo(-15, 13); ctx.quadraticCurveTo(-11, -6, -3, -17); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fffbf8';
+      ctx.beginPath(); ctx.moveTo(-6, -18); ctx.lineTo(6, -18); ctx.lineTo(7.5, -5); ctx.quadraticCurveTo(17, 8, 20, 19); ctx.lineTo(-20, 19); ctx.quadraticCurveTo(-17, 8, -7.5, -5); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(232,205,218,.95)'; for (let x = -18; x <= 18; x += 4) { ellipse(ctx, x, 18.5, 1.3, 1.3); ctx.fill(); }
+      ctx.fillStyle = wc.main; ctx.fillRect(-7.5, -7, 15, 3.5);
+      for (const s of [-1, 1]) { ellipse(ctx, s * 3.5, -5.3, 3, 2.2, s * 0.4); ctx.fill(); }
+      ctx.fillStyle = wc.deep; ellipse(ctx, 0, -5.3, 1.4, 1.4); ctx.fill();
+      return;
+    }
     if (key === 'gum') {
       // A big pink bubblegum bubble with a shine.
       const g = ctx.createRadialGradient(-5, -5, 1, 0, 0, 15);
@@ -3872,9 +4110,9 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   const CONFETTI_COLOURS = ['#ff8fb1', '#ffd36e', '#9fd8cb', '#c9b2f5', '#ff9f7e', '#ffffff'];
   const throwConfetti = (n, x, y) => {
     for (let i = 0; i < n; i++) {
-      const burst = x != null;
+      const burst = x != null, v = burst ? toView({ x, y }) : null;
       confetti.push({
-        x: burst ? x : rand(40, 860), y: burst ? y : rand(-20, 20),
+        x: burst ? v.x : rand(40, 860) * VIEW_W / VW, y: burst ? v.y : rand(-20, 20),
         vx: burst ? rand(-160, 160) : rand(-12, 12), vy: burst ? rand(-220, -60) : rand(40, 80),
         rot: rand(0, TAU), vr: rand(-6, 6), age: 0, life: burst ? rand(2.2, 3.4) : rand(5, 8),
         colour: CONFETTI_COLOURS[Math.floor(rand(0, CONFETTI_COLOURS.length))], w: rand(4, 7), h: rand(2.5, 4), round: Math.random() < 0.25,
@@ -3893,7 +4131,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     for (const cap of capys) {
       const h = headPoint(cap);
       cap.happy = 1;
-      for (let i = 0; i < 4; i++) hearts.push({ x: h.x + rand(-14, 14), y: h.y - 8, vx: rand(-12, 12), age: -i * 0.12 });
+      for (let i = 0; i < 4; i++) hearts.push({ ...viewAt(h, rand(-14, 14), -(8)), vx: rand(-12, 12), age: -i * 0.12 });
     }
     if (party.kind === 'birthday') { const b = capyNamed(party.who); b.tagFrom = t; b.tagUntil = t + TAG_SECONDS + 1.5; }
     if (navigator.vibrate) navigator.vibrate([15, 40, 15]);
@@ -3908,7 +4146,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       f.vx *= 1 - Math.min(1, dt * 1.6);
       f.x += (f.vx + Math.sin(f.age * 2.4 + f.rot) * 16) * dt; f.y += f.vy * dt; f.rot += f.vr * dt;
     }
-    confetti = confetti.filter((f) => f.age < f.life && f.y < VH + 20);
+    confetti = confetti.filter((f) => f.age < f.life && f.y < VIEW_H + 20);
   };
   const drawConfetti = () => {
     for (const f of confetti) {
@@ -3944,7 +4182,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     const { x, y } = cakeSpot(t);
     softShadow(x + 10, y + 12, 44, 38, 0.7);
     ctx.save();
-    ctx.translate(x, y);
+    ctx.translate(x, y); ctx.rotate(-VIEW);
     waterline(0, 36, 36, t, 1.9);
     const g = ctx.createRadialGradient(-8, -8, 4, 0, 0, 40);
     g.addColorStop(0, '#bfe6a4'); g.addColorStop(1, '#86c470');
@@ -4044,7 +4282,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       const every = 1 / (weather.kind === 'storm' ? 110 : 45 + 55 * weather.strength);
       if (nextRain < t - dt) nextRain = t - dt;
       while (nextRain < t) {
-        const land = { x: rand(70, 830), y: rand(80, 540) };
+        const land = { x: rand(70, 830) * VIEW_W / VW, y: rand(80, 540) * VIEW_H / VH };
         rain.push({ x: land.x + 70, y: land.y - 300, tx: land.x, ty: land.y, age: 0, life: rand(0.35, 0.55), len: rand(12, 20) });
         nextRain += every * rand(0.5, 1.5);
       }
@@ -4080,7 +4318,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     if (k < 0 || k > 0.45) return;
     const a = k < 0.08 ? 0.55 : k < 0.14 ? 0.15 : k < 0.2 ? 0.4 : 0.4 * (1 - (k - 0.2) / 0.25);
     ctx.fillStyle = `rgba(255,255,255,${Math.max(0, a).toFixed(3)})`;
-    ctx.fillRect(0, 0, VW, VH);
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   };
   // Holding the other one: a heart above their head fills up, and once it's full the heart is sent.
   // Holding your own capybara sends nothing; the faces to pick a mood from fan out instead.
@@ -4092,7 +4330,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     const held = t - hold.start;
     if (held < 0.12) return;
     const fill = Math.min(1, (held - 0.12) / (HOLD_SECONDS - 0.12));
-    const h = headPoint(hold.capy), x = h.x, y = h.y - 38 * hold.capy.k, s = 13;
+    const h = toView(headPoint(hold.capy)), x = h.x, y = h.y - 38 * hold.capy.k, s = 13;
     ctx.save();
     heartPath(ctx, x, y, s);
     ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fill();
@@ -4125,7 +4363,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     hold = null;
     if (cancelled) return;
     // Sliding onto a face and letting go picks it.
-    const spot = picker && done && pickAt(toPond(e));
+    const spot = picker && done && pickAt(toViewPt(e));
     if (spot) { choose(spot); return; }
     // The setup opens once the finger lifts, so the end of the hold can't land in it.
     if (done) { if (!paired()) openPair(); }
@@ -4186,7 +4424,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       let push = 'unsupported';
       try { push = await syncPush(); } catch {}
       const c = capyNamed(me), h = headPoint(c), t = now();
-      for (let i = 0; i < 8; i++) hearts.push({ x: h.x + rand(-18, 18), y: h.y - 6, vx: rand(-16, 16), age: -i * 0.12, big: i % 2 === 0 });
+      for (let i = 0; i < 8; i++) hearts.push({ ...viewAt(h, rand(-18, 18), -(6)), vx: rand(-16, 16), age: -i * 0.12, big: i % 2 === 0 });
       c.tagFrom = t; c.tagUntil = t + TAG_SECONDS;
       checkInbox();
       if (push === 'granted') { pairDialog.close(); return; }
@@ -4225,7 +4463,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   pond.addEventListener('pointerdown', (e) => {
     const p = toPond(e), t = now();
     if (picker) {
-      const spot = pickAt(p);
+      const spot = pickAt(toView(p));
       if (spot) choose(spot);
       else picker = null;
       if (reduce) draw(t);
@@ -4233,7 +4471,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     }
     if (near(p, WARDROBE)) {
       if (!paired()) { openPair(); return; }
-      openPicker(capyNamed(me), 'outfit');
+      openWear();
       return;
     }
     if (party && cakeAt(p, t)) { blowCandles(t); return; }
@@ -4241,7 +4479,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     if (near(p, NOTEPAD) || boatAt(p)) return;
     if (near(p, SIGN)) {
       signUntil = t + SIGN_SECONDS;
-      for (let i = 0; i < 5; i++) hearts.push({ x: SIGN.x + rand(-16, 16), y: SIGN.y - 30, vx: rand(-14, 6), age: -i * 0.12 });
+      for (let i = 0; i < 5; i++) hearts.push({ ...viewAt(SIGN, rand(-16, 16), -(30)), vx: rand(-14, 6), age: -i * 0.12 });
       if (reduce) draw(t);
       return;
     }
@@ -4288,10 +4526,15 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 
   // The letter covers the whole screen, so the spring rests while it's open: the phone's whole
   // effort goes to the card, and the card turns smoothly.
-  let last = performance.now(), resting = false;
+  // Saving the battery: a calm spring is drawn 30 times a second, and 20 once nobody has touched it for
+  // half a minute. For a few seconds after any touch it runs as smoothly as the phone allows.
+  let last = performance.now(), resting = false, touchedAt = performance.now();
+  for (const type of ['pointerdown', 'pointermove', 'keydown']) addEventListener(type, () => { touchedAt = performance.now(); }, { passive: true });
   const frame = (ms) => {
     if (letterDialog.open) { resting = true; return; }
-    const dt = Math.min(0.05, (ms - last) / 1000);
+    const still = ms - touchedAt, gap = still < 4000 ? 0 : still < 30000 ? 1000 / 30 : 1000 / 20;
+    if (ms - last < gap - 3) { requestAnimationFrame(frame); return; }
+    const dt = Math.min(0.06, (ms - last) / 1000);
     last = ms;
     const t = now();
     update(t, dt);

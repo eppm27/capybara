@@ -24,23 +24,26 @@ const SPIN_COOL_SECONDS = 3;
 // A mood lasts half a day unless it's changed or cleared.
 const MOOD_SECONDS = 60 * 60 * 12;
 const MOODS = ['sleepy', 'happy', 'missing', 'hungry', 'gym'];
-// What each one can wear from their own wardrobe: one thing on the head, one on the face, one at the neck.
+// What each one can wear from their own wardrobe: one thing on the head, one on the face, one at the
+// neck, and one outfit (pyjamas or wedding clothes).
 const WARDROBES = {
   Jonny: {
     head: ['beanie', 'cap', 'bucket', 'chef', 'bandana', 'headphones', 'souwester', 'umbrella', 'earmuffs', 'trapper', 'santa', 'tophat', 'cowboy', 'mortarboard'],
     face: ['sunglasses', 'specs', 'goggles', 'moustache', 'snorkel'],
     neck: ['bowtie', 'scarf', 'cape', 'lei', 'swimring'],
+    body: ['pjs', 'tux'],
   },
   Ellis: {
     head: ['bow', 'flower', 'clips', 'sunhat', 'beret', 'crown', 'catears', 'earmuffs', 'bunny', 'umbrella', 'bobble', 'antlers', 'headscarf', 'tiara'],
     face: ['hearts', 'specs', 'goggles', 'gum', 'stars'],
     neck: ['pearls', 'scarf', 'lei', 'swimring', 'ribbon'],
+    body: ['pjs', 'gown'],
   },
 };
 // An open spring checks in every half minute; a phone counts as here for a little longer than that.
 const HERE_SECONDS = 75;
-// A spin made with no signal is sent later with the pick already made; it must be recent.
-const QUEUED_SPIN_MAX_AGE = 1000 * 60 * 60 * 48;
+// A note written with no signal is sent later with the time it was written; it must be recent.
+const QUEUED_MAX_AGE = 1000 * 60 * 60 * 48;
 // Paper boat notes wait, unread, until the other one taps their boat; only so many at once.
 const NOTE_MAX_CHARS = 280;
 const NOTES_WAITING_MAX = 20;
@@ -75,6 +78,10 @@ const sha = (s) => crypto.createHash('sha256').update(String(s)).digest();
 const pinOk = (pin) => typeof pin === 'string' && pin.length <= 20 && crypto.timingSafeEqual(sha(pin.trim()), sha(PIN));
 // Each phone that joins gets a long pass of its own; only its fingerprint is stored.
 const deviceKey = (token) => `device:${sha(token).toString('hex')}`;
+// A phone's pass stays good only while two things are unchanged: the code (so changing the code in
+// Vercel signs every phone out) and the sign-out count (so "Sign out every phone" does too).
+const pinTag = () => sha(`pin:${PIN}`).toString('hex').slice(0, 12);
+const deviceRecord = (who, epoch) => JSON.stringify({ who, e: Number(epoch) || 0, p: pinTag() });
 
 const subscriptionFrom = (s) => {
   if (!s || typeof s.endpoint !== 'string' || s.endpoint.length > 1000 || !s.keys) return null;
@@ -125,14 +132,34 @@ export default async function handler(req, res) {
         return reply(res, 401, { error: 'pin' });
       }
       const token = crypto.randomBytes(32).toString('base64url');
-      await redis(['SET', deviceKey(token), body.who]);
+      const [epoch] = await redis(['GET', 'devices:epoch']);
+      await redis(['SET', deviceKey(token), deviceRecord(body.who, epoch)]);
       return reply(res, 200, { ok: true, token, who: body.who, key: env.VAPID_PUBLIC_KEY });
     }
 
     // Everything else comes from a phone that has joined, and the server knows which of the two it is.
     if (typeof body.token !== 'string' || body.token.length > 100) return reply(res, 401, { error: 'device' });
-    const [who] = await redis(['GET', deviceKey(body.token)]);
-    if (!PEOPLE.includes(who)) return reply(res, 401, { error: 'device' });
+    const [stored, epochNow] = await redis(['GET', deviceKey(body.token)], ['GET', 'devices:epoch']);
+    let record = null;
+    try { record = stored && stored.startsWith('{') ? JSON.parse(stored) : null; } catch {}
+    // A phone that joined before passes were tied to the code and the count: it's brought up to date
+    // once, unless every phone has been signed out since.
+    if (!record && PEOPLE.includes(stored) && !Number(epochNow)) {
+      record = JSON.parse(deviceRecord(stored, epochNow));
+      await redis(['SET', deviceKey(body.token), JSON.stringify(record)]);
+    }
+    const who = record && record.p === pinTag() && record.e === (Number(epochNow) || 0) ? record.who : null;
+    if (!PEOPLE.includes(who)) {
+      if (stored) await redis(['DEL', deviceKey(body.token)]);
+      return reply(res, 401, { error: 'device' });
+    }
+
+    // A lost phone: every phone is signed out, this one included, and none is sent notifications
+    // until it joins again with the code.
+    if (action === 'forget') {
+      await redis(['INCR', 'devices:epoch'], ['DEL', 'subs:Jonny', 'subs:Ellis']);
+      return reply(res, 200, { ok: true });
+    }
 
     if (action === 'subscribe') {
       const sub = subscriptionFrom(body.subscription);
@@ -176,7 +203,7 @@ export default async function handler(req, res) {
       if (!text || [...text].length > NOTE_MAX_CHARS) return reply(res, 400, { error: 'note' });
       // The phone names each note, so one sent again after a lost connection only lands once.
       const id = typeof body.id === 'string' && /^[A-Za-z0-9_-]{8,40}$/.test(body.id) ? body.id : crypto.randomBytes(12).toString('base64url');
-      const sentAt = Number.isFinite(body.at) && body.at <= Date.now() && Date.now() - body.at < QUEUED_SPIN_MAX_AGE ? Math.round(body.at) : Date.now();
+      const sentAt = Number.isFinite(body.at) && body.at <= Date.now() && Date.now() - body.at < QUEUED_MAX_AGE ? Math.round(body.at) : Date.now();
       const to = otherOf(who);
       const [count] = await redis(['HLEN', `notes:${to}`]);
       if (count >= NOTES_WAITING_MAX) return reply(res, 429, { error: 'full' });
@@ -197,15 +224,19 @@ export default async function handler(req, res) {
     // What your capybara is wearing, which the other phone shows too.
     if (action === 'outfit') {
       const wearing = {};
-      for (const slot of ['head', 'face', 'neck']) {
+      for (const slot of ['head', 'face', 'neck', 'body']) {
         const item = body[slot] == null ? null : body[slot];
         if (item !== null && !WARDROBES[who][slot].includes(item)) return reply(res, 400, { error: 'outfit' });
         wearing[slot] = item;
       }
-      // The phone says which day it was put on; each phone shows it only on that same day. It's
-      // kept for two days at most.
-      wearing.day = typeof body.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.day) ? body.day : null;
-      await redis(['SET', `outfit:${who}`, JSON.stringify(wearing), 'EX', 2 * 24 * 60 * 60]);
+      // It lasts until midnight where the wearer is: the phone says when that is, and both phones take
+      // it off then. (An older phone sends the day it was put on instead.)
+      const left = Number.isFinite(body.until) ? body.until - Date.now() : null;
+      if (left !== null && (left <= 0 || left > 26 * 60 * 60 * 1000)) return reply(res, 400, { error: 'outfit' });
+      if (left !== null) wearing.until = Math.round(body.until);
+      else wearing.day = typeof body.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.day) ? body.day : null;
+      const keep = left !== null ? Math.ceil(left / 1000) : 2 * 24 * 60 * 60;
+      await redis(['SET', `outfit:${who}`, JSON.stringify(wearing), 'EX', keep]);
       return reply(res, 200, { ok: true, ...wearing });
     }
 
@@ -226,12 +257,9 @@ export default async function handler(req, res) {
     if (action === 'spin') {
       const [fresh] = await redis(['SET', 'cool:spin', 1, 'EX', SPIN_COOL_SECONDS, 'NX']);
       if (fresh !== 'OK') return reply(res, 429, { error: 'spinning' });
-      // Normally the server picks. A spin made offline arrives later with its pick, and keeps it.
-      const queued = PEOPLE.includes(body.winner) && Number.isFinite(body.at)
-        && body.at <= Date.now() && Date.now() - body.at < QUEUED_SPIN_MAX_AGE;
-      const spin = queued
-        ? { by: who, winner: body.winner, at: Math.round(body.at) }
-        : { by: who, winner: PEOPLE[crypto.randomInt(PEOPLE.length)], at: Date.now() };
+      // Only the server picks, so nobody can choose their own answer. A spin made offline stays on
+      // that phone.
+      const spin = { by: who, winner: PEOPLE[crypto.randomInt(PEOPLE.length)], at: Date.now() };
       await redis(['SET', 'spin:last', JSON.stringify(spin), 'EX', KEEP_SECONDS]);
       await notify(otherOf(who), { kind: 'spin', ...spin }, 'spin', req.headers.host);
       return reply(res, 200, { ok: true, ...spin });
