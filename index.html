@@ -112,7 +112,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 <div class="wrap">
   <div class="pond" id="pond">
     <canvas id="water" aria-hidden="true"></canvas>
-    <canvas id="scene" role="img" aria-label="Jonny and Ellis soaking in a hot spring. Tap the water to drop a mandarin, the basket to tidy them away, the nap mat, cooking pot, little gym or game cushion around the edge, the sign counting your days together, or the letter on the lily pad. Hold the other one's capybara to send them a heart on their phone. Tap the mandarin on the lily pad near the bottom and it spins to pick one of you"></canvas>
+    <canvas id="scene" role="img" aria-label="Jonny and Ellis soaking in a hot spring. Tap the water to drop a mandarin, the basket to tidy them away, the nap mat, cooking pot, little gym or game cushion around the edge, the sign counting your days together, or the letter on the lily pad. Hold the other one's capybara to send them a heart on their phone. Tap the mandarin on the lily pad near the bottom and it spins to pick one of you. Hold your own capybara a little longer to pick a mood the other phone sees. Late at night with both of you here, they curl up on the nap mat among fireflies"></canvas>
     <svg class="grain" aria-hidden="true"><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" seed="3"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#grain)"/></svg>
   </div>
 </div>
@@ -1365,6 +1365,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     for (const f of flights) { f.age += dt; f.y -= dt * (40 + f.age * 420); f.x += Math.sin(f.age * 7 + f.wob) * dt * 30; }
     flights = flights.filter((f) => f.y > -60);
     updateLucky(t, dt);
+    updateNight(t, dt);
     hearts = hearts.filter((h) => h.age < 1.8);
     for (const z of zs) { z.age += dt; z.y -= dt * 40; z.x += (z.side * 22 + Math.sin(z.age * 3) * 10) * dt; }
     zs = zs.filter((z) => z.age < 2.4);
@@ -1376,6 +1377,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     }
     if (t > nextLightCheck) {
       goalLight = targetLight();
+      checkGoodnight();
       const { days } = timeTogether();
       specialDay = new Date().getDate() === 17 || (days > 0 && days % 100 === 0);
       nextLightCheck = t + 1;
@@ -1599,6 +1601,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
         ctx.drawImage(flySprite, f.x - 14, f.y - 14, 28, 28);
       }
     }
+    drawNightFlies(t);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
     for (const h of hearts) if (h.age > 0) heart(h);
@@ -1607,8 +1610,10 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     for (const z of zs) sleepyZ(z);
     for (const sp of sparkles) sparkle(sp);
     for (const f of falling) fallingThing(f);
+    for (const c of capys) moodBubble(c, t);
     for (const c of capys) nameTag(c, t);
     signBubble(t);
+    drawPicker(t);
     const brightness = (light.tint[0] + light.tint[1] + light.tint[2]) / 3;
     for (const p of steam) {
       ctx.globalAlpha = Math.min(1, Math.sin(Math.min(1, p.age / p.life) * Math.PI) * 0.5 * (0.4 + 0.6 * Math.min(1, brightness)) * season.steam);
@@ -1682,13 +1687,19 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   const capyNamed = (name) => capys.find((c) => c.name === name);
 
   const api = async (action, extra = {}) => {
-    const res = await fetch('api/spring', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, token, ...extra }),
-    });
+    let res;
+    try {
+      res = await fetch('api/spring', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, token, ...extra }),
+      });
+    } catch {
+      throw Object.assign(new Error('offline'), { reason: 'offline' });
+    }
     let data = {};
     try { data = await res.json(); } catch {}
+    if ([502, 503, 504].includes(res.status) && !data.error) data.error = 'offline';
     if (!res.ok) {
       // The server no longer knows this phone: the next hold asks to join again.
       if (data.error === 'device') { token = null; saved.set('token', null); }
@@ -1696,6 +1707,191 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     }
     return data;
   };
+
+  // ---------- With no signal: a heart, a spin or a mood waits here, and goes once it's back ----------
+  const OUTBOX_MAX_AGE = 1000 * 60 * 60 * 24;
+  const outbox = () => { try { return JSON.parse(saved.get('outbox') || '{}') || {}; } catch { return {}; } };
+  const keepOutbox = (o) => saved.set('outbox', Object.keys(o).length ? JSON.stringify(o) : null);
+  const queue = (kind, item) => { const o = outbox(); o[kind] = item; keepOutbox(o); };
+  let flushing = false;
+  const flushOutbox = async () => {
+    if (flushing || !paired()) return;
+    const waiting = outbox(), gone = {};
+    if (!Object.keys(waiting).length) return;
+    flushing = true;
+    try {
+      for (const kind of ['mood', 'spin', 'heart']) {
+        const item = waiting[kind];
+        if (!item) continue;
+        if (Date.now() - item.at > OUTBOX_MAX_AGE) { gone[kind] = item.at; continue; }
+        try {
+          if (kind === 'heart') await api('send');
+          else if (kind === 'spin') await api('spin', { winner: item.winner, at: item.at });
+          else await api('mood', { mood: item.mood });
+          gone[kind] = item.at;
+        } catch (err) {
+          if (err.reason === 'offline' || err.reason === 'device') break;
+          gone[kind] = item.at;
+        }
+      }
+    } finally {
+      // Anything newer that was put in meanwhile stays for next time.
+      const now_ = outbox();
+      for (const kind of Object.keys(gone)) if (now_[kind] && now_[kind].at === gone[kind]) delete now_[kind];
+      keepOutbox(now_);
+      flushing = false;
+    }
+  };
+  addEventListener('online', () => { lastLook = 0; checkInbox(); });
+
+  // ---------- Moods: hold your own capybara a little longer to pick one; both phones show it ----------
+  const MOODS = [
+    { key: 'sleepy', face: '\u{1F634}' }, { key: 'happy', face: '\u{1F60A}' },
+    { key: 'missing', face: '\u{1F97A}' }, { key: 'hungry', face: '\u{1F35C}' },
+  ];
+  const MOOD_HOLD_SECONDS = 1.3;
+  const MOOD_MS = 1000 * 60 * 60 * 12;
+  let moods = {};
+  try { moods = JSON.parse(saved.get('moods') || '{}') || {}; } catch {}
+  const moodPopAt = {};
+  const moodOf = (name) => {
+    const m = moods[name];
+    return (m && Date.now() - m.at < MOOD_MS && MOODS.find((x) => x.key === m.mood)) || null;
+  };
+  const showMood = (name, m) => {
+    const before = moodOf(name);
+    moods[name] = m;
+    const after = moodOf(name);
+    if (after && (!before || before.key !== after.key)) moodPopAt[name] = now();
+  };
+  const takeMoods = (fresh) => {
+    for (const name of ['Jonny', 'Ellis']) {
+      // A mood picked here with no signal is newer than what the server has.
+      if (name === me && outbox().mood) continue;
+      showMood(name, fresh[name] || null);
+    }
+    saved.set('moods', JSON.stringify(moods));
+  };
+  const setMood = (key) => {
+    const current = moodOf(me);
+    // Picking the face it already has takes it off.
+    const mood = current && current.key === key ? null : key, at = Date.now();
+    showMood(me, mood ? { mood, at } : null);
+    saved.set('moods', JSON.stringify(moods));
+    const c = capyNamed(me);
+    c.happy = 1; c.wiggle = 1;
+    if (navigator.vibrate) navigator.vibrate(12);
+    api('mood', { mood }).catch((err) => { if (err.reason === 'offline') queue('mood', { mood, at }); });
+    if (reduce) draw(now());
+  };
+  const moodSize = () => clamp(17 * pondPerPx, 21, 34);
+  const backOut = (u) => 1 + 2.2 * (u - 1) ** 3 + 1.2 * (u - 1) ** 2;
+  // A little thought bubble above their head, with the face in it.
+  const moodBubble = (c, t) => {
+    const m = moodOf(c.name);
+    // While the faces are out, the one picked is marked among them instead.
+    if (!m || (picker && picker.capy === c)) return;
+    const h = headPoint(c), r = moodSize();
+    const pop = moodPopAt[c.name] ? backOut(Math.min(1, (t - moodPopAt[c.name]) / 0.35)) : 1;
+    const bob = Math.sin(t * 1.6 + c.phase) * 2;
+    // Each leans away from the other, so they don't crowd when the two are cuddled up.
+    const other = capys.find((o) => o !== c), side = other && other.x > c.x ? -1 : 1;
+    const x = clamp(h.x + side * r * 1.35, r + 12, VW - r - 12), y = Math.max(r + 12, h.y - 30 * c.k - r * 0.75 + bob);
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,255,255,.9)';
+    ctx.globalAlpha = Math.min(1, pop);
+    for (const [f, d] of [[0.3, 0.13], [0.62, 0.22]]) {
+      ellipse(ctx, h.x + (x - h.x) * f, h.y - 10 * c.k + (y - h.y + 10 * c.k) * f, r * d, r * d); ctx.fill();
+    }
+    ctx.translate(x, y); ctx.scale(pop, pop);
+    ctx.shadowColor = 'rgba(60,40,70,.18)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
+    ellipse(ctx, 0, 0, r, r); ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.font = `${(r * 1.12).toFixed(1)}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(m.face, 0, r * 0.07);
+    ctx.restore();
+  };
+  // The faces to pick from fan out above your capybara (below it, near the top edge).
+  let picker = null;
+  const pickerSpots = () => {
+    const c = picker.capy, h = headPoint(c), r = moodSize() * 1.15, R = r * 3.6;
+    const down = h.y - 12 * c.k - R - r < 40;
+    return MOODS.map((m, i) => {
+      const a = (i - 1.5) * 0.64;
+      return {
+        mood: m, r,
+        x: clamp(h.x + Math.sin(a) * R, r + 10, VW - r - 10),
+        y: h.y + (down ? 1 : -1) * (12 * c.k + Math.cos(a) * R),
+      };
+    });
+  };
+  const openPicker = (capy) => {
+    picker = { capy, at: now() };
+    if (navigator.vibrate) navigator.vibrate(15);
+    if (reduce) draw(now());
+  };
+  const pickAt = (p) => (picker ? pickerSpots().find((s) => Math.hypot(p.x - s.x, p.y - s.y) < s.r * 1.3) : null);
+  const drawPicker = (t) => {
+    if (!picker) return;
+    if (t - picker.at > 8) { picker = null; return; }
+    const current = moodOf(me);
+    pickerSpots().forEach((s, i) => {
+      const u = backOut(Math.min(1, Math.max(0, (t - picker.at - i * 0.05) / 0.3)));
+      if (u <= 0) return;
+      ctx.save();
+      ctx.translate(s.x, s.y); ctx.scale(u, u);
+      ctx.shadowColor = 'rgba(60,40,70,.22)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
+      ctx.fillStyle = 'rgba(255,255,255,.95)';
+      ellipse(ctx, 0, 0, s.r, s.r); ctx.fill();
+      ctx.shadowColor = 'transparent';
+      if (current && current.key === s.mood.key) {
+        ctx.lineWidth = 3; ctx.strokeStyle = picker.capy.tag;
+        ellipse(ctx, 0, 0, s.r - 1.5, s.r - 1.5); ctx.stroke();
+      }
+      ctx.font = `${(s.r * 1.1).toFixed(1)}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(s.mood.face, 0, s.r * 0.07);
+      ctx.restore();
+    });
+  };
+
+  // ---------- Good night: late at night, with the spring open on both phones ----------
+  // They curl up together on the nap mat, and fireflies gather round them.
+  let together = false, goodnight = false, napForNight = false, nightGlow = 0;
+  const lateNight = () => { const h = new Date().getHours(); return h >= 22 || h < 4 || new URLSearchParams(location.search).has('late'); };
+  const nightFlies = Array.from({ length: 14 }, (_, i) => ({ a: rand(0, TAU), r: rand(40, 140), speed: rand(0.12, 0.3) * (i % 2 ? 1 : -1), phase: rand(0, TAU), size: rand(24, 34) }));
+  const checkGoodnight = () => {
+    const was = goodnight, t = now();
+    goodnight = together && lateNight();
+    if (napForNight && activity !== 'nap') napForNight = false;
+    if (goodnight && !was && activity !== 'nap') { setActivity('nap', t); napForNight = true; }
+    if (!goodnight && was && napForNight) { setActivity('nap', t); napForNight = false; }
+  };
+  const updateNight = (t, dt) => {
+    nightGlow += ((goodnight ? 1 : 0) - nightGlow) * Math.min(1, dt * 0.6);
+    for (const f of nightFlies) f.a += f.speed * dt;
+  };
+  const drawNightFlies = (t) => {
+    if (nightGlow < 0.02) return;
+    const cx = (CORNERS.nap.at.x + CORNERS.nap.prop.x) / 2 + 40, cy = (CORNERS.nap.at.y + CORNERS.nap.prop.y) / 2 - 30;
+    for (const f of nightFlies) {
+      const x = cx + Math.cos(f.a) * f.r * 1.4, y = cy + Math.sin(f.a) * f.r * 0.7 + Math.sin(t * 1.1 + f.phase) * 8;
+      ctx.globalAlpha = nightGlow * (0.35 + 0.65 * Math.max(0, Math.sin(t * 1.6 + f.phase)) ** 2);
+      ctx.drawImage(flySprite, x - f.size / 2, y - f.size / 2, f.size, f.size);
+    }
+  };
+  // Closing or putting the spring away here means this phone is no longer there.
+  const leave = () => {
+    if (!paired()) return;
+    try {
+      fetch('api/spring', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'leave', token }) }).catch(() => {});
+    } catch {}
+  };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { leave(); lastLook = 0; } });
+  addEventListener('pagehide', leave);
+  // While it's open it checks in now and then, which is also how each phone knows the other is there.
+  setInterval(() => { if (document.visibilityState === 'visible') checkInbox(); }, 30000);
 
   // Notifications come through a service worker; browsers without one can still send.
   const canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -1738,9 +1934,13 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     if (!paired() || Date.now() - lastLook < 5000) return;
     lastLook = Date.now();
     try {
-      const { last, spin, who, key } = await api('inbox');
+      const { last, spin, who, key, moods: fresh, together: both } = await api('inbox');
       // The server has the last word on whose phone this is.
       if (who && who !== me) { me = who; saved.set('me', me); }
+      flushOutbox();
+      if (fresh) takeMoods(fresh);
+      together = Boolean(both);
+      checkGoodnight();
       if (key) saved.set('pushKey', key);
       if (last && last.at > Number(saved.get('seen') || 0)) receiveLove(last.from, last.at);
       if (spin && spin.by !== me && spin.at > Number(saved.get('seenSpin') || 0)) seeSpin(spin, false);
@@ -1774,7 +1974,9 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     flights.push({ x: h.x, y: h.y - 38 * c.k, age: 0, wob: rand(0, TAU) });
     for (let i = 0; i < 4; i++) hearts.push({ x: h.x + rand(-14, 14), y: h.y - 8, vx: rand(-12, 12), age: -i * 0.1 });
     if (reduce) draw(t);
-    api('send').catch(() => {
+    api('send').catch((err) => {
+      // No signal: it waits, and goes on its own once there is.
+      if (err.reason === 'offline') { queue('heart', { at: Date.now() }); return; }
       // It didn't go: a few grey hearts sink back into the water instead.
       const hh = headPoint(c);
       for (let i = 0; i < 3; i++) hearts.push({ x: hh.x + rand(-12, 12), y: hh.y - 10, vx: rand(-6, 6), age: -i * 0.15, grey: true, sink: true });
@@ -1842,7 +2044,12 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     const local = () => PEOPLE[Math.floor(Math.random() * PEOPLE.length)];
     // Without the server (not joined yet, or offline) it still spins; it just isn't shared.
     const pick = paired()
-      ? api('spin').then((r) => { if (r.at) saved.set('seenSpin', String(r.at)); return r.winner; }).catch(local)
+      ? api('spin').then((r) => { if (r.at) saved.set('seenSpin', String(r.at)); return r.winner; }).catch((err) => {
+        const winner = local();
+        // No signal: this pick is the one the other phone hears about once it's back.
+        if (err.reason === 'offline') { const at = Date.now(); queue('spin', { winner, at }); saved.set('seenSpin', String(at)); }
+        return winner;
+      })
       : Promise.resolve(local());
     spinTo(pick);
   };
@@ -1941,7 +2148,10 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       if (hold !== mine) return;
       mine.done = true;
       if (navigator.vibrate) navigator.vibrate(20);
-      if (paired() && capy.name === me) { capy.wiggle = 1; capy.happy = 1; }
+      if (paired() && capy.name === me) {
+        capy.wiggle = 1; capy.happy = 1;
+        setTimeout(() => { if (hold === mine) openPicker(capy); }, (MOOD_HOLD_SECONDS - HOLD_SECONDS) * 1000);
+      }
       else if (paired()) sendLove(capy);
       else if (reduce) draw(now());
     }, HOLD_SECONDS * 1000);
@@ -1951,6 +2161,9 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     const { capy, done, onBody, x, y } = hold;
     hold = null;
     if (cancelled) return;
+    // Sliding onto a face and letting go picks it.
+    const spot = picker && done && pickAt(toPond(e));
+    if (spot) { setMood(spot.mood.key); picker = null; return; }
     // The setup opens once the finger lifts, so the end of the hold can't land in it.
     if (done) { if (!paired()) openPair(); }
     else if (onBody) dropMandarin(clamp(x, 90, 810), clamp(y, 90, 510), now());
@@ -2044,6 +2257,13 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   });
   pond.addEventListener('pointerdown', (e) => {
     const p = toPond(e), t = now();
+    if (picker) {
+      const spot = pickAt(p);
+      if (spot) setMood(spot.mood.key);
+      picker = null;
+      if (reduce) draw(t);
+      return;
+    }
     if (onLetter(p, t)) return;
     if (near(p, SIGN)) {
       signUntil = t + SIGN_SECONDS;

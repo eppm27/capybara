@@ -1,7 +1,56 @@
 // Brings "thinking of you", and what the lucky mandarin picked, from the other phone, even while the
-// app is closed. It only handles notifications: pages load from the network as they always have.
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+// app is closed. It also keeps a copy of the spring, so it opens with no signal: the network is tried
+// first, so a new version shows straight away, and the copy is used when there's no answer.
+const CACHE = 'spring-v1';
+const SHELL = ['./', 'index.html', 'card.html', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const FONTS = ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
+// On a weak signal, give up on the network after this long and use the copy instead.
+const WAIT_MS = 4000;
+
+self.addEventListener('install', (event) => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await Promise.all(SHELL.map((url) => cache.add(url).catch(() => {})));
+    await self.skipWaiting();
+  })());
+});
+self.addEventListener('activate', (event) => event.waitUntil((async () => {
+  for (const key of await caches.keys()) if (key !== CACHE) await caches.delete(key);
+  await self.clients.claim();
+})()));
+
+const fromNetwork = async (request) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), WAIT_MS);
+  try {
+    return await fetch(request, { signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  const own = url.origin === self.location.origin;
+  // The server's answers are never kept: only the page, its icons and its fonts.
+  if (own && url.pathname.includes('/api/')) return;
+  if (!own && !FONTS.includes(url.origin)) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    try {
+      const res = await fromNetwork(request);
+      if (res.ok || res.type === 'opaque') cache.put(request, res.clone()).catch(() => {});
+      return res;
+    } catch (err) {
+      const kept = await cache.match(request, { ignoreSearch: request.mode === 'navigate' })
+        || (request.mode === 'navigate' ? await cache.match('./') || await cache.match('index.html') : null);
+      if (kept) return kept;
+      throw err;
+    }
+  })());
+});
 
 const PEOPLE = ['Jonny', 'Ellis'];
 const named = (name) => (PEOPLE.includes(name) ? name : null);

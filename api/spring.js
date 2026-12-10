@@ -1,6 +1,7 @@
 // The spring's little server, shared by Jonny's and Ellis's phones. It lets a phone join once with the
 // 4-digit code, remembers where to send each of them a notification, passes on "thinking of you",
-// and spins the lucky mandarin that decides between the two.
+// spins the lucky mandarin that decides between the two, keeps each one's mood, and knows when both
+// have the spring open at once.
 //
 // It needs these set in Vercel (Project → Settings → Environment Variables):
 //   SPRING_PIN                           the 4-digit code each phone is asked for once
@@ -20,6 +21,13 @@ const TRIES_IN_ALL = 20;
 const COOL_SECONDS = 3;
 // One spin of the lucky mandarin at a time, while the last one is still turning.
 const SPIN_COOL_SECONDS = 3;
+// A mood lasts half a day unless it's changed or cleared.
+const MOOD_SECONDS = 60 * 60 * 12;
+const MOODS = ['sleepy', 'happy', 'missing', 'hungry'];
+// An open spring checks in every half minute; a phone counts as here for a little longer than that.
+const HERE_SECONDS = 75;
+// A spin made with no signal is sent later with the pick already made; it must be recent.
+const QUEUED_SPIN_MAX_AGE = 1000 * 60 * 60 * 48;
 // How long an unread "thinking of you" waits to be seen when the app next opens.
 const KEEP_SECONDS = 60 * 60 * 24 * 30;
 // Notifications only go to the browsers' own push services, never to any other address.
@@ -117,13 +125,39 @@ export default async function handler(req, res) {
       return reply(res, 200, { ok: true });
     }
 
+    // Called when the app opens and every half minute while it's on screen: it also marks this one as
+    // here, and says whether the other one is too.
     if (action === 'inbox') {
-      const [last, spin] = await redis(['GET', `last:${who}`], ['GET', 'spin:last']);
+      const [, last, spin, jonny, ellis, otherHere] = await redis(
+        ['SET', `here:${who}`, Date.now(), 'EX', HERE_SECONDS],
+        ['GET', `last:${who}`], ['GET', 'spin:last'], ['GET', 'mood:Jonny'], ['GET', 'mood:Ellis'],
+        ['GET', `here:${otherOf(who)}`],
+      );
       return reply(res, 200, {
         ok: true, who, key: env.VAPID_PUBLIC_KEY,
         last: last ? JSON.parse(last) : null,
         spin: spin ? JSON.parse(spin) : null,
+        moods: { Jonny: jonny ? JSON.parse(jonny) : null, Ellis: ellis ? JSON.parse(ellis) : null },
+        together: Boolean(otherHere),
       });
+    }
+
+    // The spring was closed or put away on this phone, so it no longer counts as here.
+    if (action === 'leave') {
+      await redis(['DEL', `here:${who}`]);
+      return reply(res, 200, { ok: true });
+    }
+
+    // Your capybara's mood, which the other phone shows; an empty mood clears it.
+    if (action === 'mood') {
+      const at = Date.now();
+      if (!body.mood) {
+        await redis(['DEL', `mood:${who}`]);
+        return reply(res, 200, { ok: true, mood: null, at });
+      }
+      if (!MOODS.includes(body.mood)) return reply(res, 400, { error: 'mood' });
+      await redis(['SET', `mood:${who}`, JSON.stringify({ mood: body.mood, at }), 'EX', MOOD_SECONDS]);
+      return reply(res, 200, { ok: true, mood: body.mood, at });
     }
 
     // The lucky mandarin: the server picks, so both phones see the same answer, and the other one
@@ -131,7 +165,12 @@ export default async function handler(req, res) {
     if (action === 'spin') {
       const [fresh] = await redis(['SET', 'cool:spin', 1, 'EX', SPIN_COOL_SECONDS, 'NX']);
       if (fresh !== 'OK') return reply(res, 429, { error: 'spinning' });
-      const spin = { by: who, winner: PEOPLE[crypto.randomInt(PEOPLE.length)], at: Date.now() };
+      // Normally the server picks. A spin made offline arrives later with its pick, and keeps it.
+      const queued = PEOPLE.includes(body.winner) && Number.isFinite(body.at)
+        && body.at <= Date.now() && Date.now() - body.at < QUEUED_SPIN_MAX_AGE;
+      const spin = queued
+        ? { by: who, winner: body.winner, at: Math.round(body.at) }
+        : { by: who, winner: PEOPLE[crypto.randomInt(PEOPLE.length)], at: Date.now() };
       await redis(['SET', 'spin:last', JSON.stringify(spin), 'EX', KEEP_SECONDS]);
       await notify(otherOf(who), { kind: 'spin', ...spin }, 'spin', req.headers.host);
       return reply(res, 200, { ok: true, ...spin });
