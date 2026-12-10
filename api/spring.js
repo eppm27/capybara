@@ -141,9 +141,12 @@ const onwayFrom = (t) => {
 // Every pair of a city station and a home station, both ways, all asked for together.
 const CITY_SIDE = ['townhall', 'central', 'redfern', 'burwood'], HOME_SIDE = ['rhodes', 'sefton'];
 const ROUTES = CITY_SIDE.flatMap((c) => HOME_SIDE.flatMap((h) => [[c, h], [h, c]]));
-// Trains, the Metro and buses; no coaches, ferries, light rail or school buses.
+// Trains, the Metro and buses; no coaches, ferries, light rail, school buses or On Demand buses.
 const RAIL = { 1: 'train', 2: 'metro', 5: 'bus' };
-const NOT_RAIL = { excludedMeans: 'checkbox', exclMOT_4: '1', exclMOT_7: '1', exclMOT_9: '1', exclMOT_11: '1' };
+const NOT_RAIL = { excludedMeans: 'checkbox', exclMOT_4: '1', exclMOT_7: '1', exclMOT_9: '1', exclMOT_10: '1', exclMOT_11: '1' };
+// Walking, between stops or within a station. Anything else in a journey is a ride.
+const WALK = new Set([99, 100]);
+const isRide = (l) => l.transportation?.product && !WALK.has(Number(l.transportation.product.class));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // One ask of the trip planner. Asked too often (more than five a second), it says 429: that's tried
 // again once, a second later. A failure keeps its status, so the phone can say what went wrong.
@@ -209,14 +212,15 @@ const alertsOf = (legs) => [...new Set(legs.flatMap((l) => l.infos || [])
   .map((i) => plain(i.subtitle || i.title || i.content)).filter(Boolean)
   .map((t) => (t.length > 140 ? `${t.slice(0, 137)}…` : t)))].slice(0, 2);
 // Each journey, made small: when it leaves and arrives (live times where there are some), and each
-// ride in it, without the walking between them. A journey with any other kind of ride is left out.
+// ride in it, without the walking between them. A journey with any other kind of ride is left out,
+// so a ride that isn't shown (an On Demand bus, say) never looks like a walk.
 const journeyOf = (j) => {
-  const rides = (j.legs || []).filter((l) => MODES[l.transportation?.product?.class]);
+  const rides = (j.legs || []).filter(isRide);
   // The walking between one ride and the next, in minutes, kept with the ride it leads to.
   const walks = new Map();
   let walked = 0, seen = 0;
   for (const l of j.legs || []) {
-    if (MODES[l.transportation?.product?.class]) { if (seen && walked) walks.set(l, Math.max(1, Math.round(walked / 60))); walked = 0; seen++; }
+    if (isRide(l)) { if (seen && walked) walks.set(l, Math.max(1, Math.round(walked / 60))); walked = 0; seen++; }
     else walked += Number(l.duration) || 0;
   }
   if (!rides.length || rides.some((l) => !RAIL[l.transportation.product.class])) return null;
