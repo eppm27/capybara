@@ -49,7 +49,8 @@ const QUEUED_MAX_AGE = 1000 * 60 * 60 * 48;
 const NOTE_MAX_CHARS = 280;
 const NOTES_WAITING_MAX = 20;
 const NOTE_KEEP_SECONDS = 60 * 60 * 24 * 30;
-// Each phone shares the forecast where it is (never where it is), so the other can see it; it's kept
+// Each phone shares the forecast where it is, so the other can see it, with only a very rough area
+// (to the nearest half degree, about 50 km) to tell whether you're both in the same place. It's kept
 // for a day and a half, past which it's too old to be worth showing.
 const WEATHER_SECONDS = 60 * 60 * 36;
 const num = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? Math.round(v * 10) / 10 : null);
@@ -283,7 +284,10 @@ export default async function handler(req, res) {
       const w = body.weather && typeof body.weather === 'object' ? body.weather : {};
       const today = forecastDay(w.today), tomorrow = forecastDay(w.tomorrow);
       if (!today || today.code === null || today.max === null) return reply(res, 400, { error: 'weather' });
-      const sky = { now: { temp: num(w.now?.temp, -60, 60), code: num(w.now?.code, 0, 99) }, today, tomorrow, at: Date.now() };
+      const half = (v, lim) => { const n = num(v, -lim, lim); return n === null ? null : Math.round(n * 2) / 2; };
+      const area = w.area && typeof w.area === 'object' ? { lat: half(w.area.lat, 90), lon: half(w.area.lon, 180) } : null;
+      const sky = { now: { temp: num(w.now?.temp, -60, 60), code: num(w.now?.code, 0, 99) }, today, tomorrow,
+        area: area && area.lat !== null && area.lon !== null ? area : null, at: Date.now() };
       await redis(['SET', `weather:${who}`, JSON.stringify(sky), 'EX', WEATHER_SECONDS]);
       return reply(res, 200, { ok: true });
     }

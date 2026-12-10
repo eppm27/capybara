@@ -69,6 +69,12 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
 .skies.one{grid-template-columns:1fr}
 .sky .who{display:flex;align-items:center;gap:7px;font:600 14px/1.2 Fredoka,Figtree,sans-serif}
 .sky .who i{width:10px;height:10px;border-radius:50%}
+.sky .who i + i{margin-left:-11px;box-shadow:0 0 0 2px var(--card)}
+.skies.one .sky{display:grid;grid-template-columns:auto 1fr;column-gap:16px;align-items:center}
+.skies.one .sky > *{grid-column:2}
+.skies.one .sky .who{grid-column:1 / -1}
+.skies.one .sky .now{grid-column:1;grid-row:2 / span 4;margin:4px 0 0}
+.skies.one .sky .quiet,.skies.one .sky .ask{grid-column:1 / -1;justify-self:start}
 .sky .now{display:flex;align-items:center;gap:6px;margin:6px 0 2px}
 .sky .now svg{width:42px;height:42px;margin-left:-4px}
 .sky .temp{font:600 30px/1 Fredoka,Figtree,sans-serif}
@@ -4864,9 +4870,10 @@ dialog:focus{outline:none}
       resolve(p);
     }, () => resolve(null), { enableHighAccuracy: false, maximumAge: 6 * 3600e3, timeout: 20000 });
   });
-  // ---------- Below the spring: the weather where each of you is, and public holidays ----------
-  // Only on an upright phone, under the spring. Each phone shares its own forecast (never where it is)
-  // through the server, so both cards show on both phones.
+  // ---------- Below the spring: the weather where you are, and public holidays ----------
+  // Only on an upright phone, under the spring. Each phone shares its own forecast through the server,
+  // with just a rough area (about 50 km): together it's one card for the both of you, and when one of
+  // you is away it splits in two, so you can see the weather where the other one is.
   const skiesBox = document.getElementById('skies'), daysBox = document.getElementById('days');
   const SKY_KINDS = [
     [[0, 1], 'sun', 'Sunny'], [[2], 'part', 'Partly cloudy'], [[3], 'cloud', 'Cloudy'], [[45, 48], 'fog', 'Foggy'],
@@ -4906,10 +4913,11 @@ dialog:focus{outline:none}
   };
   let myForecast = (() => { try { return JSON.parse(saved.get('forecast') || 'null'); } catch { return null; } })();
   let forecasts = { Jonny: null, Ellis: null }, locationOff = false, sharedSky = '', sharedAt = 0;
-  const skyCard = (name, w, mine) => {
-    const c = capyNamed(name);
-    const head = `<p class="who"><i style="background:${c ? c.tag : '#ddd'}"></i>${mine ? 'You' : name}</p>`;
-    if (!w || Date.now() - w.at > 36 * 3600e3) {
+  const dot = (name) => { const c = capyNamed(name); return `<i style="background:${c ? c.tag : '#ddd'}"></i>`; };
+  const fresh = (w) => w && Date.now() - w.at < 36 * 3600e3;
+  const skyCard = (name, w, mine, both) => {
+    const head = both ? `<p class="who">${dot('Jonny')}${dot('Ellis')}Weather</p>` : `<p class="who">${dot(name)}${mine ? 'You' : name}</p>`;
+    if (!fresh(w)) {
       const why = !mine ? `No weather from ${name} yet`
         : locationOff ? 'Location is off for the spring, so your weather can’t show'
         : 'Waiting for your weather';
@@ -4935,9 +4943,13 @@ dialog:focus{outline:none}
   const renderSkies = () => {
     if (!skiesBox) return;
     const other = me === 'Jonny' ? 'Ellis' : me === 'Ellis' ? 'Jonny' : null;
-    const own = myForecast || (me && forecasts[me]);
-    skiesBox.innerHTML = skyCard(me || 'You', own, true) + (other && paired() ? skyCard(other, forecasts[other], false) : '');
-    skiesBox.classList.toggle('one', !(other && paired()));
+    const own = myForecast || (me && forecasts[me]), theirs = other && paired() ? forecasts[other] : null;
+    // Apart means both forecasts are recent and their rough areas are more than a step from each other.
+    const a = own && own.area, b = fresh(theirs) && theirs.area;
+    const apart = Boolean(fresh(own) && a && b && (Math.abs(a.lat - b.lat) > 0.5 || Math.abs(a.lon - b.lon) > 0.5));
+    if (!apart && !fresh(own) && fresh(theirs)) skiesBox.innerHTML = skyCard(other, theirs, false, true);
+    else skiesBox.innerHTML = skyCard(me || 'You', own, true, !apart && paired()) + (apart ? skyCard(other, theirs, false) : '');
+    skiesBox.classList.toggle('one', !apart);
   };
   skiesBox?.addEventListener('click', async (e) => {
     if (!e.target.closest('[data-ask-place]')) return;
@@ -4956,7 +4968,9 @@ dialog:focus{outline:none}
   };
   const takeForecast = (data) => {
     const day = (i) => ({ code: data.daily.weather_code[i], max: data.daily.temperature_2m_max[i], min: data.daily.temperature_2m_min[i], rain: data.daily.precipitation_probability_max[i] ?? 0, uv: data.daily.uv_index_max[i] ?? 0 });
-    myForecast = { now: { temp: data.current.temperature_2m, code: data.current.weather_code }, today: day(0), tomorrow: day(1), at: Date.now() };
+    const p = place();
+    myForecast = { now: { temp: data.current.temperature_2m, code: data.current.weather_code }, today: day(0), tomorrow: day(1),
+      area: p ? { lat: Math.round(p.lat * 2) / 2, lon: Math.round(p.lon * 2) / 2 } : null, at: Date.now() };
     saved.set('forecast', JSON.stringify(myForecast));
     renderSkies();
     shareSky();
