@@ -26,8 +26,8 @@ const MOOD_SECONDS = 60 * 60 * 12;
 const MOODS = ['sleepy', 'happy', 'missing', 'hungry', 'gym'];
 // What each one can wear from their own wardrobe: one thing on the head, one on the face, one at the neck.
 const WARDROBES = {
-  Jonny: { head: ['beanie', 'cap', 'headphones', 'kiwi'], face: ['sunglasses'], neck: ['bowtie'] },
-  Ellis: { head: ['bow', 'flower', 'sunhat', 'crown', 'strawberry'], face: ['hearts'], neck: ['pearls'] },
+  Jonny: { head: ['beanie', 'cap', 'bucket', 'chef', 'bandana', 'headphones'], face: ['sunglasses'], neck: ['bowtie'] },
+  Ellis: { head: ['bow', 'flower', 'clips', 'sunhat', 'beret', 'crown', 'catears'], face: ['hearts'], neck: ['pearls'] },
 };
 // An open spring checks in every half minute; a phone counts as here for a little longer than that.
 const HERE_SECONDS = 75;
@@ -194,7 +194,10 @@ export default async function handler(req, res) {
         if (item !== null && !WARDROBES[who][slot].includes(item)) return reply(res, 400, { error: 'outfit' });
         wearing[slot] = item;
       }
-      await redis(['SET', `outfit:${who}`, JSON.stringify(wearing)]);
+      // The phone says which day it was put on; each phone shows it only on that same day. It's
+      // kept for two days at most.
+      wearing.day = typeof body.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.day) ? body.day : null;
+      await redis(['SET', `outfit:${who}`, JSON.stringify(wearing), 'EX', 2 * 24 * 60 * 60]);
       return reply(res, 200, { ok: true, ...wearing });
     }
 
