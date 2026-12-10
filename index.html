@@ -138,7 +138,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 <div class="wrap">
   <div class="pond" id="pond">
     <canvas id="water" aria-hidden="true"></canvas>
-    <canvas id="scene" role="img" aria-label="Jonny and Ellis soaking in a hot spring. Tap the water to drop a mandarin, the basket to tidy them away, the nap mat, cooking pot, little gym or game cushion around the edge, the sign counting your days together, or the letter on the lily pad. Hold the other one's capybara to send them a heart on their phone. Tap the mandarin on the lily pad near the bottom and it spins to pick one of you. Hold your own capybara to pick a mood the other phone sees. Late at night with both of you here, they curl up on the nap mat among fireflies. Tap the paper boat on the rocks at the top to send a note; notes from the other one float in as paper boats to tap and read. The wardrobe on the right dresses your capybara up. When the other one opens the spring, their capybara splashes and waves. Rain and snow follow the real weather, and birthdays and the anniversary bring party hats, confetti and a cake"></canvas>
+    <canvas id="scene" role="img" aria-label="Jonny and Ellis soaking in a hot spring. Tap the water to drop a mandarin, the basket to tidy them away, the nap mat, cooking pot, little gym or game cushion around the edge, the sign counting your days together, or the letter on the lily pad. Hold the other one's capybara to send them a heart on their phone. Tap the mandarin on the lily pad near the bottom and it spins to pick one of you. Hold your own capybara to pick a mood the other phone sees. Late at night with both of you here, they curl up on the nap mat among fireflies. Tap the paper boat on the rocks at the top to send a note; notes from the other one float in as paper boats to tap and read. The wardrobe on the right dresses your capybara up. When the other one opens the spring, their capybara gives a splash. Rain and snow follow the real weather, and birthdays and the anniversary bring party hats, confetti and a cake"></canvas>
     <svg class="grain" aria-hidden="true"><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" seed="3"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#grain)"/></svg>
   </div>
 </div>
@@ -965,19 +965,6 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
         if (open > 0.6) { ctx.fillStyle = '#fff'; ellipse(ctx, 12, s * 14.5 - 1, 0.9, 0.9); ctx.fill(); }
       }
     }
-    // Just arrived on the other phone: a paw comes up out of the water and waves.
-    if (c.waveUntil && t < c.waveUntil) {
-      const u = 1 - (c.waveUntil - t) / WAVE_SECONDS, up = Math.min(1, u * 6, (1 - u) * 5);
-      ctx.save();
-      ctx.translate(14, 18);
-      ctx.scale(up * 1.45, up * 1.45);
-      ctx.rotate(Math.sin(t * 13) * 0.55);
-      ctx.fillStyle = '#a8744a'; rrect(ctx, -3.5, 0, 7, 13, 3.5); ctx.fill();
-      ctx.fillStyle = '#b98252'; ellipse(ctx, 0, 14, 6.8, 5.8); ctx.fill();
-      ctx.fillStyle = '#f2a7b6';
-      for (const k of [-3.2, 0, 3.2]) { ellipse(ctx, k, 17.2, 1.6, 1.4); ctx.fill(); }
-      ctx.restore();
-    }
     if (activity === 'gym' && c.snug) {
       // A little dumbbell held overhead: it looks bigger as it comes up toward us, and its shadow falls further away.
       const sc = 0.78 + lift * 0.42, off = 4 + lift * 10;
@@ -1005,15 +992,16 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       gamepad(ctx, c.tag);
       ctx.restore();
     }
-    // A hat (or flower, or bow) sits upright on top, whichever way they face. On a birthday or the
-    // anniversary it's a party hat. It comes off for the gym, where the dumbbell goes overhead.
+    // Something on their head, seen from above like the rest of them, so it turns with the head. On a
+    // birthday or the anniversary it's a party hat instead, standing up. It all comes off for the gym,
+    // where the dumbbell goes overhead.
     const wear = activity === 'gym' && c.snug ? null : party ? 'party' : outfitOf(c.name).head;
-    if (wear) {
+    if (wear === 'party') {
       ctx.save();
       ctx.translate(-4, 0); ctx.rotate(-c.a); ctx.translate(0, -5);
       hatItem(wear, c.tag, t);
       ctx.restore();
-    }
+    } else if (wear) wornOnHead(wear);
     // The tower: each mandarin higher up sits closer to us, so it looks a little bigger, leans up the
     // screen whichever way the capybara faces (so every layer shows), and sways more.
     ctx.translate(-2, 0);
@@ -2167,7 +2155,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       if (fresh) takeMoods(fresh);
       if (notes) { takeNotes(notes, notesSeenOnce); notesSeenOnce = true; }
       if (dressed) takeOutfits(dressed);
-      // The other one just opened the spring (or already had it open): they splash and wave.
+      // The other one just opened the spring (or already had it open): they give a splash.
       if (both && !together) hello(me === 'Jonny' ? 'Ellis' : 'Jonny');
       together = Boolean(both);
       checkGoodnight();
@@ -2567,14 +2555,12 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   readDialog.addEventListener('close', () => { if (reading) doneReading(); });
   readDialog.addEventListener('click', (e) => { if (e.target === readDialog) doneReading(); });
 
-  // ---------- "I'm here": when the other one opens the spring, their capybara splashes and waves ----------
-  const WAVE_SECONDS = 2.8;
+  // ---------- "I'm here": when the other one opens the spring, their capybara gives a splash ----------
   const hello = (name) => {
     const c = capyNamed(name);
     if (!c) return;
     const t = now(), h = headPoint(c);
     c.happy = 1;
-    c.waveUntil = t + WAVE_SECONDS;
     c.tagFrom = t; c.tagUntil = t + TAG_SECONDS + 0.4;
     addRipple(h.x, h.y, 0.9, t);
     setTimeout(() => addRipple(h.x, h.y, 0.55, now()), 260);
@@ -2676,6 +2662,65 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       ctx.fillStyle = 'rgba(255,255,255,.35)'; ellipse(ctx, -10, -9, 4, 2, 0.35); ctx.fill(); ellipse(ctx, 8, -9, 4, 2, -0.35); ctx.fill();
       ctx.fillStyle = '#ff6f9a'; ellipse(ctx, 0, -6, 3.8, 4.3); ctx.fill();
     }
+  };
+  // The same things worn, seen from above in the head's own frame: the snout points along +x, the
+  // ears sit at (-12, ±20) and the eyes at (11, ±14.5), so nothing comes forward of x = 8.
+  const wornOnHead = (kind) => {
+    ctx.save();
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    if (kind === 'beanie') {
+      // Snug over the back of the head with the ears poking out, a folded band across the
+      // forehead and a pom-pom on top.
+      ctx.fillStyle = 'rgba(60,40,30,.16)'; rrect(ctx, -19, -16.5, 28, 35, 15); ctx.fill();
+      ctx.fillStyle = '#8fd0c4'; rrect(ctx, -21, -17.5, 27, 35, 15); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 1.3;
+      for (const y of [-10, -5, 0, 5, 10]) { ctx.beginPath(); ctx.moveTo(-1, y); ctx.quadraticCurveTo(-10, y * 1.05, -17, y * 0.7); ctx.stroke(); }
+      ctx.fillStyle = '#6dbbae'; rrect(ctx, -1, -18.5, 8.5, 37, 4.2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1.1;
+      for (let y = -15.5; y <= 15.5; y += 3.1) { ctx.beginPath(); ctx.moveTo(0.5, y); ctx.lineTo(6, y); ctx.stroke(); }
+      ctx.fillStyle = 'rgba(60,40,30,.18)'; ellipse(ctx, -7, 1.5, 7, 7); ctx.fill();
+      ctx.fillStyle = '#fffaf2'; ellipse(ctx, -8, 0, 7, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(200,190,180,.4)';
+      for (const [x, y] of [[-6, 2.5], [-10, 3], [-5, -2.5], [-10.5, -2]]) { ellipse(ctx, x, y, 1.2, 1.2); ctx.fill(); }
+    } else if (kind === 'sunhat') {
+      // A round straw brim resting on the crown; the eyes, out at the sides, peek out from under it.
+      const x = -7;
+      ctx.fillStyle = 'rgba(60,40,30,.18)'; ellipse(ctx, x + 2, 2.5, 20, 20); ctx.fill();
+      ctx.fillStyle = '#f2d59b'; ellipse(ctx, x, 0, 20, 20); ctx.fill();
+      ctx.strokeStyle = '#dfbd7a'; ctx.lineWidth = 1.3; ellipse(ctx, x, 0, 20, 20); ctx.stroke();
+      ctx.strokeStyle = 'rgba(190,150,80,.35)'; ctx.lineWidth = 1;
+      for (const r of [14, 17]) { ellipse(ctx, x, 0, r, r); ctx.stroke(); }
+      const g = ctx.createRadialGradient(x - 3, -3, 1, x, 0, 11);
+      g.addColorStop(0, '#fff2cf'); g.addColorStop(1, '#efd398');
+      ctx.fillStyle = g; ellipse(ctx, x, 0, 10.5, 10.5); ctx.fill();
+      ctx.strokeStyle = '#ff9fb8'; ctx.lineWidth = 3.2; ellipse(ctx, x, 0, 10.5, 10.5); ctx.stroke();
+      // A little white flower on the ribbon.
+      ctx.fillStyle = '#ffffff';
+      for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; ellipse(ctx, x - 3 + Math.cos(a) * 2.6, 10.2 + Math.sin(a) * 2.6, 2, 2); ctx.fill(); }
+      ctx.fillStyle = '#ffd36e'; ellipse(ctx, x - 3, 10.2, 1.6, 1.6); ctx.fill();
+    } else if (kind === 'flower') {
+      // Tucked in by one ear.
+      ctx.translate(-9, -16);
+      ctx.fillStyle = '#8fcf72'; ellipse(ctx, -7, -2, 6, 2.6, 0.4); ctx.fill();
+      ctx.fillStyle = 'rgba(60,40,30,.15)';
+      for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + 0.3; ellipse(ctx, 1 + Math.cos(a) * 6.5, 1.5 + Math.sin(a) * 6.5, 5.8, 4.6, a); ctx.fill(); }
+      ctx.fillStyle = '#ff9fc0';
+      for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + 0.3; ellipse(ctx, Math.cos(a) * 6.5, Math.sin(a) * 6.5, 5.8, 4.6, a); ctx.fill(); }
+      ctx.fillStyle = '#ffc6da';
+      for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + 0.3; ellipse(ctx, Math.cos(a) * 5.5, Math.sin(a) * 5.5, 2.6, 2, a); ctx.fill(); }
+      ctx.fillStyle = '#ffd36e'; ellipse(ctx, 0, 0, 3.8, 3.8); ctx.fill();
+    } else if (kind === 'bow') {
+      // On top of the head, its loops out to each side and its ribbons trailing back.
+      ctx.translate(-8, 0); ctx.rotate(Math.PI / 2); ctx.scale(0.85, 0.85);
+      ctx.fillStyle = 'rgba(60,40,30,.15)'; ellipse(ctx, -9, -5, 9, 6, 0.35); ctx.fill(); ellipse(ctx, 9, -5, 9, 6, -0.35); ctx.fill();
+      ctx.fillStyle = '#ff6f9a';
+      ctx.beginPath(); ctx.moveTo(-2, -4); ctx.lineTo(-7, 6); ctx.lineTo(-3, 5); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(2, -4); ctx.lineTo(7, 6); ctx.lineTo(3, 5); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ff8fb1'; ellipse(ctx, -9, -7, 9, 6, 0.35); ctx.fill(); ellipse(ctx, 9, -7, 9, 6, -0.35); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.35)'; ellipse(ctx, -10, -9, 4, 2, 0.35); ctx.fill(); ellipse(ctx, 8, -9, 4, 2, -0.35); ctx.fill();
+      ctx.fillStyle = '#ff6f9a'; ellipse(ctx, 0, -6, 3.8, 4.3); ctx.fill();
+    }
+    ctx.restore();
   };
   // The same things in the picker, and a scarf on its own.
   const outfitIcon = (key, tag, t) => {
