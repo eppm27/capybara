@@ -65,7 +65,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   color:var(--ink);background:var(--card);box-shadow:0 2px 10px rgba(60,30,50,.15)}
 /* The letter comes up still: moving the frame that holds the folding card made it flicker on a phone. */
 
-/* Asked once per phone: which one you are, and the code only the two of you know. */
+/* Asked once per phone: which of the two it belongs to. */
 #pair{width:min(330px,calc(100vw - 32px));margin:auto;padding:22px 20px 18px;border:0;border-radius:26px;
   background:var(--card);color:var(--ink);box-shadow:0 18px 50px rgba(60,30,50,.28);text-align:center}
 #pair::backdrop{background:rgba(45,25,40,.45)}
@@ -79,9 +79,6 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 #pair .who input:focus-visible+span{outline:3px solid var(--ink);outline-offset:3px}
 #pair .jonny{background:#d6c8ff;color:#3d2f6b}
 #pair .ellis{background:#ffc2d5;color:#5a1d39}
-#pair .code{width:100%;min-height:48px;padding:0 16px;border:2px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);
-  font:16px/1.2 Figtree,sans-serif;text-align:center;-webkit-user-select:text;user-select:text}
-#pair .code:focus{outline:none;border-color:var(--pink)}
 #pair .note{min-height:1.4em;margin:10px 0 12px;font-size:14px;color:var(--soft)}
 #pair .row{display:flex;gap:10px;justify-content:center}
 #pair .later{background:transparent;color:var(--soft)}
@@ -108,12 +105,11 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 
 <dialog id="pair" aria-labelledby="pair-title">
   <form id="pair-form" novalidate>
-    <h2 id="pair-title">Our secret code</h2>
-    <fieldset class="who" aria-label="Which one are you?">
+    <h2 id="pair-title">Which one are you?</h2>
+    <fieldset class="who" aria-labelledby="pair-title">
       <label><input type="radio" name="who" value="Jonny"><span class="jonny">Jonny</span></label>
       <label><input type="radio" name="who" value="Ellis"><span class="ellis">Ellis</span></label>
     </fieldset>
-    <input class="code" id="pair-code" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Secret code" enterkeyhint="go">
     <p class="note" id="pair-note" role="status"></p>
     <div class="row">
       <button type="button" class="later" id="pair-later">Not now</button>
@@ -1645,28 +1641,26 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 
   // ---------- Thinking of you ----------
   // Holding a capybara sends a heart to the other one's phone, as a notification. Each phone is set up
-  // once, with which of the two it belongs to and the code only they know; both are kept on the phone.
+  // once with which of the two it belongs to, which is kept on the phone.
   const saved = {
     get: (k) => { try { return localStorage.getItem(`spring.${k}`); } catch { return null; } },
     set: (k, v) => { try { if (v == null) localStorage.removeItem(`spring.${k}`); else localStorage.setItem(`spring.${k}`, v); } catch {} },
   };
-  let me = saved.get('me'), code = saved.get('code');
-  const paired = () => Boolean(me && code);
+  let me = saved.get('me');
+  const paired = () => Boolean(me);
   const capyNamed = (name) => capys.find((c) => c.name === name);
 
   const api = async (action, extra = {}) => {
     const res = await fetch('api/spring', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, code, who: me, ...extra }),
+      body: JSON.stringify({ action, who: me, ...extra }),
     });
     let data = {};
     try { data = await res.json(); } catch {}
     if (!res.ok) throw Object.assign(new Error(data.error || `status ${res.status}`), { reason: data.error || 'offline' });
     return data;
   };
-  // If the code is ever changed, this phone asks for the new one at the next hold.
-  const forget = (err) => { if (err.reason === 'code') { code = null; saved.set('code', null); } };
 
   // Notifications come through a service worker; browsers without one can still send.
   const canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -1711,7 +1705,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     try {
       const { last } = await api('inbox');
       if (last && last.at > Number(saved.get('seen') || 0)) receiveLove(last.from, last.at);
-    } catch (err) { forget(err); }
+    } catch {}
   };
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', (e) => {
@@ -1738,8 +1732,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     flights.push({ x: h.x, y: h.y - 38 * c.k, age: 0, wob: rand(0, TAU) });
     for (let i = 0; i < 4; i++) hearts.push({ x: h.x + rand(-14, 14), y: h.y - 8, vx: rand(-12, 12), age: -i * 0.1 });
     if (reduce) draw(t);
-    api('send').catch((err) => {
-      forget(err);
+    api('send').catch(() => {
       // It didn't go: a few grey hearts sink back into the water instead.
       const hh = headPoint(c);
       for (let i = 0; i < 3; i++) hearts.push({ x: hh.x + rand(-12, 12), y: hh.y - 10, vx: rand(-6, 6), age: -i * 0.15, grey: true, sink: true });
@@ -1796,7 +1789,6 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   // ---------- Setting up a phone ----------
   const pairDialog = document.getElementById('pair');
   const pairForm = document.getElementById('pair-form');
-  const pairCode = document.getElementById('pair-code');
   const pairNote = document.getElementById('pair-note');
   const pairGo = document.getElementById('pair-go');
   const pairLater = document.getElementById('pair-later');
@@ -1805,7 +1797,6 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   const openPair = () => {
     if (pairDialog.open) return;
     for (const r of pairForm.elements.who) r.checked = r.value === me;
-    pairCode.value = '';
     pairNote.textContent = '';
     pairLater.textContent = 'Not now';
     pairGo.hidden = false;
@@ -1824,17 +1815,15 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   pairForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     const who = pairForm.elements.who.value;
-    const typed = pairCode.value;
-    if (!who) { pairNote.textContent = 'Which one are you?'; shake(); return; }
-    if (!typed.trim()) { pairNote.textContent = 'Type our code'; pairCode.focus(); return; }
+    if (!who) { shake(); return; }
     // Asked straight away, while this still counts as a tap: Safari only asks right after one.
     const asking = canPush && Notification.permission === 'default' ? Notification.requestPermission().catch(() => {}) : null;
     pairGo.disabled = true;
     pairNote.textContent = '';
     try {
-      const { key } = await api('check', { code: typed, who });
-      me = who; code = typed;
-      saved.set('me', me); saved.set('code', code); saved.set('pushKey', key);
+      const { key } = await api('check', { who });
+      me = who;
+      saved.set('me', me); saved.set('pushKey', key);
       await asking;
       let push = 'unsupported';
       try { push = await syncPush(); } catch {}
@@ -1850,10 +1839,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       pairGo.hidden = true;
       pairLater.textContent = 'OK';
     } catch (err) {
-      pairNote.textContent = err.reason === 'code' ? "That's not our code"
-        : err.reason === 'wait' ? 'Too many tries, try later'
-        : err.reason === 'setup' ? 'Not set up yet'
-        : "Couldn't reach the spring";
+      pairNote.textContent = err.reason === 'setup' ? 'Not set up yet' : "Couldn't reach the spring";
       shake();
       pairGo.disabled = false;
     }

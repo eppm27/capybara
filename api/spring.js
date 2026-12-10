@@ -1,18 +1,14 @@
-// The spring's little server, shared by Jonny's and Ellis's phones. It checks the secret code,
-// remembers where to send each of them a notification, and passes on "thinking of you".
+// The spring's little server, shared by Jonny's and Ellis's phones. It remembers where to send
+// each of them a notification, and passes on "thinking of you".
 //
 // It needs these set in Vercel (Project → Settings → Environment Variables):
-//   SPRING_CODE                       the secret code both phones type in once (8 characters or more)
 //   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY  the pair of keys notifications are signed with
 //   KV_REST_API_URL, KV_REST_API_TOKEN   added by connecting an Upstash Redis database to the project
-import crypto from 'node:crypto';
 import webpush from 'web-push';
 
 const PEOPLE = ['Jonny', 'Ellis'];
 const otherOf = (who) => (who === 'Jonny' ? 'Ellis' : 'Jonny');
 
-// Wrong codes from one place, within an hour, before that place has to wait.
-const MAX_TRIES = 8;
 // One "thinking of you" every few seconds at most, however many times a capybara is held.
 const COOL_SECONDS = 3;
 // How long an unread "thinking of you" waits to be seen when the app next opens.
@@ -24,8 +20,7 @@ const pushHostOk = (host) => PUSH_HOSTS.some((h) => host === h || host.endsWith(
 const env = process.env;
 const REDIS_URL = env.KV_REST_API_URL || env.UPSTASH_REDIS_REST_URL;
 const REDIS_TOKEN = env.KV_REST_API_TOKEN || env.UPSTASH_REDIS_REST_TOKEN;
-const configured = () =>
-  REDIS_URL && REDIS_TOKEN && env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY && (env.SPRING_CODE || '').trim().length >= 8;
+const configured = () => REDIS_URL && REDIS_TOKEN && env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY;
 
 // Runs Redis commands in one round trip through Upstash's REST API, and returns their results in order.
 const redis = async (...commands) => {
@@ -40,11 +35,6 @@ const redis = async (...commands) => {
     return r.result;
   });
 };
-
-// Typed on a phone, the code may pick up a capital letter or a stray space; neither counts.
-const tidy = (code) => String(code).trim().toLowerCase().replace(/\s+/g, ' ');
-const digest = (code) => crypto.createHash('sha256').update(tidy(code)).digest();
-const codeOk = (code) => typeof code === 'string' && code.length <= 200 && crypto.timingSafeEqual(digest(code), digest(env.SPRING_CODE));
 
 const subscriptionFrom = (s) => {
   if (!s || typeof s.endpoint !== 'string' || s.endpoint.length > 1000 || !s.keys) return null;
@@ -63,17 +53,8 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return reply(res, 405, { error: 'post only' });
   if (!configured()) return reply(res, 503, { error: 'setup' });
   const body = req.body && typeof req.body === 'object' ? req.body : {};
-  const { action, code, who } = body;
+  const { action, who } = body;
   try {
-    const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
-    const triesKey = `tries:${ip}`;
-    const [tries] = await redis(['GET', triesKey]);
-    if (Number(tries) >= MAX_TRIES) return reply(res, 429, { error: 'wait' });
-    if (!codeOk(code)) {
-      // The first wrong try starts the hour; later ones only add to it.
-      await redis(['SET', triesKey, 0, 'EX', 3600, 'NX'], ['INCR', triesKey]);
-      return reply(res, 401, { error: 'code' });
-    }
     if (action === 'check') return reply(res, 200, { ok: true, key: env.VAPID_PUBLIC_KEY });
     if (!PEOPLE.includes(who)) return reply(res, 400, { error: 'who' });
 
