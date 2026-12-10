@@ -4973,7 +4973,6 @@ dialog:focus{outline:none}
   };
   const esc = (v) => String(v).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
   const deg = (v) => (Number.isFinite(v) ? `${Math.round(v)}°` : '');
-  const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
   // One gentle line for the day: the most useful thing to know, or nothing.
   const nudgeFor = (d) => {
     if (!d) return '';
@@ -5043,7 +5042,11 @@ dialog:focus{outline:none}
     // counts for a couple of hours, midnight or not.
     let today = w.today, tomorrow = w.tomorrow;
     const now = w.now, hours = Math.floor((Date.now() - w.at) / 3600e3);
-    if (!sameDay(w.at, Date.now())) { today = tomorrow; tomorrow = null; }
+    // Days counted where the forecast is from (it may be another time zone): from yesterday, its
+    // "tomorrow" is today; any older and it has nothing for today.
+    const off = Number.isFinite(w.off) ? w.off * 1000 : -new Date().getTimezoneOffset() * 60e3;
+    const days = Math.floor((Date.now() + off) / 864e5) - Math.floor((w.at + off) / 864e5);
+    if (days === 1) { today = tomorrow; tomorrow = null; } else if (days > 1) today = null;
     if (!today) return `<article class="card sky">${head}<p class="quiet">No weather from ${mine ? 'you' : name} lately</p></article>`;
     // At most one hint for each day, as a tag on that day's line; today's drops off once it's passed.
     const hourNow = hourAt(w, mine);
@@ -5057,7 +5060,7 @@ dialog:focus{outline:none}
     const low = today.night ?? tomorrow?.min ?? today.min;
     const dayLine = evening ? `Tonight · low ${deg(low)}` : `${skyOf(today.code).word} · ${deg(today.max)} / ${deg(today.min)}`;
     return `<article class="card sky">${head}
-      <div class="now">${live ? skyIcon(now.code ?? today.code, now.day === 0) : skyIcon(today.code, evening)}${live ? `<span class="temp">${deg(now.temp)}</span>` : ''}${dots}</div>
+      <div class="now">${live ? skyIcon(now.code ?? today.code, now.day === 0) : skyIcon(today.code, evening || hourNow < 6)}${live ? `<span class="temp">${deg(now.temp)}</span>` : ''}${dots}</div>
       <p class="range">${dayLine}${todayTag}</p>
       ${tomorrow ? `<p class="tmrw">Tomorrow ${skyIcon(tomorrow.code)} ${deg(tomorrow.max)} / ${deg(tomorrow.min)}${tomorrowTag}</p>` : ''}
       ${hours >= 2 ? `<p class="ago">${hours} hours ago</p>` : ''}
@@ -5146,7 +5149,7 @@ dialog:focus{outline:none}
   let allTrips = (() => { try { return JSON.parse(saved.get('trips.all') || 'null'); } catch { return null; } })();
   let tripsWhy = '', tripsAsked = 0, tripsBusy = false;
   // Folded to one row each time the app opens; tapped open for the stations and the next few trips.
-  let tripsOpen = false, legsOpen = null;
+  let tripsOpen = false, legsOpen = null, tripsShown = '';
   const routeTrips = () => (allTrips && allTrips.routes[tripKey()]) || null;
   const upcoming = () => (routeTrips() || []).filter((j) => j.leaves > Date.now() - 30e3);
   const clock = (ms) => new Date(ms).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }).replace(/\s?[ap]m$/i, '');
@@ -5165,6 +5168,7 @@ dialog:focus{outline:none}
     const soon = upcoming().slice(0, 3);
     if (!paired()) quiet = 'Join the spring to see trips';
     else if (tripsWhy === 'no-key') quiet = 'Trips need setting up in Vercel first';
+    else if (tripsWhy === 'updating' && !soon.length) quiet = 'Updating trips\u2026';
     else if (tripsWhy && !soon.length) {
       // What went wrong, in a few words, so it can be put right.
       const said = { offline: 'No signal right now', transport: 'Can\u2019t reach Transport NSW right now', key: 'Transport NSW didn\u2019t accept the key', busy: 'Transport NSW is busy, trying again soon',
@@ -5175,7 +5179,8 @@ dialog:focus{outline:none}
     // Old trips that have all left aren't "nothing leaving": newer ones are on their way.
     else if (!soon.length) quiet = tripsBusy || !allTrips || Date.now() - allTrips.at > TRIPS_STALE ? 'Updating trips\u2026' : 'Nothing leaving soon';
     // Said only when the trips haven't been refreshed for a while, so the times can be taken with care.
-    const old = allTrips && !quiet ? Math.floor((Date.now() - allTrips.at) / 60e3) : 0;
+    // (Each route's own time: a slow refresh can leave some routes as they were.)
+    const old = allTrips && !quiet ? Math.floor((Date.now() - (allTrips.got?.[tripKey()] || allTrips.at)) / 60e3) : 0;
     const updated = old >= 6 ? `<p class="updated">Updated ${old < 60 ? `${old} min` : `${Math.floor(old / 60)} h`} ago</p>` : '';
     if (quiet) list = `<p class="quiet">${quiet}</p>`;
     else list = `<ul>${soon.map((j) => {
@@ -5209,9 +5214,11 @@ dialog:focus{outline:none}
       <span class="route">${esc(STATION_NAMES[trip.from])} → ${esc(STATION_NAMES[trip.to])}</span>
       ${tripsOpen ? '' : `<span class="next">${nextLine}</span>`}<span class="chev" aria-hidden="true">${tripsOpen ? '\u2303' : '\u2304'}</span></button>`;
     tripsBox.classList.toggle('open', tripsOpen);
-    tripsBox.innerHTML = tripsOpen ? `<div class="top">${head}<button type="button" class="swap" data-swap aria-label="Switch direction" title="Switch direction">⇄</button></div>
+    const html = tripsOpen ? `<div class="top">${head}<button type="button" class="swap" data-swap aria-label="Switch direction" title="Switch direction">⇄</button></div>
       <div class="pick"><span>From</span><div>${chips(froms, trip.from, 'from')}</div></div>
       <div class="pick"><span>To</span><div>${chips(tos, trip.to, 'to')}</div></div>${list}${updated}` : head;
+    // Only rebuilt when something on it has changed, so a finger or a screen reader keeps its place.
+    if (html !== tripsShown) { tripsBox.innerHTML = html; tripsShown = html; }
   };
   const loadTrips = async () => {
     const age = allTrips ? Date.now() - allTrips.at : Infinity;
@@ -5220,7 +5227,7 @@ dialog:focus{outline:none}
     if (!tripsBox || !paired() || document.visibilityState !== 'visible' || !stale || tripsBusy || Date.now() - tripsAsked < 30e3) { renderTrips(); return; }
     tripsAsked = Date.now(); tripsBusy = true;
     const keep = (data) => {
-      allTrips = { routes: data.routes || {}, at: data.at || Date.now() };
+      allTrips = { routes: data.routes || {}, got: data.got || {}, at: data.at || Date.now() };
       saved.set('trips.all', JSON.stringify(allTrips));
       tripsWhy = '';
     };

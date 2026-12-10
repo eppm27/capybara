@@ -43,6 +43,9 @@ const WARDROBES = {
 // An open spring checks in every 20 seconds (more often while both are there); a phone counts as here
 // for a little longer than that.
 const HERE_SECONDS = 50;
+// For notifications, only a check-in in the last half minute counts: a phone can put the app away
+// without managing to say so, and nothing should go missing for long after that.
+const HERE_FOR_PUSH_MS = 30e3;
 // A note written with no signal is sent later with the time it was written; it must be recent.
 const QUEUED_MAX_AGE = 1000 * 60 * 60 * 48;
 // Paper boat notes wait, unread, until the other one taps their boat; only so many at once.
@@ -235,7 +238,7 @@ const journeyOf = (j) => {
 // An iPhone must show something for every notification sent, or it stops taking them, so none is sent.
 const notify = async (to, payload, topic, host) => {
   const [, here] = await redis(['INCR', `news:${to}`], ['GET', `here:${to}`]);
-  if (here) return 0;
+  if (here && Date.now() - Number(here) < HERE_FOR_PUSH_MS) return 0;
   const [flat] = await redis(['HGETALL', `subs:${to}`]);
   const subs = [], old = [];
   // A phone set up before the code was last changed is signed out, so it's sent nothing (a lost phone
@@ -271,21 +274,23 @@ const refreshTrips = async () => {
   if (locked !== 'OK') return before;
   const routes = { ...before.routes }, got = { ...before.got };
   let why = null, fresh = 0;
+  // Nothing new is started after 15 seconds, counted from here, so even a last ask that's turned away
+  // and tried again (up to 8 seconds, a second's wait, then 8 more) ends inside the server's 30.
+  const begun = Date.now(), late = () => Date.now() - begun > 15e3;
   try {
     // The stations are looked up one after another (only the first time; they're kept after).
     const ids = {};
     for (const k of Object.keys(STATIONS)) {
+      if (late()) throw Object.assign(new Error('out of time finding stops'), { why: 'slow' });
       const known = (await redis(['GET', `stop:${k}`]))[0];
       ids[k] = known || await stopId(k);
       if (!known) await wait(250);
     }
-    // A few at a time, so as to stay inside the trip planner's limit of five asks a second, and none
-    // started after 20 seconds, so a slow day can't run past the server's time limit: the routes not
-    // reached keep what they had, and the next refresh starts with them.
+    // A few at a time, so as to stay inside the trip planner's limit of five asks a second. On a slow
+    // day the routes not reached keep what they had, and the next refresh starts with them.
     const order = [...ROUTES].sort((a, b) => (before.got?.[`${a[0]}:${a[1]}`] || 0) - (before.got?.[`${b[0]}:${b[1]}`] || 0));
-    const begun = Date.now();
     for (let i = 0; i < order.length; i += 4) {
-      if (Date.now() - begun > 20e3) { why = why || 'slow'; break; }
+      if (late()) { why = why || 'slow'; break; }
       const started = Date.now();
       await Promise.all(order.slice(i, i + 4).map(async ([from, to]) => {
         try { routes[`${from}:${to}`] = await tripsBetween(ids[from], ids[to]); got[`${from}:${to}`] = Date.now(); fresh++; }
@@ -304,6 +309,13 @@ const refreshTrips = async () => {
   const after = { routes, got, at: Date.now() };
   await redis(['SET', 'trips:all', JSON.stringify(after), 'EX', TRIPS_KEEP]);
   return after;
+};
+
+// The trips for the phone, with when each route was last fetched. Nothing yet, and nothing wrong,
+// means another refresh is still under way.
+const tripsReply = (res, saved) => {
+  if (!Object.keys(saved.routes || {}).length) return reply(res, 502, { error: 'transport', why: saved.why || 'updating' });
+  return reply(res, 200, { routes: saved.routes, got: saved.got || {}, at: saved.at });
 };
 
 export default async function handler(req, res) {
@@ -484,14 +496,11 @@ export default async function handler(req, res) {
       // Whatever was saved last, straight away; the phone asks for a refresh itself if it's old.
       const [kept] = await redis(['GET', 'trips:all']);
       const saved = kept ? JSON.parse(kept) : await refreshTrips();
-      if (!Object.keys(saved.routes || {}).length) return reply(res, 502, { error: 'transport', why: saved.why });
-      return reply(res, 200, { routes: saved.routes, at: saved.at });
+      return tripsReply(res, saved);
     }
     if (action === 'refresh') {
       if (!env.TFNSW_API_KEY) return reply(res, 503, { error: 'no-key' });
-      const saved = await refreshTrips();
-      if (!Object.keys(saved.routes || {}).length) return reply(res, 502, { error: 'transport', why: saved.why });
-      return reply(res, 200, { routes: saved.routes, at: saved.at });
+      return tripsReply(res, await refreshTrips());
     }
 
     // Your capybara's mood, which the other phone shows; an empty mood clears it.
