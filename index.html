@@ -142,19 +142,22 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
 .trips .omw[aria-pressed=true]{background:var(--pink);color:var(--pink-ink)}
 .trips .omw:disabled{opacity:.55}
 /* On my way: the trip one of you is on, with when they get in and how far along they are. */
-.onways{display:grid;gap:12px}
+.onways{display:grid;gap:8px}
 .onways[hidden]{display:none}
-.onway .who{display:flex;align-items:center;gap:7px;font:600 14px/1.2 Fredoka,Figtree,sans-serif}
-.onway .who i{width:10px;height:10px;border-radius:50%}
-.onway .eta{margin-top:8px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;font-size:13px}
-.onway .time{font:600 22px/1 Fredoka,Figtree,sans-serif}
-.onway .in{color:var(--soft);font-size:12.5px}
-.onway .bar{margin-top:9px;height:6px;border-radius:99px;background:var(--line);overflow:hidden}
+/* On my way: one line (who, which train, where and when, how long), with a thin bar filling up as the
+   trip goes. Tapped, it shows the rest, and Cancel for your own. */
+.below .card.onway{padding:10px 14px 11px;border-radius:20px}
+.onway .strip{display:flex;align-items:center;gap:6px;width:100%;min-height:0;padding:0;background:none;box-shadow:none;color:var(--ink);font:500 13px/1.25 Figtree,sans-serif;text-align:left}
+.onway .dot{width:9px;height:9px;border-radius:50%;flex:none}
+.onway .who{font:600 14px/1 Fredoka,Figtree,sans-serif;white-space:nowrap}
+.onway .to{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--soft)}
+.onway .in{margin-left:auto;padding-left:6px;font:600 13.5px/1 Fredoka,Figtree,sans-serif;white-space:nowrap}
+.onway .bar{margin:8px 0 0 15px;height:3px;border-radius:99px;background:var(--line);overflow:hidden}
 .onway .bar i{display:block;height:100%;border-radius:inherit;transition:width .6s ease}
-.onway .sub{margin-top:8px;display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:12px;color:var(--soft)}
+.onway .sub{margin-top:8px;padding-left:15px;display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:12px;color:var(--soft)}
+.onway .sub .more{margin-left:auto}
 .onway .line{padding:1px 6px;border-radius:6px;color:#fff;font:700 11px/1.5 Figtree,sans-serif}
 .onway .late{color:light-dark(#c2416d,#ff9cbc);font-weight:600}
-.onway .who .more{margin-left:auto;font:500 12.5px/1.2 Figtree,sans-serif;color:var(--soft)}
 .onway .more{min-height:0;padding:0;background:none;box-shadow:none;color:inherit;font:inherit;text-decoration:underline dotted;text-underline-offset:3px}
 .trips .alert{grid-column:1 / -1;margin:0;padding:6px 9px;border-radius:10px;background:light-dark(#fff3d6,#3d3320);color:light-dark(#7a5400,#ffd88a);font-size:11.5px;line-height:1.35}
 button{font:600 16px/1 Figtree,sans-serif;border:0;border-radius:999px;min-height:44px;padding:0 20px;cursor:pointer}
@@ -1388,6 +1391,68 @@ dialog:focus{outline:none}
     ctx.globalAlpha = 1;
   };
 
+  // On my way, in the pond: whoever's on a train holds a little ticket saying how long until they're
+  // in, bobbing beside them on the side away from the other. When the train gets in, it pops off in a sparkle.
+  const tickets = {};
+  const ticketPath = (x0, y0, w, h, stub) => {
+    const r = h * 0.2, n = h * 0.16, xs = x0 + stub, x1 = x0 + w, y1 = y0 + h;
+    ctx.beginPath();
+    ctx.moveTo(x0 + r, y0); ctx.lineTo(xs - n, y0); ctx.arc(xs, y0, n, Math.PI, 0, true);
+    ctx.lineTo(x1 - r, y0); ctx.arcTo(x1, y0, x1, y0 + r, r); ctx.lineTo(x1, y1 - r); ctx.arcTo(x1, y1, x1 - r, y1, r);
+    ctx.lineTo(xs + n, y1); ctx.arc(xs, y1, n, 0, Math.PI, true);
+    ctx.lineTo(x0 + r, y1); ctx.arcTo(x0, y1, x0, y1 - r, r); ctx.lineTo(x0, y0 + r); ctx.arcTo(x0, y0, x0 + r, y0, r);
+    ctx.closePath();
+  };
+  const travelTicket = (c, t) => {
+    const w = onways[c.name], st = tickets[c.name] || (tickets[c.name] = {});
+    if (!w || !STATION_NAMES[w.from]) { st.key = null; return; }
+    const live = liveWay(w);
+    if (live.cancelled) return;
+    const key = `${w.from}:${w.to}:${w.leaves}`, m = minsUntil(live.arrives);
+    // Already in when it's first seen (the app was opened after): nothing to pop.
+    if (st.key !== key) Object.assign(st, { key, from: t, popAt: m <= 0 ? -1 : 0, burst: false });
+    if (st.popAt === -1 || (st.popAt && t - st.popAt > 0.6)) return;
+    // The name tag has the room while it's up.
+    if (c.tagUntil > t && !st.popAt) return;
+    const fs = Math.min(26, 11 * pondPerPx), text = m >= 60 ? clock(live.arrives) : m > 0 ? `${m} min` : 'here!';
+    ctx.font = `600 ${fs.toFixed(1)}px Fredoka, Figtree, sans-serif`;
+    const stub = fs * 1.55, tw = stub + ctx.measureText(text).width + fs * 1.05, th = fs * 1.75;
+    const other = capys.find((o) => o !== c), side = other && toView(other).x > toView(c).x ? -1 : 1;
+    const body = toView({ x: c.x, y: c.y });
+    const x = clamp(body.x + side * 30 * c.k, tw / 2 + 8, VW - tw / 2 - 8);
+    const y = clamp(body.y + 24 * c.k + Math.sin(t * 1.8 + c.phase) * 1.6, th / 2 + 8, VH - th / 2 - 8);
+    if (m <= 0 && !st.popAt) st.popAt = t;
+    if (st.popAt && !st.burst) {
+      st.burst = true;
+      for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU + rand(-0.2, 0.2), v = rand(60, 100); sparkles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0 }); }
+    }
+    const pop = st.popAt ? (t - st.popAt) / 0.6 : 0;
+    const scale = st.popAt ? 1 + pop * 0.5 : backOut(Math.min(1, (t - st.from) / 0.4));
+    ctx.save();
+    ctx.translate(x, y); ctx.rotate(Math.sin(t * 1.2 + c.phase) * 0.06); ctx.scale(scale, scale);
+    ctx.globalAlpha = 1 - pop;
+    ctx.shadowColor = 'rgba(60,40,70,.2)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
+    ctx.fillStyle = 'rgba(255,255,255,.96)';
+    ticketPath(-tw / 2, -th / 2, tw, th, stub); ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.save(); ctx.clip(); ctx.fillStyle = c.tag; ctx.fillRect(-tw / 2, -th / 2, stub, th); ctx.restore();
+    // The tear line, and a little train on the stub.
+    ctx.strokeStyle = 'rgba(90,60,100,.25)'; ctx.lineWidth = 1; ctx.setLineDash([2, 2]);
+    ctx.beginPath(); ctx.moveTo(-tw / 2 + stub, -th / 2 + th * 0.2); ctx.lineTo(-tw / 2 + stub, th / 2 - th * 0.2); ctx.stroke();
+    ctx.setLineDash([]);
+    const u = fs / 13;
+    ctx.save(); ctx.translate(-tw / 2 + stub / 2, -u * 0.6);
+    ctx.fillStyle = c.tagInk; rrect(ctx, -4.6 * u, -4.4 * u, 9.2 * u, 8 * u, 2.4 * u); ctx.fill();
+    ctx.fillStyle = c.tag; rrect(ctx, -3.1 * u, -3 * u, 6.2 * u, 2.8 * u, 0.9 * u); ctx.fill();
+    ctx.fillStyle = c.tagInk;
+    ellipse(ctx, -2.4 * u, 4.6 * u, 1.2 * u, 1.2 * u); ctx.fill();
+    ellipse(ctx, 2.4 * u, 4.6 * u, 1.2 * u, 1.2 * u); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = c.tagInk; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, -tw / 2 + stub + (tw - stub) / 2, fs * 0.05);
+    ctx.restore();
+  };
+
   const mandarin = (m, t) => {
     const lift = 1 - m.drop;
     const bob = Math.sin(t * 1.6 + m.bob) * 1.5;
@@ -2469,6 +2534,7 @@ dialog:focus{outline:none}
     drawRain(t);
     drawConfetti(t);
     for (const c of capys) moodBubble(c, t);
+    for (const c of capys) travelTicket(c, t);
     for (const c of capys) nameTag(c, t);
     signBubble(t);
     drawPicker(t);
@@ -5357,21 +5423,23 @@ dialog:focus{outline:none}
     const j = list.filter((x) => sameTrip(w, x, w.from, w.to)).sort((a, b) => Math.abs(a.leaves - w.leaves) - Math.abs(b.leaves - w.leaves))[0];
     return j ? { leaves: j.leaves, arrives: j.arrives, late: j.late, cancelled: j.cancelled } : { leaves: w.leaves, arrives: w.arrives, late: 0, cancelled: false };
   };
+  const wayOpen = {};
   const wayCard = (name, w, mine) => {
     const live = liveWay(w), now = Date.now();
     const c = capyNamed(name), colour = c ? c.tag : 'var(--pink)';
     const done = Math.max(0, Math.min(100, ((now - live.leaves) / Math.max(1, live.arrives - live.leaves)) * 100));
-    const m = minsUntil(live.arrives);
-    const arrived = !live.cancelled && m <= 0, ride = (w.lines || []).at(-1)?.mode || 'train';
-    const when = live.cancelled ? '<span class="late">Cancelled</span>' : arrived ? '' : `in ${m} min`;
-    const title = arrived ? `${mine ? 'Your' : `${esc(name)}’s`} ${ride} is in` : mine ? 'You’re on the way' : `${esc(name)} is on the way`;
+    const m = minsUntil(live.arrives), arrived = !live.cancelled && m <= 0;
+    const left = live.cancelled ? '<span class="late">Cancelled</span>' : arrived ? 'here ♡' : m >= 60 ? clock(live.arrives) : `${m} min`;
     const badges = (w.lines || []).map((l) => lineBadge(l)).join('');
+    const open = !!wayOpen[name];
     const went = live.leaves > now ? `leaves ${clock(live.leaves)}` : `left ${clock(live.leaves)}`;
     return `<article class="card onway">
-      <p class="who">${dot(name)}${title}${mine ? '<button type="button" class="more" data-omw-cancel>Cancel</button>' : ''}</p>
-      <p class="eta"><span class="time">${clock(live.arrives)}</span> at ${esc(STATION_NAMES[w.to])} <span class="in">${when}</span></p>
+      <button type="button" class="strip" data-way="${esc(name)}" aria-expanded="${open}">
+        <i class="dot" style="background:${colour}"></i><span class="who">${mine ? 'You' : esc(name)}</span>${badges}
+        <span class="to">${esc(STATION_NAMES[w.to])} ${clock(live.arrives)}</span><span class="in">${left}</span>
+      </button>
       <div class="bar"><i style="width:${done.toFixed(1)}%;background:${colour}"></i></div>
-      <p class="sub">${badges} from ${esc(STATION_NAMES[w.from])} · ${went}${live.late ? ` · <span class="late">${live.late} min late</span>` : ''}</p>
+      ${open ? `<p class="sub">from ${esc(STATION_NAMES[w.from])} · ${went}${live.late ? ` · <span class="late">${live.late} min late</span>` : ''}${mine ? '<button type="button" class="more" data-omw-cancel>Cancel</button>' : ''}</p>` : ''}
     </article>`;
   };
   const renderOnway = () => {
@@ -5409,7 +5477,11 @@ dialog:focus{outline:none}
     catch (err) { sayOmw(err.reason === 'offline' ? 'No signal, so that didn’t send' : 'That didn’t send, try again'); }
     finally { omwBusy = false; renderTrips(); }
   };
-  onwayBox?.addEventListener('click', (e) => { if (e.target.closest('[data-omw-cancel]')) stopOnWay(); });
+  onwayBox?.addEventListener('click', (e) => {
+    if (e.target.closest('[data-omw-cancel]')) { stopOnWay(); return; }
+    const b = e.target.closest('[data-way]');
+    if (b) { wayOpen[b.dataset.way] = !wayOpen[b.dataset.way]; renderOnway(); }
+  });
   // With the card open, the times are kept close to live, like a timetable app: the server asks
   // Transport NSW again once its trips are a minute old (and never more than once a minute, however
   // many phones are looking). Folded, every few minutes is plenty.
