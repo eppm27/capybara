@@ -233,7 +233,7 @@ dialog:focus{outline:none}
 </div>
 
 <!-- Below the spring on an upright phone: the weather where you are, and trains between your places. -->
-<section class="below" aria-label="Weather, trains and buses">
+<section class="below" aria-label="Weather and transport">
   <div class="skies" id="skies"></div>
   <div class="card trips" id="trips"></div>
 </section>
@@ -5129,7 +5129,7 @@ dialog:focus{outline:none}
         <div class="how"><p>${j.rides.map(lineBadge).join('')}<span class="arr">arrive ${clock(j.arrives)} · ${Math.max(1, Math.round((j.arrives - j.leaves) / 60e3))} min</span></p>
         <p class="where">${where}</p></div>${legs}${alerts}</li>`;
     }).join('')}</ul>`;
-    tripsBox.innerHTML = `<div class="top"><h2>Trains & buses</h2><button type="button" class="swap" data-swap aria-label="Switch direction" title="Switch direction">⇄</button></div>
+    tripsBox.innerHTML = `<div class="top"><h2>Transport</h2><button type="button" class="swap" data-swap aria-label="Switch direction" title="Switch direction">⇄</button></div>
       <div class="pick"><span>From</span><div>${chips(froms, trip.from, 'from')}</div></div>
       <div class="pick"><span>To</span><div>${chips(tos, trip.to, 'to')}</div></div>${list}`;
   };
