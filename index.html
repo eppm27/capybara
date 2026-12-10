@@ -5151,12 +5151,13 @@ dialog:focus{outline:none}
     else if (tripsWhy === 'no-key') quiet = 'Trips need setting up in Vercel first';
     else if (tripsWhy && !soon.length) {
       // What went wrong, in a few words, so it can be put right.
-      const said = { offline: 'No signal right now', key: 'Transport NSW didn\u2019t accept the key', busy: 'Transport NSW is busy, trying again soon',
+      const said = { offline: 'No signal right now', transport: 'Can\u2019t reach Transport NSW right now', key: 'Transport NSW didn\u2019t accept the key', busy: 'Transport NSW is busy, trying again soon',
         slow: 'Transport NSW is slow to answer', stops: 'Couldn\u2019t find the stations' }[tripsWhy];
       quiet = said || `Can\u2019t reach Transport NSW (${esc(tripsWhy)})`;
     }
     else if (!routeTrips()) quiet = !allTrips || tripsBusy ? 'Looking up trips\u2026' : 'No trips found right now';
-    else if (!soon.length) quiet = tripsBusy ? 'Updating trips\u2026' : 'Nothing leaving soon';
+    // Old trips that have all left aren't "nothing leaving": newer ones are on their way.
+    else if (!soon.length) quiet = tripsBusy || !allTrips || Date.now() - allTrips.at > TRIPS_STALE ? 'Updating trips\u2026' : 'Nothing leaving soon';
     // Said only when the trips haven't been refreshed for a while, so the times can be taken with care.
     const old = allTrips && !quiet ? Math.floor((Date.now() - allTrips.at) / 60e3) : 0;
     const updated = old >= 6 ? `<p class="updated">Updated ${old < 60 ? `${old} min` : `${Math.floor(old / 60)} h`} ago</p>` : '';
