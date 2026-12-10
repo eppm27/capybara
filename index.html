@@ -56,8 +56,8 @@ button:active{transform:translateY(1px)}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 
 
-/* A phone on its side: the spring fills the whole screen, like a screensaver. The pond stays 3:2 in the
-   middle and more rocks carry on out to the edges, so nothing is cropped. */
+/* A phone on its side: the spring fills the whole screen, like a screensaver. The pond itself grows
+   wider to match the screen, so nothing is cropped or stretched. */
 .wrap.full{position:fixed;inset:0;width:auto}
 .wrap.full .pond{width:100%;height:100%;aspect-ratio:auto;border-radius:0}
 .pond{position:relative;width:100%;aspect-ratio:3/2;border-radius:clamp(18px,3vw,34px);overflow:hidden;cursor:pointer;touch-action:manipulation;background:#8ccbbe}
@@ -223,17 +223,29 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 <script>
 {
   // Everything in the spring is laid out in a fixed 900 x 600 "pond space" and scaled to the screen.
-  const VW = 900, VH = 600;
-  // "World" is the pond itself, 900 x 600. "View" is everything on screen: the same, except on a phone
-  // on its side, where the spring fills the screen and BAND more rocks run out past each side. Hearts,
-  // name tags, rain and anything else that floats over everything live in view space.
-  let BAND = 0, VIEW_W = VW, VIEW_H = VH;
-  const toView = (p) => ({ x: p.x + BAND, y: p.y });
-  const toWorld = (v) => ({ x: v.x - BAND, y: v.y });
+  // The spring is VH tall and normally 900 wide. On a phone on its side it grows wider to fill the
+  // screen: things on the rocks keep their place along the edges, and everything in between spreads out.
+  let VW = 900;
+  const VH = 600;
+  // Where something laid out for a 900-wide spring goes in one VW wide: the left side stays put, the
+  // right side moves with the right edge, and the middle stretches between them. On a phone on its side,
+  // EDGE_L and EDGE_R keep them clear of a notch or camera hole at either end.
+  let EDGE_L = 0, EDGE_R = 0;
+  const lx = (x) => {
+    const a = 150 + EDGE_L, b = VW - 150 - EDGE_R;
+    return x <= 150 ? x + EDGE_L : x >= 750 ? x + VW - 900 - EDGE_R : a + ((x - 150) * (b - a)) / 600;
+  };
+  // Places on the rocks and in the water, laid out for 900 wide, moved whenever the width changes.
+  const laidOut = [];
+  const onLayout = (o, keys = ['x']) => { laidOut.push([o, keys, keys.map((k) => o[k])]); return o; };
+  // Hearts, name tags, rain and anything else that floats over everything are drawn last, in "view"
+  // space. It's the same as the pond's own now; the two names say which is meant where.
+  const toView = (p) => ({ x: p.x, y: p.y });
+  const toWorld = (v) => ({ x: v.x, y: v.y });
   // A spot in view space, a little way from somewhere in the pond.
-  const viewAt = (p, dx = 0, dy = 0) => ({ x: p.x + BAND + dx, y: p.y + dy });
-  const worldTransform = (c, w, h) => { const k = w / VIEW_W; c.setTransform(k, 0, 0, h / VIEW_H, BAND * k, 0); };
-  const viewTransform = (c, w, h) => c.setTransform(w / VIEW_W, 0, 0, h / VIEW_H, 0, 0);
+  const viewAt = (p, dx = 0, dy = 0) => ({ x: p.x + dx, y: p.y + dy });
+  const worldTransform = (c, w, h) => c.setTransform(w / VW, 0, 0, h / VH, 0, 0);
+  const viewTransform = worldTransform;
   const pond = document.getElementById('pond');
   const water = document.getElementById('water');
   const scene = document.getElementById('scene');
@@ -420,24 +432,24 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   const TUBE = { x0: -16, y0: 4, x1: 150, y1: 62 };
   const TUBE_ANGLE = Math.atan2(TUBE.y1 - TUBE.y0, TUBE.x1 - TUBE.x0);
   const SPOUT = { x: 178, y: 86 };
-  const LANTERNS = [{ x: 292, y: 30 }, { x: 560, y: 566 }];
+  const LANTERNS = [onLayout({ x: 292, y: 30 }), onLayout({ x: 560, y: 566 })];
   // The rocks are laid out in three little groups:
   //   along the top, the two of them: the days-together sign above the letter, and the paper boats;
   //   down the left, getting cosy: the wardrobe (pyjamas and all) above the nap mat;
   //   down the right, the mandarins: the basket above the cooking pot, by the lucky mandarin.
   // Top-centre, over the letter: a little sign counting the days they've been together.
-  const SIGN = { x: 450, y: 42, hit: 56 };
+  const SIGN = onLayout({ x: 450, y: 42, hit: 56 });
   // The three corners the two can spend time in. `prop` is what's drawn in the corner (and what a tap
   // on the spring hits); `at` is where they settle in the water beside it.
   const CORNERS = {
-    nap: { prop: { x: 92, y: 538 }, at: { x: 250, y: 418 }, hit: 78 },
-    cook: { prop: { x: 808, y: 540 }, at: { x: 648, y: 384 }, hit: 72 },
-    gym: { prop: { x: 800, y: 66 }, at: { x: 684, y: 192 }, hit: 78 },
-    game: { prop: { x: 340, y: 552 }, at: { x: 386, y: 408 }, hit: 72 },
+    nap: { prop: onLayout({ x: 92, y: 538 }), at: onLayout({ x: 250, y: 418 }), hit: 78 },
+    cook: { prop: onLayout({ x: 808, y: 540 }), at: onLayout({ x: 648, y: 384 }), hit: 72 },
+    gym: { prop: onLayout({ x: 800, y: 66 }), at: onLayout({ x: 684, y: 192 }), hit: 78 },
+    game: { prop: onLayout({ x: 340, y: 552 }), at: onLayout({ x: 386, y: 408 }), hit: 72 },
   };
   const POT = CORNERS.cook.prop;
   // A woven basket on the rocks halfway down the right side: tap it and every mandarin hops in.
-  const BASKET = { x: 852, y: 300, hit: 54 };
+  const BASKET = onLayout({ x: 852, y: 300, hit: 54 });
   // ---------- Seasons, the Australian way: summer is December to February ----------
   // Spring brings jacaranda purple, summer frangipani and sunshine on the water, autumn falling leaves,
   // and winter snow on the rocks with the spring steaming harder. ?season=winter (or spring, summer,
@@ -467,21 +479,6 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
         const t = d / len, rr = 32 + srnd() * 26, inset = rr * (0.12 + srnd() * 0.32);
         stones.push({ x: x0 + (x1 - x0) * t + nx * inset, y: y0 + (y1 - y0) * t + ny * inset, rx: rr * (1 + srnd() * 0.35), ry: rr * (0.78 + srnd() * 0.25), rot: srnd() * Math.PI, nx, ny, moss: srnd() < 0.45, flowers: srnd() < 0.35, tone: srnd() });
       }
-    }
-    // On a phone on its side, rocks fill the room either side of the pond too, under the ones at its edge.
-    if (BAND > 0) {
-      r.fillStyle = '#b4aab8';
-      r.fillRect(-BAND - 2, -2, BAND + 30, VH + 4); r.fillRect(VW - 28, -2, BAND + 30, VH + 4);
-      const more = [];
-      for (const [from, to] of [[-BAND - 30, 10], [VW - 10, VW + BAND + 30]]) {
-        for (let y = -20; y < VH + 40; y += 48) {
-          for (let x = from; x < to; x += 54) {
-            const rr = 32 + srnd() * 24;
-            more.push({ x: x + srnd() * 30, y: y + srnd() * 26, rx: rr * (1 + srnd() * 0.35), ry: rr * (0.78 + srnd() * 0.25), rot: srnd() * Math.PI, nx: 0, ny: 0, moss: srnd() < 0.14, flowers: srnd() < 0.16, tone: srnd() * 0.8 });
-          }
-        }
-      }
-      stones.unshift(...more);
     }
     for (const s of stones) {
       r.globalAlpha = 0.9;
@@ -654,18 +651,18 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   let pair = null;
   // The corner they're spending time in: 'nap', 'cook', 'gym', 'game' or null.
   let activity = null;
-  const BOUNDS = { x0: 160, x1: 740, y0: 150, y1: 450 };
-  const LETTER = { x: 450, y: 140, r: 44 };
+  const BOUNDS = onLayout({ x0: 160, x1: 740, y0: 150, y1: 450 }, ['x0', 'x1']);
+  const LETTER = onLayout({ x: 450, y: 140, r: 44 });
   let mandarins = [];
   // What floats on the water this season: flowers, frangipani or leaves. Whatever falls in joins them,
   // and the oldest drift away once there are too many.
   const newFloater = (x, y, i) => ({ x, y, rot: rand(0, TAU), vr: rand(-0.3, 0.3), size: rand(9, 13), color: season.colours[i % season.colours.length], alpha: 1, leaving: false });
-  let blossoms = Array.from({ length: 7 }, (_, i) => newFloater(rand(140, 760), rand(130, 470), i));
+  let blossoms = Array.from({ length: 7 }, (_, i) => newFloater(rand(140, VW - 140), rand(130, 470), i));
   const MAX_FLOATERS = 11;
   // Falling through the air: petals and leaves land and float, snowflakes melt as they touch the water.
   let falling = [], nextFall = 0;
   // Summer sun glinting off the water.
-  const glints = seasonName === 'summer' ? Array.from({ length: 9 }, () => ({ x: rand(140, 760), y: rand(130, 470), phase: rand(0, 1), speed: rand(0.25, 0.45) })) : [];
+  const glints = seasonName === 'summer' ? Array.from({ length: 9 }, () => ({ x: rand(140, VW - 140), y: rand(130, 470), phase: rand(0, 1), speed: rand(0.25, 0.45) })) : [];
   const steam = Array.from({ length: 22 }, () => newPuff(true));
   let hearts = [], drops = [], ripples = [], zs = [], sweat = [], potPuffs = [], sparkles = [], pixels = [];
   // Gaming: every few seconds a round ends and one of them wins.
@@ -686,7 +683,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   const SIGN_SECONDS = 4.5;
   let signUntil = 0, signHeartAt = 0, specialDay = false;
   const bubbles = Array.from({ length: 7 }, () => ({ x: rand(-16, 16), y: rand(-13, 13), phase: rand(0, 1), speed: rand(0.6, 1.1) }));
-  const flies = Array.from({ length: 16 }, () => ({ x: rand(120, 780), y: rand(110, 490), phase: rand(0, TAU), speed: rand(0.2, 0.5) }));
+  const flies = Array.from({ length: 16 }, () => ({ x: rand(120, VW - 120), y: rand(110, 490), phase: rand(0, TAU), speed: rand(0.2, 0.5) }));
   // Pond units per screen pixel, so the name tags stay readable at any size.
   let pondPerPx = 1;
 
@@ -730,7 +727,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 
   function newPuff(anyAge) {
     const life = rand(7, 12);
-    return { x: rand(80, 820) * VIEW_W / VW, y: rand(120, 560) * VIEW_H / VH, r: rand(70, 130), vx: rand(4, 10), vy: rand(-12, -6), life, age: anyAge ? rand(0, life) : 0 };
+    return { x: rand(80, VW - 80), y: rand(120, 560), r: rand(70, 130), vx: rand(4, 10), vy: rand(-12, -6), life, age: anyAge ? rand(0, life) : 0 };
   }
 
   const addRipple = (x, y, s, t) => {
@@ -851,7 +848,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     const h = headPoint(c);
     for (let i = 0; i < c.stack.length; i++) {
       const a = rand(0, TAU), r = rand(50, 78) * c.k;
-      addMandarin(clamp(h.x + Math.cos(a) * r, 90, 810), clamp(h.y + Math.sin(a) * r, 90, 510), 0.4 - i * 0.15, t);
+      addMandarin(clamp(h.x + Math.cos(a) * r, 90, VW - 90), clamp(h.y + Math.sin(a) * r, 90, 510), 0.4 - i * 0.15, t);
     }
     c.stack = [];
     c.toppleAt = 0;
@@ -1564,7 +1561,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       const cur = current(m.x, m.y);
       m.vx += (cur.x - m.vx) * dt * 0.3; m.vy += (cur.y - m.vy) * dt * 0.3;
       m.x += m.vx * dt; m.y += m.vy * dt; m.rot += m.vx * dt * 0.01;
-      if (m.x < 90 || m.x > 810) { m.vx *= -0.6; m.x = clamp(m.x, 90, 810); }
+      if (m.x < 90 || m.x > VW - 90) { m.vx *= -0.6; m.x = clamp(m.x, 90, VW - 90); }
       if (m.y < 90 || m.y > 510) { m.vy *= -0.6; m.y = clamp(m.y, 90, 510); }
       for (const c of capys) {
         const ox = m.x - c.x, oy = m.y - c.y, od = Math.hypot(ox, oy) || 1, min = 46 * c.k;
@@ -1575,7 +1572,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     if (mandarins.some((m) => m.alpha <= 0)) { mandarins = mandarins.filter((m) => m.alpha > 0); }
     for (const b of blossoms) {
       const cur = current(b.x, b.y);
-      b.x = clamp(b.x + cur.x * dt * 1.3, 100, 800); b.y = clamp(b.y + cur.y * dt * 1.3, 100, 500); b.rot += b.vr * dt;
+      b.x = clamp(b.x + cur.x * dt * 1.3, 100, VW - 100); b.y = clamp(b.y + cur.y * dt * 1.3, 100, 500); b.rot += b.vr * dt;
       if (b.leaving) b.alpha -= dt * 0.5;
     }
     if (blossoms.some((b) => b.alpha <= 0)) blossoms = blossoms.filter((b) => b.alpha > 0);
@@ -1585,7 +1582,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     while (fallKind && t > nextFall && !reduce) {
       const snow = fallKind === 'snow', real = weather.kind === 'snow';
       falling.push({
-        kind: fallKind, x: rand(60, 840) * VIEW_W / VW, y: rand(40, 520) * VIEW_H / VH, vx: rand(-14, 8), vy: snow ? rand(6, 16) : rand(4, 12),
+        kind: fallKind, x: rand(60, VW - 60), y: rand(40, 520), vx: rand(-14, 8), vy: snow ? rand(6, 16) : rand(4, 12),
         age: 0, life: snow ? rand(2.5, 4.5) : rand(3, 4.5), size: snow ? (real ? rand(2.6, 4.6) : rand(1.6, 3.2)) : rand(6, 9),
         rot: rand(0, TAU), vr: rand(-1.4, 1.4), colour: season.colours[Math.floor(rand(0, season.colours.length))],
       });
@@ -1595,7 +1592,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       f.age += dt;
       f.x += (f.vx + Math.sin(f.age * 1.8 + f.rot) * 12) * dt; f.y += f.vy * dt; f.rot += f.vr * dt;
       const w = toWorld(f);
-      if (f.age >= f.life && f.kind !== 'snow' && w.x > 100 && w.x < 800 && w.y > 100 && w.y < 500) {
+      if (f.age >= f.life && f.kind !== 'snow' && w.x > 100 && w.x < VW - 100 && w.y > 100 && w.y < 500) {
         // Landed on the water: it floats now, with a little ring.
         addRipple(w.x, w.y, 0.25, t);
         const b = newFloater(w.x, w.y, 0);
@@ -1625,7 +1622,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     for (const d of drops) { d.age += dt; d.x += d.vx * dt; d.y += d.vy * dt; }
     drops = drops.filter((d) => d.age < 0.45);
     for (const f of flies) {
-      f.x = clamp(f.x + Math.cos(t * f.speed + f.phase) * dt * 14, 110, 790);
+      f.x = clamp(f.x + Math.cos(t * f.speed + f.phase) * dt * 14, 110, VW - 110);
       f.y = clamp(f.y + Math.sin(t * f.speed * 1.3 + f.phase * 2) * dt * 10, 100, 500);
     }
     if (t > nextLightCheck) {
@@ -1763,13 +1760,13 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     const w = Math.max(w1, ctx.measureText(line2).width) + fs * 1.4, h = fs * 1.4 + fs2 * 1.3 + fs * 0.6;
     // It opens toward the middle of the spring: below the sign when it's along the top, beside it
     // when it's down a side.
-    const sv = toView(SIGN), dx = VIEW_W / 2 - sv.x, dy = VIEW_H / 2 - sv.y, slide = (1 - pop) * 10;
+    const sv = toView(SIGN), dx = VW / 2 - sv.x, dy = VH / 2 - sv.y, slide = (1 - pop) * 10;
     let x, y;
-    if (Math.abs(dx) / VIEW_W > Math.abs(dy) / VIEW_H) {
-      x = clamp(dx < 0 ? sv.x - 46 - w + slide : sv.x + 46 - slide, 8, VIEW_W - w - 8);
-      y = clamp(sv.y - h / 2, 8, VIEW_H - h - 8);
+    if (Math.abs(dx) / VW > Math.abs(dy) / VH) {
+      x = clamp(dx < 0 ? sv.x - 46 - w + slide : sv.x + 46 - slide, 8, VW - w - 8);
+      y = clamp(sv.y - h / 2, 8, VH - h - 8);
     } else {
-      x = clamp(sv.x - w / 2, 8, VIEW_W - w - 8);
+      x = clamp(sv.x - w / 2, 8, VW - w - 8);
       y = dy > 0 ? sv.y + 50 - slide : sv.y - 50 - h + slide;
     }
     ctx.globalAlpha = 0.96 * fade * pop;
@@ -1906,14 +1903,25 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   };
 
   // ---------- Size, input and the loop ----------
-  // A phone on its side fills its screen; anything else shows the spring as a 3:2 card.
+  // A phone on its side fills its screen with a wider spring; anything else shows it as a 3:2 card.
+  // This measures how much of each side a notch or rounded corner takes.
+  const safeArea = document.createElement('div');
+  safeArea.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)';
+  document.body.append(safeArea);
   const setShape = () => {
     const full = innerWidth > innerHeight && innerHeight <= 540 && innerWidth / innerHeight > 1.5;
     pond.parentElement.classList.toggle('full', full);
-    const band = full ? Math.round((VH * innerWidth / innerHeight - VW) / 2) : 0;
-    if (band === BAND) return;
-    BAND = band; VIEW_W = VW + BAND * 2;
-    // Anything already floating over the spring starts afresh.
+    const width = full ? Math.round((VH * innerWidth) / innerHeight) : 900;
+    const inset = getComputedStyle(safeArea), perPx = VH / innerHeight;
+    const edgeL = full ? Math.round(parseFloat(inset.paddingLeft) * perPx) : 0, edgeR = full ? Math.round(parseFloat(inset.paddingRight) * perPx) : 0;
+    if (width === VW && edgeL === EDGE_L && edgeR === EDGE_R) return;
+    const stretch = width / VW;
+    VW = width; EDGE_L = edgeL; EDGE_R = edgeR;
+    for (const [o, keys, was] of laidOut) keys.forEach((k, i) => { o[k] = lx(was[i]); });
+    // Everything already in the water spreads out (or closes in) with it.
+    for (const list of [capys, mandarins, blossoms, glints, flies, boats]) for (const o of list) o.x *= stretch;
+    for (const c of capys) { c.wander = null; if (c.goal) c.goal = null; }
+    // Anything floating over the spring starts afresh.
     for (const list of [hearts, zs, sweat, sparkles, pixels, falling, flights, rain, splashes, confetti]) list.length = 0;
     steam.forEach((_, i) => { steam[i] = newPuff(true); });
     picker = null;
@@ -1925,11 +1933,9 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     scene.width = Math.max(1, Math.round(r.width * dpr));
     scene.height = Math.max(1, Math.round(r.height * dpr));
     const gd = Math.min(1.5, dpr);
-    // The water itself is only the pond, between the rocks either side.
-    water.style.left = `${(BAND / VIEW_W) * 100}%`; water.style.width = `${(VW / VIEW_W) * 100}%`;
-    water.width = Math.max(1, Math.round(r.width * (VW / VIEW_W) * gd));
+    water.width = Math.max(1, Math.round(r.width * gd));
     water.height = Math.max(1, Math.round(r.height * gd));
-    pondPerPx = VIEW_W / Math.max(1, r.width);
+    pondPerPx = VW / Math.max(1, r.width);
     if (gl) gl.viewport(0, 0, water.width, water.height);
     buildRim();
     draw(now());
@@ -1944,7 +1950,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   // Where a finger is: on the screen (view), and in the pond (world).
   const toViewPt = (e) => {
     const r = pond.getBoundingClientRect();
-    return { x: ((e.clientX - r.left) / r.width) * VIEW_W, y: ((e.clientY - r.top) / r.height) * VIEW_H };
+    return { x: ((e.clientX - r.left) / r.width) * VW, y: ((e.clientY - r.top) / r.height) * VH };
   };
   const toPond = (e) => toWorld(toViewPt(e));
 
@@ -2217,7 +2223,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     const bob = Math.sin(t * 1.6 + c.phase) * 2;
     // Each leans away from the other, so they don't crowd when the two are cuddled up.
     const other = capys.find((o) => o !== c), side = other && toView(other).x > toView(c).x ? -1 : 1;
-    const x = clamp(h.x + side * r * 1.35, r + 12, VIEW_W - r - 12), y = Math.max(r + 12, h.y - 30 * c.k - r * 0.75 + bob);
+    const x = clamp(h.x + side * r * 1.35, r + 12, VW - r - 12), y = Math.max(r + 12, h.y - 30 * c.k - r * 0.75 + bob);
     ctx.save();
     ctx.fillStyle = 'rgba(255,255,255,.9)';
     ctx.globalAlpha = Math.min(1, pop);
@@ -2242,7 +2248,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     if (items.length > 6) {
       // All the way round the head, starting at the top, moved in from the edges to stay in view.
       const r = moodSize() * 1.05, R = (r * 1.16) / Math.sin(Math.PI / items.length);
-      const cx = clamp(h.x, R + r + 8, VIEW_W - R - r - 8), cy = clamp(h.y, R + r + 8, VIEW_H - R - r - 8);
+      const cx = clamp(h.x, R + r + 8, VW - R - r - 8), cy = clamp(h.y, R + r + 8, VH - R - r - 8);
       return items.map((m, i) => {
         const a = -Math.PI / 2 + (i / items.length) * TAU;
         return { item: m, r, x: cx + Math.cos(a) * R, y: cy + Math.sin(a) * R };
@@ -2254,7 +2260,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       const a = (i - (items.length - 1) / 2) * 0.58;
       return {
         item: m, r,
-        x: clamp(h.x + Math.sin(a) * R, r + 10, VIEW_W - r - 10),
+        x: clamp(h.x + Math.sin(a) * R, r + 10, VW - r - 10),
         y: h.y + (down ? 1 : -1) * (12 * c.k + Math.cos(a) * R),
       };
     });
@@ -2427,7 +2433,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   // ---------- The lucky mandarin: tap it and it spins to pick one of the two ----------
   // It sits on its own lily pad near the bottom of the spring. The server makes the pick, so both
   // phones agree, and the other phone is told (and sees it spin too, if the spring is open).
-  const LUCKY = { x: 585, y: 474, hit: 46 };
+  const LUCKY = onLayout({ x: 585, y: 474, hit: 46 });
   const PEOPLE = ['Jonny', 'Ellis'];
   // Its leaf is the pointer. 'wind' spins it fast while the pick is on its way; 'settle' slows it
   // down onto the one picked.
@@ -2558,7 +2564,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   // A little paper boat and a pencil sit on the rocks at the top. Tap them to write a note: it's
   // folded into a boat that sails off to the other phone, where it floats in the spring until it's
   // tapped and unfolded.
-  const NOTEPAD = { x: 604, y: 40, hit: 52 };
+  const NOTEPAD = onLayout({ x: 604, y: 40, hit: 52 });
   const PAPER = { Jonny: ['#d6c8ff', '#efe9ff'], Ellis: ['#ffc2d5', '#ffe6ee'] };
   let boats = [];
   const readIds = new Set();
@@ -2794,7 +2800,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   // Each has a big wardrobe of their own, Jonny's a little more boyish and Ellis's a little more girly:
   // one thing on the head, one on the face and one at the neck. Each thing says what weather it suits:
   // hot, mild, cold, rain or snow, or any. Each day eight of them come out, picked to suit the weather.
-  const WARDROBE = { x: 46, y: 300, hit: 54 };
+  const WARDROBE = onLayout({ x: 46, y: 300, hit: 54 });
   const WARDROBES = {
     Jonny: [
       ['beanie', 'head', 'cold snow mild'], ['cap', 'head', 'hot mild'], ['bucket', 'head', 'hot mild rain'], ['chef', 'head', 'any'],
@@ -4137,7 +4143,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     for (let i = 0; i < n; i++) {
       const burst = x != null, v = burst ? toView({ x, y }) : null;
       confetti.push({
-        x: burst ? v.x : rand(40, 860) * VIEW_W / VW, y: burst ? v.y : rand(-20, 20),
+        x: burst ? v.x : rand(40, VW - 40), y: burst ? v.y : rand(-20, 20),
         vx: burst ? rand(-160, 160) : rand(-12, 12), vy: burst ? rand(-220, -60) : rand(40, 80),
         rot: rand(0, TAU), vr: rand(-6, 6), age: 0, life: burst ? rand(2.2, 3.4) : rand(5, 8),
         colour: CONFETTI_COLOURS[Math.floor(rand(0, CONFETTI_COLOURS.length))], w: rand(4, 7), h: rand(2.5, 4), round: Math.random() < 0.25,
@@ -4145,7 +4151,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     }
     if (confetti.length > 260) confetti.splice(0, confetti.length - 260);
   };
-  const CAKE = { x: 300, y: 232, r: 44 };
+  const CAKE = onLayout({ x: 300, y: 232, r: 44 });
   const cakeSpot = (t) => ({ x: CAKE.x + Math.sin(t * 0.21) * 14, y: CAKE.y + Math.sin(t * 0.33 + 1) * 8 });
   const cakeAt = (p, t) => { const c = cakeSpot(t); return Math.hypot(p.x - c.x, p.y - (c.y - 10)) < CAKE.r; };
   const blowCandles = (t) => {
@@ -4171,7 +4177,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       f.vx *= 1 - Math.min(1, dt * 1.6);
       f.x += (f.vx + Math.sin(f.age * 2.4 + f.rot) * 16) * dt; f.y += f.vy * dt; f.rot += f.vr * dt;
     }
-    confetti = confetti.filter((f) => f.age < f.life && f.y < VIEW_H + 20);
+    confetti = confetti.filter((f) => f.age < f.life && f.y < VH + 20);
   };
   const drawConfetti = () => {
     for (const f of confetti) {
@@ -4187,7 +4193,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     if (!party) return;
     const who = party.kind === 'birthday' ? capyNamed(party.who).tag : '#ff8fb1';
     const colours = [who, '#fff7e6', '#ffd36e', who, '#9fd8cb'];
-    const x0 = 230, x1 = 760, n = 13;
+    const x0 = lx(230), x1 = lx(760), n = 13;
     const rope = (u) => ({ x: x0 + (x1 - x0) * u, y: 16 + Math.sin(u * Math.PI) * 26 + Math.sin(t * 1.2 + u * 6) * 1.2 });
     ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.6;
     ctx.beginPath();
@@ -4307,7 +4313,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       const every = 1 / (weather.kind === 'storm' ? 110 : 45 + 55 * weather.strength);
       if (nextRain < t - dt) nextRain = t - dt;
       while (nextRain < t) {
-        const land = { x: rand(70, 830) * VIEW_W / VW, y: rand(80, 540) * VIEW_H / VH };
+        const land = { x: rand(70, VW - 70), y: rand(80, 540) };
         rain.push({ x: land.x + 70, y: land.y - 300, tx: land.x, ty: land.y, age: 0, life: rand(0.35, 0.55), len: rand(12, 20) });
         nextRain += every * rand(0.5, 1.5);
       }
@@ -4343,7 +4349,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     if (k < 0 || k > 0.45) return;
     const a = k < 0.08 ? 0.55 : k < 0.14 ? 0.15 : k < 0.2 ? 0.4 : 0.4 * (1 - (k - 0.2) / 0.25);
     ctx.fillStyle = `rgba(255,255,255,${Math.max(0, a).toFixed(3)})`;
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.fillRect(0, 0, VW, VH);
   };
   // Holding the other one: a heart above their head fills up, and once it's full the heart is sent.
   // Holding your own capybara sends nothing; the faces to pick a mood from fan out instead.
@@ -4392,7 +4398,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     if (spot) { choose(spot); return; }
     // The setup opens once the finger lifts, so the end of the hold can't land in it.
     if (done) { if (!paired()) openPair(); }
-    else if (onBody) dropMandarin(clamp(x, 90, 810), clamp(y, 90, 510), now());
+    else if (onBody) dropMandarin(clamp(x, 90, VW - 90), clamp(y, 90, 510), now());
     else stackOn(capy, now());
     if (reduce) draw(now());
   };
@@ -4527,7 +4533,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     const body = capy ? null : bodyAt(p);
     if (capy) startHold(capy, e, p, t, false);
     else if (body) startHold(body, e, p, t, true);
-    else if (p.x > -20 && p.x < VW + 20) dropMandarin(clamp(p.x, 90, 810), clamp(p.y, 90, 510), t);
+    else dropMandarin(clamp(p.x, 90, VW - 90), clamp(p.y, 90, 510), t);
     if (reduce) draw(t);
   });
   let lastTrail = 0;
