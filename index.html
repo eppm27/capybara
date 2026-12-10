@@ -132,6 +132,22 @@ button:active{transform:translateY(1px)}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 
 
+/* Opening the app: a moment of calm over everything while the spring, the fonts and the cards get
+   ready underneath, then it fades away. It goes on its own after a few seconds whatever happens. */
+#splash{position:fixed;inset:0;z-index:50;display:grid;place-content:center;justify-items:center;gap:22px;
+  background:radial-gradient(55% 35% at 8% 0%,light-dark(#ffe1ea,#36223b) 0,transparent 70%),radial-gradient(45% 35% at 100% 6%,light-dark(#e3f5ec,#1f312e) 0,transparent 70%),var(--bg);
+  transition:opacity .5s ease,visibility 0s .5s;animation:splash-away .5s 6s forwards}
+#splash.gone{opacity:0;visibility:hidden}
+#splash .mark{position:relative;display:grid;place-items:center}
+#splash img{position:relative;width:96px;height:96px;border-radius:28px;box-shadow:0 14px 30px -14px rgba(120,70,100,.5);animation:splash-bob 2.4s ease-in-out infinite}
+#splash .ring{position:absolute;left:50%;bottom:-16px;width:118px;height:26px;margin-left:-59px;border:2px solid var(--pink);border-radius:50%;opacity:0;animation:splash-ring 2.4s ease-out infinite}
+#splash .ring+.ring{animation-delay:1.2s}
+#splash p{margin:0;font:600 17px/1 ui-rounded,"SF Pro Rounded",Fredoka,system-ui,sans-serif;letter-spacing:.02em;color:var(--soft)}
+@keyframes splash-bob{50%{transform:translateY(-6px)}}
+@keyframes splash-ring{0%{transform:scale(.55);opacity:.7}100%{transform:scale(1.25);opacity:0}}
+@keyframes splash-away{to{opacity:0;visibility:hidden}}
+@media (prefers-reduced-motion:reduce){#splash img,#splash .ring{animation:none}#splash .ring{opacity:.35}#splash{transition:none}}
+
 /* A phone on its side: the spring fills the whole screen, like a screensaver. The pond itself grows
    wider to match the screen, so nothing is cropped or stretched. It's decided here rather than in the
    script, so it changes at the very moment the screen turns; the script just measures what it got.
@@ -239,6 +255,7 @@ dialog:focus{outline:none}
 </style>
 </head>
 <body>
+<div id="splash" aria-hidden="true"><div class="mark"><span class="ring"></span><span class="ring"></span><img src="icon-192.png" alt="" width="96" height="96"></div><p>Jonny &amp; Ellis</p></div>
 <div class="wrap">
   <div class="pond" id="pond">
     <canvas id="water" aria-hidden="true"></canvas>
@@ -5634,6 +5651,17 @@ dialog:focus{outline:none}
     loop();
   });
   loop();
+  // The opening screen goes once the fonts are in and the spring has drawn itself (a couple of
+  // frames), and not before it's been seen for a moment, so it doesn't flash.
+  const splash = document.getElementById('splash');
+  if (splash) {
+    const frames = new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    Promise.race([Promise.all([document.fonts.ready, frames]), new Promise((done) => setTimeout(done, 3000))])
+      .then(() => setTimeout(() => {
+        splash.classList.add('gone');
+        setTimeout(() => splash.remove(), 700);
+      }, Math.max(0, 700 - performance.now())));
+  }
   if (reduce) {
     // Without motion, the light still follows the clock, a minute at a time.
     setInterval(() => {
