@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <!-- These pages draw their own dark look. Saying so here, and answering the dark-mode media query below,
      keeps a browser's forced dark mode (Samsung Internet's, Chrome's) from repainting the card's colours. -->
 <meta name="color-scheme" content="light dark">
@@ -56,7 +56,7 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
 .below{display:none}
 @media (orientation:portrait){
   body{height:100dvh;min-height:0;grid-template-rows:auto minmax(0,1fr);place-items:start center;overflow:hidden}
-  .wrap{--gap:max(10px,env(safe-area-inset-left),env(safe-area-inset-right));margin-top:max(16px,calc(env(safe-area-inset-top) + 10px))}
+  .wrap{--gap:max(10px,env(safe-area-inset-left),env(safe-area-inset-right));margin-top:calc(max(16px,calc(env(safe-area-inset-top) + 10px)) + var(--bar,0px))}
   .wrap .pond{touch-action:pinch-zoom}
   .below{--side:max(10px,env(safe-area-inset-left),env(safe-area-inset-right));
     display:grid;align-content:start;gap:12px;align-self:stretch;width:min(100vw,calc(640px + var(--side) * 2));min-height:0;
@@ -2434,7 +2434,7 @@ dialog:focus{outline:none}
   // A phone on its side fills its screen with a wider spring; anything else shows it as a 3:2 card.
   // This measures how much of each side a notch or rounded corner takes.
   const safeArea = document.createElement('div');
-  safeArea.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)';
+  safeArea.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)';
   document.body.append(safeArea);
   // The shape the pond should have now, from its own box on the screen (which the page's styles have
   // already settled), never from the window's size, which an iPhone updates a little late on turning.
@@ -2479,9 +2479,26 @@ dialog:focus{outline:none}
     draw(now());
     drawnFor = `${Math.round(r.width)}x${Math.round(r.height)}`;
   };
+  // An iPhone turning back upright can leave the whole page pushed up by the status bar, out of reach
+  // (the page itself never scrolls). Two ways it happens, both put right here:
+  // - the page is left scrolled: it's put back at the top (unless someone has zoomed in to look);
+  // - the app is left reaching up under the status bar, which then says it takes no room: the room it
+  //   took before is remembered, and kept clear above the spring.
+  let barRoom = (() => { try { return Number(localStorage.getItem('spring.barRoom')) || 0; } catch { return 0; } })();
+  const settle = () => {
+    if ((window.visualViewport?.scale ?? 1) < 1.01 && (window.scrollX || window.scrollY)) window.scrollTo(0, 0);
+    if (!navigator.standalone) return;
+    const upright = window.matchMedia('(orientation:portrait)').matches;
+    const inset = parseFloat(getComputedStyle(safeArea).paddingTop) || 0;
+    const under = Math.round(screen.height - window.innerHeight);
+    if (upright && !inset && under >= 20 && under <= 80 && under !== barRoom) { barRoom = under; try { localStorage.setItem('spring.barRoom', String(under)); } catch {} }
+    const fix = upright && !inset && under < 5 && barRoom ? `${barRoom}px` : '';
+    if (document.body.style.getPropertyValue('--bar') !== fix) document.body.style.setProperty('--bar', fix);
+  };
   // Drawn again only if the pond's box isn't what's drawn now, so it can be asked as often as needed.
   let drawnFor = '';
   const fit = () => {
+    settle();
     const r = pond.getBoundingClientRect();
     if (`${Math.round(r.width)}x${Math.round(r.height)}` !== drawnFor || !measure().same) resize();
   };
@@ -2502,6 +2519,7 @@ dialog:focus{outline:none}
   addEventListener('resize', fitSoon);
   addEventListener('orientationchange', fitSoon);
   window.visualViewport?.addEventListener('resize', fitSoon);
+  addEventListener('scroll', settle, { passive: true });
   ro.observe(pond);
   // The name tags use Fredoka; redraw once it has loaded.
   document.fonts.ready.then(() => { if (reduce) draw(now()); });
