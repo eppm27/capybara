@@ -118,7 +118,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     <p class="note" id="pair-note" role="status"></p>
     <div class="row">
       <button type="button" class="later" id="pair-later">Not now</button>
-      <button type="submit" class="go" id="pair-go">Join 💕</button>
+      <button type="submit" class="go" id="pair-go">Join</button>
     </div>
   </form>
 </dialog>
@@ -714,12 +714,11 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     return Math.hypot(p.x - h.x, p.y - h.y) < 30 * c.k;
   });
 
-  // How long a name tag shows after a mandarin lands on that capybara's head.
+  // How long a name tag shows under a capybara: when their heart arrives, or this phone joins as them.
   const TAG_SECONDS = 2.6;
   const landOnHead = (c, item, t) => {
     item.landed = true;
     c.squish = 1;
-    c.tagUntil = t + TAG_SECONDS;
     const h = headPoint(c);
     addRipple(h.x, h.y, 0.5, t);
     if (c.stack.length === MAX_STACK) {
@@ -1718,7 +1717,9 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       if (who && who !== me) { me = who; saved.set('me', me); }
       if (key) saved.set('pushKey', key);
       if (last && last.at > Number(saved.get('seen') || 0)) receiveLove(last.from, last.at);
-    } catch {}
+    } catch (err) {
+      if (err.reason === 'device') openPair();
+    }
   };
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', (e) => {
@@ -1823,6 +1824,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     setTimeout(() => { pairDialog.style.pointerEvents = ''; }, 400);
   };
   pairLater.addEventListener('click', () => pairDialog.close());
+  // A phone that has never joined is asked straight away; one that has is never asked again.
+  if (!paired()) setTimeout(openPair, 700);
   pairCode.addEventListener('input', () => { pairCode.value = pairCode.value.replace(/\D/g, '').slice(0, 4); });
   const shake = () => {
     pairDialog.classList.remove('shake');
