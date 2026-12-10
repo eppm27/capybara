@@ -75,18 +75,21 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
 .sky .who i + i{margin-left:-11px;box-shadow:0 0 0 2px var(--card)}
 .skies.one .sky{display:grid;grid-template-columns:auto 1fr;column-gap:16px;align-items:center}
 .skies.one .sky > *{grid-column:2}
-.skies.one .sky .who{grid-column:1 / -1}
-.skies.one .sky .now{grid-column:1;grid-row:2 / span 4;margin:4px 0 0}
+.skies.one .sky .now{grid-column:1;grid-row:1 / span 3;margin:0}
 .skies.one .sky .quiet,.skies.one .sky .ask{grid-column:1 / -1;justify-self:start}
+.skies.one .sky .quiet{margin-top:0}
+.sky .dots{display:flex;align-self:flex-start;margin:3px 0 0 4px}
+.sky .dots i{width:9px;height:9px;border-radius:50%}
+.sky .dots i + i{margin-left:-4px;box-shadow:0 0 0 2px var(--card)}
+.sky .quiet .dots{display:inline-flex;margin:0 6px 0 0;vertical-align:1px}
+.sky .tag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--pink);color:var(--pink-ink);font-size:11.5px;font-weight:600;line-height:1.5;white-space:nowrap}
 .sky .now{display:flex;align-items:center;gap:6px;margin:6px 0 2px}
 .sky .now svg{width:42px;height:42px;margin-left:-4px}
 .sky .temp{font:600 30px/1 Fredoka,Figtree,sans-serif}
-.sky .range{font-size:13px;line-height:1.35;color:var(--soft)}
-.sky .tmrw{display:flex;align-items:center;gap:3px;margin-top:4px;font-size:13px;color:var(--soft)}
+.sky .range{display:flex;flex-wrap:wrap;align-items:center;row-gap:3px;font-size:13px;line-height:1.35;color:var(--soft)}
+.sky .tmrw{display:flex;flex-wrap:wrap;align-items:center;gap:3px;row-gap:3px;margin-top:4px;font-size:13px;color:var(--soft)}
+.sky .tmrw .tag{margin-left:3px}
 .sky .tmrw svg{width:20px;height:20px}
-.sky .nudge{margin-top:9px;padding:7px 10px 8px;border-radius:12px;background:var(--mint);color:var(--mint-ink);font-size:12.5px;line-height:1.35}
-.sky .nudge b{display:block;margin-bottom:2px;font-size:11px;letter-spacing:.04em;text-transform:uppercase;opacity:.75}
-.sky .nudge p + p{margin-top:2px}
 .sky .ago{margin-top:6px;font-size:11px;color:var(--soft)}
 .sky .ask{margin-top:10px;min-height:36px;padding:0 14px;font-size:13px;background:var(--pink);color:var(--pink-ink)}
 .trips .top{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -4928,8 +4931,8 @@ dialog:focus{outline:none}
     if (kind === 'snow') return 'Rug up';
     if ((d.rain ?? 0) >= 50 || kind === 'rain') return 'Umbrella';
     if ((d.uv ?? 0) >= 6) return 'Sunscreen';
-    if ((d.max ?? 0) >= 32) return 'Drink water';
-    if ((d.min ?? 99) <= 6) return 'Rug up early';
+    if ((d.max ?? 0) >= 34) return 'Drink water';
+    if ((d.min ?? 99) <= 5) return 'Rug up early';
     return '';
   };
   // The detailed hints: when the rain comes, when the sun's strongest, how hot it feels, wind, and how
@@ -4959,13 +4962,14 @@ dialog:focus{outline:none}
       out.push(`Sunscreen ${hourWord(u0)}–${hourWord(u1)}`);
     }
     const f = Math.round(d.feels ?? -99), fh = d.hotHour;
-    if (f >= 30 && Number.isFinite(fh) && ahead(fh + 1)) out.push('Drink water');
+    if (f >= 34 && Number.isFinite(fh) && ahead(fh + 1)) out.push('Drink water');
     const g = Math.round(d.gust ?? 0);
-    if (g >= 45 && Number.isFinite(d.gustHour) && ahead(d.gustHour + 1)) out.push(`Windy at ${hourWord(d.gustHour)}`);
+    if (g >= 60 && Number.isFinite(d.gustHour) && ahead(d.gustHour + 1)) out.push(`Windy at ${hourWord(d.gustHour)}`);
     const eve = Math.round(d.eve ?? 99);
-    if (eve <= 16 && (d.max ?? eve) - eve >= 6 && ahead(22)) out.push('Layer up tonight');
-    if ((d.min ?? 99) <= 8 && !today) out.push('Rug up early');
-    return out.slice(0, 3);
+    if (eve <= 12 && (d.max ?? eve) - eve >= 8 && ahead(22)) out.push('Layer up tonight');
+    if ((d.min ?? 99) <= 5 && !today) out.push('Rug up early');
+    // Only the one that matters most: rain, then sun, then heat, wind and cold.
+    return out.slice(0, 1);
   };
   // The hour now where a forecast is from: this phone's own, or worked out from the other place's offset.
   const hourAt = (w, mine) => (mine || !Number.isFinite(w.off) ? new Date().getHours() : new Date(Date.now() + w.off * 1000).getUTCHours());
@@ -4973,30 +4977,31 @@ dialog:focus{outline:none}
   let forecasts = { Jonny: null, Ellis: null }, locationOff = false, sharedSky = '', sharedAt = 0;
   const dot = (name) => { const c = capyNamed(name); return `<i style="background:${c ? c.tag : '#ddd'}"></i>`; };
   const fresh = (w) => w && Date.now() - w.at < 36 * 3600e3;
-  const skyCard = (name, w, mine, both) => {
-    const head = both ? `<p class="who">${dot('Jonny')}${dot('Ellis')}Weather</p>` : `<p class="who">${dot(name)}${mine ? 'You' : name}</p>`;
+  const skyCard = (name, w, mine, both, alone) => {
+    // Side by side, each card says whose it is; on its own, the colour dots sit by the temperature.
+    const head = alone ? '' : `<p class="who">${dot(name)}${mine ? 'You' : name}</p>`;
+    const dots = alone ? `<span class="dots">${both ? dot('Jonny') + dot('Ellis') : dot(me || name)}</span>` : '';
     if (!fresh(w)) {
       const why = !mine ? `No weather from ${name} yet`
         : locationOff ? 'Location is off for the spring, so your weather can’t show'
         : 'Waiting for your weather';
       const ask = mine && !locationOff && !place() ? '<button type="button" class="ask" data-ask-place>Show my weather</button>' : '';
-      return `<article class="card sky">${head}<p class="quiet">${why}</p>${ask}</article>`;
+      return `<article class="card sky">${head}<p class="quiet">${dots}${why}</p>${ask}</article>`;
     }
     // A forecast from yesterday: its "tomorrow" is today now, and there's no "now" to show.
     let today = w.today, tomorrow = w.tomorrow, now = w.now;
     if (!sameDay(w.at, Date.now())) { today = tomorrow; tomorrow = null; now = null; }
     if (!today) return `<article class="card sky">${head}<p class="quiet">No weather from ${mine ? 'you' : name} lately</p></article>`;
-    // By evening, or once today has nothing left worth saying, the hints look ahead to tomorrow.
-    const hourNow = hourAt(w, mine), todayHints = hintsFor(today, true, hourNow);
-    const evening = Boolean(tomorrow) && (hourNow >= 18 || !todayHints.length);
-    const hints = evening ? hintsFor(tomorrow, false, hourNow) : todayHints;
+    // At most one hint for each day, as a tag on that day's line; today's drops off once it's passed.
+    const hourNow = hourAt(w, mine);
+    const tag = (t) => (t ? `<span class="tag">${t}</span>` : '');
+    const todayTag = tag(hintsFor(today, true, hourNow)[0]), tomorrowTag = tomorrow ? tag(hintsFor(tomorrow, false, hourNow)[0]) : '';
     const shown = now && Number.isFinite(now.temp) ? now : { temp: today.max, code: today.code };
     const hours = Math.floor((Date.now() - w.at) / 3600e3);
     return `<article class="card sky">${head}
-      <div class="now">${skyIcon(shown.code ?? today.code)}<span class="temp">${deg(shown.temp)}</span></div>
-      <p class="range">${skyOf(today.code).word} · ${deg(today.max)} / ${deg(today.min)}${(today.rain ?? 0) >= 20 ? ` · ${Math.round(today.rain)}% rain` : ''}</p>
-      ${tomorrow ? `<p class="tmrw">Tomorrow ${skyIcon(tomorrow.code)} ${deg(tomorrow.max)} / ${deg(tomorrow.min)}</p>` : ''}
-      ${hints.length ? `<div class="nudge"><b>${evening ? 'Tomorrow' : 'Today'}</b>${hints.map((t) => `<p>${t}</p>`).join('')}</div>` : ''}
+      <div class="now">${skyIcon(shown.code ?? today.code)}<span class="temp">${deg(shown.temp)}</span>${dots}</div>
+      <p class="range">${skyOf(today.code).word} · ${deg(today.max)} / ${deg(today.min)}${todayTag}</p>
+      ${tomorrow ? `<p class="tmrw">Tomorrow ${skyIcon(tomorrow.code)} ${deg(tomorrow.max)} / ${deg(tomorrow.min)}${tomorrowTag}</p>` : ''}
       ${hours >= 2 ? `<p class="ago">${hours} hours ago</p>` : ''}
     </article>`;
   };
@@ -5007,8 +5012,8 @@ dialog:focus{outline:none}
     // Apart means both forecasts are recent and their rough areas are more than a step from each other.
     const a = own && own.area, b = fresh(theirs) && theirs.area;
     const apart = Boolean(fresh(own) && a && b && (Math.abs(a.lat - b.lat) > 0.5 || Math.abs(a.lon - b.lon) > 0.5));
-    if (!apart && !fresh(own) && fresh(theirs)) skiesBox.innerHTML = skyCard(other, theirs, false, true);
-    else skiesBox.innerHTML = skyCard(me || 'You', own, true, !apart && paired()) + (apart ? skyCard(other, theirs, false) : '');
+    if (!apart && !fresh(own) && fresh(theirs)) skiesBox.innerHTML = skyCard(other, theirs, false, true, true);
+    else skiesBox.innerHTML = skyCard(me || 'You', own, true, !apart && paired(), !apart) + (apart ? skyCard(other, theirs, false, false, false) : '');
     skiesBox.classList.toggle('one', !apart);
   };
   skiesBox?.addEventListener('click', async (e) => {
