@@ -173,10 +173,10 @@ const stopId = async (station) => {
   return String(best.id);
 };
 // The trip planner takes the date and time in Sydney.
-const sydneyNow = () => {
+const sydneyNow = (at = Date.now()) => {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-AU', {
     timeZone: 'Australia/Sydney', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+  }).formatToParts(new Date(at)).map((x) => [x.type, x.value]));
   return { itdDate: `${parts.year}${parts.month}${parts.day}`, itdTime: `${parts.hour}${parts.minute}` };
 };
 const MODES = { 1: 'train', 2: 'metro', 4: 'light rail', 5: 'bus', 7: 'coach', 9: 'ferry', 11: 'bus' };
@@ -185,18 +185,36 @@ const platformOf = (stop) => {
   const m = /(?:Platform|Stand)\s*([A-Z0-9]+)/i.exec(`${stop?.disassembledName || ''} ${stop?.name || ''}`);
   return m ? m[1] : null;
 };
-const tripsBetween = async (origin, destination) => {
+// Twelve trips kept for each route, like a timetable to scroll down. The planner gives about six at
+// a time (asking it for more gives fewer), so it's asked again from just after the last of those.
+const TRIPS_PER_ROUTE = 12;
+const planned = async (origin, destination, at) => {
   const plan = await tfnsw('trip', {
-    depArrMacro: 'dep', ...sydneyNow(), type_origin: 'any', name_origin: origin, type_destination: 'any', name_destination: destination,
+    depArrMacro: 'dep', ...sydneyNow(at), type_origin: 'any', name_origin: origin, type_destination: 'any', name_destination: destination,
     calcNumberOfTrips: '6', TfNSWTR: 'true', version: '10.2.1.42', ...NOT_RAIL,
   });
-  const all = (plan.journeys || []).map(journeyOf).filter(Boolean).filter((j) => j.leaves > Date.now() - 60e3);
-  // A trip is no use if another leaves later and still gets there sooner (or as soon), with no more
-  // changes: you'd just wait for that one. A cancelled trip doesn't count as the better one.
+  return (plan.journeys || []).map(journeyOf).filter(Boolean);
+};
+// A trip is no use if another leaves later and still gets there sooner (or as soon), with no more
+// changes: you'd just wait for that one. A cancelled trip doesn't count as the better one.
+const best = (list) => {
+  const seen = new Set();
+  const all = list.filter((j) => j.leaves > Date.now() - 60e3).filter((j) => {
+    const k = `${j.leaves}:${j.arrives}:${j.rides.map((r) => r.line).join('>')}`;
+    return !seen.has(k) && seen.add(k);
+  });
   const beaten = (a) => all.some((b) => b !== a && !b.cancelled && b.leaves >= a.leaves && b.arrives <= a.arrives
     && b.rides.length <= a.rides.length && (b.leaves > a.leaves || b.arrives < a.arrives));
-  // Six kept, so there are still some to show if a refresh is missed.
-  return all.filter((j) => !beaten(j)).sort((a, b) => a.leaves - b.leaves).slice(0, 6);
+  return all.filter((j) => !beaten(j)).sort((a, b) => a.leaves - b.leaves);
+};
+const tripsBetween = async (origin, destination) => {
+  let trips = best(await planned(origin, destination, Date.now()));
+  // The second ask is only a bonus: if it fails, the first six are still worth keeping.
+  if (trips.length && trips.length < TRIPS_PER_ROUTE) {
+    try { trips = best([...trips, ...await planned(origin, destination, trips.at(-1).leaves + 60e3)]); }
+    catch (e) { console.error('trips, later ones', e.message); }
+  }
+  return trips.slice(0, TRIPS_PER_ROUTE);
 };
 // A platform's parent is its station; a station's parent is its suburb, so that one isn't used.
 const plainName = (stop) => String((stop?.type === 'platform' && (stop?.parent?.disassembledName || stop?.parent?.name)) || stop?.name || '')
@@ -304,17 +322,18 @@ const refreshTrips = async () => {
       ids[k] = known || await stopId(k);
       if (!known) await wait(250);
     }
-    // A few at a time, so as to stay inside the trip planner's limit of five asks a second. On a slow
-    // day the routes not reached keep what they had, and the next refresh starts with them.
+    // Two routes at a time (each one asked twice), so as to stay inside the trip planner's limit of five
+    // asks a second. On a slow day the routes not reached keep what they had, and the next refresh starts with them.
     const order = [...ROUTES].sort((a, b) => (before.got?.[`${a[0]}:${a[1]}`] || 0) - (before.got?.[`${b[0]}:${b[1]}`] || 0));
-    for (let i = 0; i < order.length; i += 4) {
+    const AT_ONCE = 2;
+    for (let i = 0; i < order.length; i += AT_ONCE) {
       if (late()) { why = why || 'slow'; break; }
       const started = Date.now();
-      await Promise.all(order.slice(i, i + 4).map(async ([from, to]) => {
+      await Promise.all(order.slice(i, i + AT_ONCE).map(async ([from, to]) => {
         try { routes[`${from}:${to}`] = await tripsBetween(ids[from], ids[to]); got[`${from}:${to}`] = Date.now(); fresh++; }
         catch (e) { console.error('trips', from, to, e.message); why = why || e.why || 'odd'; }
       }));
-      if (i + 4 < order.length) await wait(Math.max(0, 1000 - (Date.now() - started)));
+      if (i + AT_ONCE < order.length) await wait(Math.max(0, 1000 - (Date.now() - started)));
     }
   } catch (e) {
     console.error('trips', e.message);

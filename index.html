@@ -107,6 +107,11 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
 .trips .chip{min-height:30px;padding:0 10px;background:transparent;color:var(--ink);font-size:12px;box-shadow:inset 0 0 0 1.5px var(--line)}
 .trips .chip[aria-pressed=true]{background:var(--pink);color:var(--pink-ink);box-shadow:none}
 .trips ul{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px}
+/* The trips: three show at a time, and the rest scroll inside the card, with a fade while there are more below. */
+.trips ul.list{position:relative;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y proximity;scrollbar-width:none;border-radius:16px}
+.trips ul.list::-webkit-scrollbar{display:none}
+.trips ul.list > li{scroll-snap-align:start}
+.trips ul.list.more-below{-webkit-mask-image:linear-gradient(#000 calc(100% - 34px),transparent);mask-image:linear-gradient(#000 calc(100% - 34px),transparent)}
 .trips li{display:grid;grid-template-columns:62px 1fr auto;gap:10px;align-items:center;padding:9px 11px;border-radius:16px;background:light-dark(#f8f4fb,#2f2638)}
 .trips .go{display:grid}
 .trips .time{font:600 18px/1.1 Fredoka,Figtree,sans-serif}
@@ -5232,7 +5237,7 @@ dialog:focus{outline:none}
     if (!tripsBox) return;
     const froms = trip.back ? HOME_SIDE : CITY_SIDE, tos = trip.back ? CITY_SIDE : HOME_SIDE;
     let list = '', quiet = '';
-    const soon = upcoming().slice(0, 3);
+    const soon = upcoming();
     if (!paired()) quiet = 'Join the spring to see trips';
     else if (tripsWhy === 'no-key') quiet = 'Trips need setting up in Vercel first';
     else if (tripsWhy === 'updating' && !soon.length) quiet = 'Updating trips\u2026';
@@ -5250,7 +5255,7 @@ dialog:focus{outline:none}
     const old = allTrips && !quiet ? Math.floor((Date.now() - (allTrips.got?.[tripKey()] || allTrips.at)) / 60e3) : 0;
     const updated = old >= 6 ? `<p class="updated">Updated ${old < 60 ? `${old} min` : `${Math.floor(old / 60)} h`} ago</p>` : '';
     if (quiet) list = `<p class="quiet">${quiet}</p>`;
-    else list = `<ul>${soon.map((j) => {
+    else list = `<ul class="list">${soon.map((j) => {
       const first = j.rides[0], changes = j.rides.length - 1;
       // How it's running: cancelled, late, on time (only when it's tracked live), or just the timetable.
       const status = j.cancelled ? '<span class="late">Cancelled</span>'
@@ -5284,10 +5289,31 @@ dialog:focus{outline:none}
     const html = tripsOpen ? `<div class="top">${head}<button type="button" class="swap" data-swap aria-label="Switch direction" title="Switch direction">⇄</button></div>
       <div class="pick"><span>From</span><div>${chips(froms, trip.from, 'from')}</div></div>
       <div class="pick"><span>To</span><div>${chips(tos, trip.to, 'to')}</div></div>${list}${updated}` : head;
-    // Only rebuilt when something on it has changed, so a finger or a screen reader keeps its place.
-    if (html !== tripsShown) { tripsBox.innerHTML = html; tripsShown = html; }
+    // Only rebuilt when something on it has changed, so a finger or a screen reader keeps its place
+    // (and the list stays scrolled where it was).
+    if (html !== tripsShown) {
+      const was = tripsBox.querySelector('ul.list')?.scrollTop || 0;
+      tripsBox.innerHTML = html; tripsShown = html;
+      const ul = tripsBox.querySelector('ul.list');
+      if (ul) { sizeTripList(); ul.scrollTop = was; }
+    }
+    sizeTripList();
     renderOnway();
   };
+  // Tall enough for the first three trips (however tall each is), and a fade at the bottom while
+  // there are more to scroll to.
+  const sizeTripList = () => {
+    const ul = tripsBox?.querySelector('ul.list');
+    if (!ul) return;
+    const rows = ul.children, third = rows[Math.min(2, rows.length - 1)];
+    // Not measured while it can't be seen (nothing has a height then); it's sized when it shows.
+    if (!third || !third.offsetHeight) return;
+    const tall = rows.length > 3 ? `${third.offsetTop + third.offsetHeight}px` : '';
+    if (ul.style.maxHeight !== tall) ul.style.maxHeight = tall;
+    ul.classList.toggle('more-below', ul.scrollTop + ul.clientHeight < ul.scrollHeight - 4);
+  };
+  tripsBox?.addEventListener('scroll', (e) => { if (e.target.matches?.('ul.list')) sizeTripList(); }, { capture: true, passive: true });
+  if (tripsBox && 'ResizeObserver' in window) new ResizeObserver(() => sizeTripList()).observe(tripsBox);
   // ---------- On my way ----------
   // Tap a trip and the other one is told (with a notification) which train you're on and when you get
   // in; both phones show it under the trains until a little after it arrives. Tap it again to take it back.
@@ -5360,11 +5386,15 @@ dialog:focus{outline:none}
     finally { omwBusy = false; renderTrips(); }
   };
   onwayBox?.addEventListener('click', (e) => { if (e.target.closest('[data-omw-cancel]')) stopOnWay(); });
+  // With the card open, the times are kept close to live, like a timetable app: the server asks
+  // Transport NSW again once its trips are a minute old (and never more than once a minute, however
+  // many phones are looking). Folded, every few minutes is plenty.
+  const TRIPS_LIVE = 60e3;
   const loadTrips = async () => {
     const age = allTrips ? Date.now() - allTrips.at : Infinity;
-    const stale = age > TRIPS_STALE || (upcoming().length < 3 && age > 60e3);
-    // Not more than twice a minute, even when something goes wrong.
-    if (!tripsBox || !paired() || document.visibilityState !== 'visible' || !stale || tripsBusy || Date.now() - tripsAsked < 30e3) { renderTrips(); return; }
+    const stale = tripsOpen ? age > TRIPS_LIVE - 10e3 : age > TRIPS_STALE || (upcoming().length < 3 && age > 60e3);
+    // Not more than every 20 seconds, even when something goes wrong.
+    if (!tripsBox || !paired() || document.visibilityState !== 'visible' || !stale || tripsBusy || Date.now() - tripsAsked < 20e3) { renderTrips(); return; }
     tripsAsked = Date.now(); tripsBusy = true;
     const keep = (data) => {
       allTrips = { routes: data.routes || {}, got: data.got || {}, at: data.at || Date.now() };
@@ -5375,7 +5405,7 @@ dialog:focus{outline:none}
       // The trips the server saved last come straight back; if they're old (the scheduler missed a
       // turn), they show while a refresh is asked for behind them.
       keep(await api('trips'));
-      if (Date.now() - allTrips.at > 150e3) {
+      if (Date.now() - allTrips.at > (tripsOpen ? TRIPS_LIVE : 150e3)) {
         renderTrips();
         keep(await api('refresh'));
       }
@@ -5392,7 +5422,7 @@ dialog:focus{outline:none}
   tripsBox?.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b || b.disabled) return;
-    if (b.dataset.fold !== undefined) { tripsOpen = !tripsOpen; legsOpen = null; renderTrips(); return; }
+    if (b.dataset.fold !== undefined) { tripsOpen = !tripsOpen; legsOpen = null; renderTrips(); if (tripsOpen) loadTrips(); return; }
     if (b.dataset.legs) { legsOpen = legsOpen === Number(b.dataset.legs) ? null : Number(b.dataset.legs); renderTrips(); return; }
     if (b.dataset.omw) { const j = upcoming().find((x) => x.leaves === Number(b.dataset.omw)); if (j) goOnWay(j); return; }
     if (b.dataset.swap !== undefined) {
@@ -5405,7 +5435,7 @@ dialog:focus{outline:none}
   loadTrips();
   // "In 4 min" counts down on its own; each minute the trips are asked for again only if they're stale.
   setInterval(() => { if (document.visibilityState === 'visible') renderTrips(); }, 20e3);
-  setInterval(() => loadTrips(), 60e3);
+  setInterval(() => loadTrips(), 20e3);
   // Coming back to the app: trains that went stale while it was away are asked for straight away.
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') loadTrips(); });
   // Midnight moves "today" along, so the weather is drawn afresh every so often.
