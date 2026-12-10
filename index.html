@@ -1817,7 +1817,8 @@ dialog:focus{outline:none}
   // mandarins bump off: the lucky mandarin's, the letter's, and the cake's on a party day.
   const floaters = (t) => {
     const list = [{ x: LUCKY.x, y: LUCKY.y, r: 40 }, { ...letterAt(t), r: 38 }];
-    if (party) { const c = cakeSpot(t); list.push({ x: c.x, y: c.y, r: 38 }); }
+    // The cake stands up off its pad, so it keeps a little more room, higher up.
+    if (party) { const c = cakeSpot(t); list.push({ x: c.x, y: c.y - 8, r: 44 }); }
     return list;
   };
   const clearOf = (list, x, y, room) => list.every((f) => Math.hypot(x - f.x, y - f.y) > f.r + room);
@@ -4722,19 +4723,25 @@ dialog:focus{outline:none}
     if (!party) return;
     const who = party.kind === 'birthday' ? capyNamed(party.who).tag : '#ff8fb1';
     const colours = [who, '#fff7e6', '#ffd36e', who, '#9fd8cb'];
-    const x0 = lx(230), x1 = lx(760), n = 13;
-    const rope = (u) => ({ x: x0 + (x1 - x0) * u, y: 16 + Math.sin(u * Math.PI) * 26 + Math.sin(t * 1.2 + u * 6) * 1.2 });
-    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    for (let i = 0; i <= 40; i++) { const p = rope(i / 40); if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); }
-    ctx.stroke();
-    for (let i = 0; i < n; i++) {
-      const u = (i + 0.5) / n, p = rope(u), sway = Math.sin(t * 1.8 + i) * 0.08;
-      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(sway);
-      ctx.fillStyle = colours[i % colours.length];
-      if (party.kind === 'anniversary' && i % 2) { heartPath(ctx, 0, 11, 7.5); ctx.fill(); }
-      else { ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(9, 0); ctx.lineTo(0, 18); ctx.closePath(); ctx.fill(); }
-      ctx.restore();
+    // Short strings hung in the gaps between the things on the top rocks (the bamboo, the lantern,
+    // the sign, the paper boat and the gym), so none of them is covered.
+    let k = 0;
+    for (const [a, b] of [[192, 268], [318, 404], [496, 574], [636, 736]]) {
+      const x0 = lx(a), x1 = lx(b), n = Math.max(2, Math.round((x1 - x0) / 24));
+      const rope = (u) => ({ x: x0 + (x1 - x0) * u, y: 22 + Math.sin(u * Math.PI) * 12 + Math.sin(t * 1.2 + u * 6 + a) * 0.8 });
+      ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      for (let i = 0; i <= 20; i++) { const p = rope(i / 20); if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); }
+      ctx.stroke();
+      for (const x of [x0, x1]) { ctx.fillStyle = '#fff7e6'; ellipse(ctx, x, 22, 2.2, 2.2); ctx.fill(); }
+      for (let i = 0; i < n; i++, k++) {
+        const u = (i + 0.5) / n, p = rope(u), sway = Math.sin(t * 1.8 + k) * 0.08;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(sway);
+        ctx.fillStyle = colours[k % colours.length];
+        if (party.kind === 'anniversary' && k % 2) { heartPath(ctx, 0, 9, 6.2); ctx.fill(); }
+        else { ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(7, 0); ctx.lineTo(0, 14); ctx.closePath(); ctx.fill(); }
+        ctx.restore();
+      }
     }
   };
   const drawCake = (t) => {
@@ -4793,15 +4800,23 @@ dialog:focus{outline:none}
       ctx.fillStyle = '#ffd36e'; for (const [ox, oy] of [[-1, 0.5], [1, 0.8], [0, 2.2]]) { ellipse(ctx, sx + ox, sy + oy, 0.4, 0.5); ctx.fill(); }
       ctx.fillStyle = '#6dbb5a'; ellipse(ctx, sx, sy - 2.2, 2.2, 1); ctx.fill();
     }
-    // The number as candles, and their flames (or, just blown out, wisps of smoke).
+    // On a birthday the age as number candles; on the anniversary a heart-shaped candle. Then their
+    // flames (or, just blown out, wisps of smoke).
     const out = t < candlesOutUntil;
-    const label = String(party.number);
-    ctx.font = '700 15px Fredoka, Figtree, sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-    ctx.lineWidth = 3; ctx.strokeStyle = '#ffffff'; ctx.strokeText(label, 0, -20);
-    ctx.fillStyle = party.kind === 'birthday' ? capyNamed(party.who).tagInk : '#c2416d'; ctx.fillText(label, 0, -20);
-    const w = ctx.measureText(label).width;
-    const wicks = label.length === 1 ? [0] : [-w / 4, w / 4];
+    let wicks = [0];
+    if (party.kind === 'birthday') {
+      const label = String(party.number);
+      ctx.font = '700 15px Fredoka, Figtree, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      ctx.lineWidth = 3; ctx.strokeStyle = '#ffffff'; ctx.strokeText(label, 0, -20);
+      ctx.fillStyle = capyNamed(party.who).tagInk; ctx.fillText(label, 0, -20);
+      const w = ctx.measureText(label).width;
+      if (label.length > 1) wicks = [-w / 4, w / 4];
+    } else {
+      ctx.lineWidth = 3; ctx.strokeStyle = '#ffffff'; heartPath(ctx, 0, -22, 10.5); ctx.stroke();
+      ctx.fillStyle = '#f2648f'; heartPath(ctx, 0, -22, 10.5); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.55)'; ellipse(ctx, -4, -26.5, 2.2, 1.5, -0.5); ctx.fill();
+    }
     for (const wx of wicks) {
       ctx.strokeStyle = '#5a3a26'; ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.moveTo(wx, -32); ctx.lineTo(wx, -35); ctx.stroke();
