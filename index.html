@@ -139,8 +139,10 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   body .wrap{position:fixed;inset:0;width:auto}
   body .wrap .pond{width:100%;height:100%;aspect-ratio:auto;border-radius:0}
 }
-.pond{position:relative;width:100%;aspect-ratio:3/2;border-radius:clamp(18px,3vw,34px);overflow:hidden;cursor:pointer;touch-action:manipulation;background:#8ccbbe}
-.pond canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.pond{position:relative;width:100%;aspect-ratio:3/2;border-radius:clamp(18px,3vw,34px);overflow:hidden;cursor:pointer;touch-action:manipulation}
+/* A picture drawn for the old shape (for the moment between the screen turning and it being drawn
+   again) keeps its proportions rather than being stretched or zoomed to the new one. */
+.pond canvas{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:contain}
 .pond canvas.flat{background:radial-gradient(80% 80% at 50% 50%,#b3e2d8,#6eaea5)}
 .grain{position:absolute;inset:0;width:100%;height:100%;opacity:.14;mix-blend-mode:multiply;pointer-events:none}
 
@@ -2475,17 +2477,31 @@ dialog:focus{outline:none}
     if (gl) gl.viewport(0, 0, water.width, water.height);
     buildRim();
     draw(now());
+    drawnFor = `${Math.round(r.width)}x${Math.round(r.height)}`;
+  };
+  // Drawn again only if the pond's box isn't what's drawn now, so it can be asked as often as needed.
+  let drawnFor = '';
+  const fit = () => {
+    const r = pond.getBoundingClientRect();
+    if (`${Math.round(r.width)}x${Math.round(r.height)}` !== drawnFor || !measure().same) resize();
   };
   const t0 = performance.now();
   const now = () => (performance.now() - t0) / 1000;
-  // Laid out again at once whenever the pond's box changes, so it's never shown at the wrong size. The
-  // room kept clear for a notch can settle a moment after a turn, so that's looked at again shortly.
-  let recheck = 0;
-  const ro = new ResizeObserver(() => {
-    resize();
-    clearTimeout(recheck);
-    recheck = setTimeout(() => { if (!measure().same) resize(); }, 250);
-  });
+  // Laid out again as soon as anything says the screen has changed: an iPhone turning round tells the
+  // page late and bit by bit, so every sign is listened for (whichever comes first wins) and the pond
+  // is looked at again over the next few frames and moments, in case the size or the room kept for a
+  // notch settles after.
+  let later = [];
+  const fitSoon = () => {
+    fit();
+    later.forEach(clearTimeout);
+    requestAnimationFrame(() => { fit(); requestAnimationFrame(fit); });
+    later = [120, 300, 700].map((ms) => setTimeout(fit, ms));
+  };
+  const ro = new ResizeObserver(fitSoon);
+  addEventListener('resize', fitSoon);
+  addEventListener('orientationchange', fitSoon);
+  window.visualViewport?.addEventListener('resize', fitSoon);
   ro.observe(pond);
   // The name tags use Fredoka; redraw once it has loaded.
   document.fonts.ready.then(() => { if (reduce) draw(now()); });
