@@ -141,7 +141,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 #wear{width:min(380px,calc(100vw - 24px));max-height:calc(100dvh - 24px);margin:auto;padding:18px 14px 14px;border:0;border-radius:26px;
   background:var(--card);color:var(--ink);box-shadow:0 18px 50px rgba(60,30,50,.28);text-align:center;overflow:auto;overscroll-behavior:contain}
 #wear::backdrop{background:rgba(45,25,40,.2)}
-#wear:focus{outline:none}
+/* Panels take focus themselves when they open (see openPanel), with no ring round them. */
+dialog:focus{outline:none}
 #wear h2{margin:0 0 4px;font:600 21px/1.2 Fredoka,Figtree,sans-serif}
 #wear h3{margin:12px 0 6px;padding-left:4px;font:600 13px/1.2 Figtree,sans-serif;color:var(--soft);text-align:left}
 #wear .items{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:8px}
@@ -164,12 +165,12 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   </div>
 </div>
 
-<dialog id="letter" aria-label="Love letter">
+<dialog id="letter" aria-label="Love letter" tabindex="-1">
   <button type="button" id="letter-close" class="close" aria-label="Back to the spring"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   <iframe id="letter-frame" title="Love letter"></iframe>
 </dialog>
 
-<dialog id="pair" aria-labelledby="pair-title">
+<dialog id="pair" aria-labelledby="pair-title" tabindex="-1">
   <form id="pair-form" novalidate>
     <h2 id="pair-title">Which one are you?</h2>
     <fieldset class="who" aria-labelledby="pair-title">
@@ -204,7 +205,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   <button type="button" class="forget" id="wear-forget">Lost a phone? Sign out every phone</button>
 </dialog>
 
-<dialog id="read" aria-labelledby="read-from">
+<dialog id="read" aria-labelledby="read-from" tabindex="-1">
   <div class="paper"><p class="text" id="read-text"></p><p class="from" id="read-from"></p></div>
   <div class="row"><button type="button" class="go" id="read-done">Close</button></div>
 </dialog>
@@ -2349,12 +2350,15 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   const tellCard = (message) => {
     if (letterFrame.contentWindow) letterFrame.contentWindow.postMessage(message, '*');
   };
+  // Opening a panel puts focus on the panel itself rather than its first button, which would otherwise
+  // wear a dark focus ring as if it had been picked. Tab still moves through the buttons from there.
+  const openPanel = (dialog) => { dialog.showModal(); dialog.focus({ preventScroll: true }); };
   const openLetter = () => {
     loadCard();
     if (letterDialog.open) return;
     // It was shut when the letter was put away; asking again makes sure it's on its cover.
     tellCard('shut');
-    letterDialog.showModal();
+    openPanel(letterDialog);
     // A phone sends the end of the tap that opened the letter to whatever is under the finger by then:
     // the card. For a moment the card takes no taps, so it stays on its cover until tapped on purpose.
     letterFrame.style.pointerEvents = 'none';
@@ -3140,7 +3144,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     readFrom.textContent = `${b.from}, ${when}`;
     readDialog.style.setProperty('--paper', b.sail);
     if (navigator.vibrate) navigator.vibrate(12);
-    readDialog.showModal();
+    openPanel(readDialog);
   };
   const doneReading = () => {
     const b = reading;
@@ -3312,10 +3316,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     }
     markWorn();
     forgetButton.hidden = !paired();
-    wearDialog.showModal();
-    // Focus goes to the panel itself, not the first piece, so nothing looks picked when it opens.
-    // Tab still moves through the pieces from there.
-    wearDialog.focus({ preventScroll: true });
+    openPanel(wearDialog);
     wearRows.scrollTop = 0;
     // The end of the tap that opened it mustn't land on a piece.
     wearDialog.style.pointerEvents = 'none';
@@ -4808,7 +4809,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     pairLater.textContent = 'Not now';
     pairGo.hidden = false;
     pairGo.disabled = false;
-    pairDialog.showModal();
+    openPanel(pairDialog);
     // As with the letter, the end of the tap mustn't land on whatever is now under the finger.
     pairDialog.style.pointerEvents = 'none';
     setTimeout(() => { pairDialog.style.pointerEvents = ''; }, 400);
