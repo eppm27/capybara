@@ -2597,7 +2597,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       ['bow', 'head', 'any'], ['flower', 'head', 'hot mild'], ['clips', 'head', 'any'], ['sunhat', 'head', 'hot'], ['beret', 'head', 'mild cold'],
       ['crown', 'head', 'hot mild'], ['catears', 'head', 'any'], ['earmuffs', 'head', 'cold snow'], ['bunny', 'head', 'mild'],
       ['umbrella', 'head', 'rain'], ['bobble', 'head', 'cold snow'], ['antlers', 'head', 'cold snow'], ['headscarf', 'head', 'rain mild'], ['tiara', 'head', 'any'],
-      ['hearts', 'face', 'hot mild'], ['specs', 'face', 'any'], ['goggles', 'face', 'snow'], ['butterfly', 'face', 'hot mild'],
+      ['hearts', 'face', 'hot mild'], ['specs', 'face', 'any'], ['goggles', 'face', 'snow'], ['butterfly', 'face', 'hot mild'], ['stars', 'face', 'any'],
       ['pearls', 'neck', 'any'], ['scarf', 'neck', 'cold snow rain'], ['lei', 'neck', 'hot'], ['swimring', 'neck', 'hot'], ['ribbon', 'neck', 'mild rain'],
     ],
   };
@@ -3197,6 +3197,16 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
         ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 1;
         ctx.beginPath(); ctx.moveTo(30.5, s * 2.5); ctx.quadraticCurveTo(30, s * 9, 26, s * 12); ctx.stroke();
       }
+    } else if (kind === 'stars') {
+      // Sparkly star stickers on her cheeks: a big butter-yellow one, a pink one and a little blue one.
+      for (const s of [-1, 1]) {
+        for (const [x, y, r, col] of [[20, 18.5, 5.6, '#ffd84d'], [27.5, 12.5, 3.9, wc.main], [13.5, 21.5, 3.2, '#a9d4ff']]) {
+          ctx.fillStyle = 'rgba(60,40,30,.18)'; starPath(x + 0.8, s * y + 1, r); ctx.fill();
+          ctx.fillStyle = col; starPath(x, s * y, r); ctx.fill();
+          ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 0.9; starPath(x, s * y, r); ctx.stroke();
+        }
+        ctx.fillStyle = '#fff'; ellipse(ctx, 24.5, s * 22, 0.9, 0.9); ctx.fill(); ellipse(ctx, 16.5, s * 15.5, 0.7, 0.7); ctx.fill();
+      }
     } else if (kind === 'butterfly') {
       // A butterfly resting on the snout, slowly opening and closing its wings.
       const open = 0.45 + 0.55 * Math.abs(Math.sin(performance.now() / 650));
@@ -3520,6 +3530,16 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
         ctx.bezierCurveTo(s * 10, 1.5, s * 6, 2.5, 0, 3); ctx.closePath(); ctx.fill();
       }
       ctx.fillStyle = 'rgba(255,255,255,.22)'; ellipse(ctx, -6, -1.5, 3.5, 1, -0.1); ctx.fill(); ellipse(ctx, 6, -1.5, 3.5, 1, 0.1); ctx.fill();
+      return;
+    }
+    if (key === 'stars') {
+      for (const [x, y, r, col] of [[-4, 1, 10, '#ffd84d'], [10, -9, 6, wc.main], [9.5, 10, 4.8, '#a9d4ff']]) {
+        ctx.fillStyle = 'rgba(60,40,30,.12)'; starPath(x + 1, y + 1.4, r); ctx.fill();
+        ctx.fillStyle = col; starPath(x, y, r); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1.2; starPath(x, y, r); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(255,255,255,.7)'; ellipse(ctx, -6.5, -2.5, 2, 1.4, -0.5); ctx.fill();
+      ctx.fillStyle = wc.deep; for (const [x, y] of [[-15, -10], [16, 1], [-13, 12]]) { ellipse(ctx, x, y, 1.1, 1.1); ctx.fill(); }
       return;
     }
     if (key === 'butterfly') {
