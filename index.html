@@ -724,6 +724,12 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   };
 
   const headPoint = (c) => ({ x: c.x + Math.cos(c.a) * 10 * c.k, y: c.y + Math.sin(c.a) * 10 * c.k });
+  const bodyAt = (p) => capys.find((c) => {
+    const dx = p.x - c.x, dy = p.y - c.y;
+    const lx = (dx * Math.cos(c.a) + dy * Math.sin(c.a)) / c.k;
+    const ly = (-dx * Math.sin(c.a) + dy * Math.cos(c.a)) / c.k;
+    return ((lx + 30) / 62) ** 2 + (ly / 40) ** 2 <= 1;
+  });
   const capyAt = (p) => capys.find((c) => {
     const h = headPoint(c);
     return Math.hypot(p.x - h.x, p.y - h.y) < 30 * c.k;
@@ -1794,8 +1800,10 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     ctx.fillRect(x - s * 1.2, bottom - (bottom - top) * fill, s * 2.4, (bottom - top) * fill);
     ctx.restore();
   };
-  const startHold = (capy, e, p, t) => {
-    hold = { capy, id: e.pointerId, x: p.x, y: p.y, start: t, done: false };
+  // A hold can start on their head or their body. A quick tap on the head still stacks a mandarin,
+  // and a quick tap on the body still drops one in the water there, as before.
+  const startHold = (capy, e, p, t, onBody) => {
+    hold = { capy, id: e.pointerId, x: p.x, y: p.y, start: t, done: false, onBody };
     try { pond.setPointerCapture(e.pointerId); } catch {}
     const mine = hold;
     setTimeout(() => {
@@ -1809,11 +1817,12 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   };
   const endHold = (e, cancelled) => {
     if (!hold || e.pointerId !== hold.id) return;
-    const { capy, done } = hold;
+    const { capy, done, onBody, x, y } = hold;
     hold = null;
     if (cancelled) return;
     // The setup opens once the finger lifts, so the end of the hold can't land in it.
     if (done) { if (!paired()) openPair(); }
+    else if (onBody) dropMandarin(clamp(x, 90, 810), clamp(y, 90, 510), now());
     else stackOn(capy, now());
     if (reduce) draw(now());
   };
@@ -1923,7 +1932,9 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       return;
     }
     const capy = capyAt(p);
-    if (capy) startHold(capy, e, p, t);
+    const body = capy ? null : bodyAt(p);
+    if (capy) startHold(capy, e, p, t, false);
+    else if (body) startHold(body, e, p, t, true);
     else dropMandarin(clamp(p.x, 90, 810), clamp(p.y, 90, 510), t);
     if (reduce) draw(t);
   });
