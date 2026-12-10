@@ -92,8 +92,15 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
 .sky .tmrw svg{width:20px;height:20px}
 .sky .ago{margin-top:6px;font-size:11px;color:var(--soft)}
 .sky .ask{margin-top:10px;min-height:36px;padding:0 14px;font-size:13px;background:var(--pink);color:var(--pink-ink)}
-.trips .top{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.trips h2{font:600 15px/1.2 Fredoka,Figtree,sans-serif}
+.trips{padding-top:12px;padding-bottom:12px}
+.trips .fold{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:10px;row-gap:3px;width:100%;min-height:0;padding:0;background:none;color:var(--ink);text-align:left;box-shadow:none;border-radius:10px}
+.trips .route{font:600 15px/1.2 Fredoka,Figtree,sans-serif}
+.trips .next{grid-column:1;display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:12.5px;color:var(--soft)}
+.trips .next .in{font-size:12.5px}
+.trips .chev{grid-column:2;grid-row:1 / span 2;font-size:15px;color:var(--soft)}
+.trips .top{display:flex;align-items:center;gap:10px}
+.trips .top .fold{flex:1}
+.trips .more{min-height:0;padding:0;background:none;box-shadow:none;color:inherit;font:inherit;text-decoration:underline dotted;text-underline-offset:3px}
 .trips .swap{min-height:34px;width:40px;padding:0;background:var(--line);color:var(--ink);font-size:17px}
 .trips .pick{display:grid;grid-template-columns:34px 1fr;align-items:center;margin-top:9px}
 .trips .pick > span{font-size:12px;color:var(--soft)}
@@ -5097,6 +5104,8 @@ dialog:focus{outline:none}
   const tripKey = () => `${trip.from}:${trip.to}`;
   let allTrips = (() => { try { return JSON.parse(saved.get('trips.all') || 'null'); } catch { return null; } })();
   let tripsWhy = '', tripsAsked = 0, tripsBusy = false;
+  // Folded to one row each time the app opens; tapped open for the stations and the next few trips.
+  let tripsOpen = false, legsOpen = null;
   const routeTrips = () => (allTrips && allTrips.routes[tripKey()]) || null;
   const upcoming = () => (routeTrips() || []).filter((j) => j.leaves > Date.now() - 30e3);
   const clock = (ms) => new Date(ms).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }).replace(/\s?[ap]m$/i, '');
@@ -5111,30 +5120,32 @@ dialog:focus{outline:none}
   const renderTrips = () => {
     if (!tripsBox) return;
     const froms = trip.back ? HOME_SIDE : CITY_SIDE, tos = trip.back ? CITY_SIDE : HOME_SIDE;
-    let list = '';
+    let list = '', quiet = '';
     const soon = upcoming().slice(0, 3);
-    if (!paired()) list = '<p class="quiet">Join the spring to see trips</p>';
-    else if (tripsWhy === 'no-key') list = '<p class="quiet">Trips need setting up in Vercel first</p>';
+    if (!paired()) quiet = 'Join the spring to see trips';
+    else if (tripsWhy === 'no-key') quiet = 'Trips need setting up in Vercel first';
     else if (tripsWhy && !soon.length) {
       // What went wrong, in a few words, so it can be put right.
       const said = { offline: 'No signal right now', key: 'Transport NSW didn\u2019t accept the key', busy: 'Transport NSW is busy, trying again soon',
         slow: 'Transport NSW is slow to answer', stops: 'Couldn\u2019t find the stations' }[tripsWhy];
-      list = `<p class="quiet">${said || `Can\u2019t reach Transport NSW (${esc(tripsWhy)})`}</p>`;
+      quiet = said || `Can\u2019t reach Transport NSW (${esc(tripsWhy)})`;
     }
-    else if (!routeTrips()) list = `<p class="quiet">${!allTrips || tripsBusy ? 'Looking up trips\u2026' : 'No trips found right now'}</p>`;
-    else if (!soon.length) list = `<p class="quiet">${tripsBusy ? 'Updating trips\u2026' : 'Nothing leaving soon'}</p>`;
+    else if (!routeTrips()) quiet = !allTrips || tripsBusy ? 'Looking up trips\u2026' : 'No trips found right now';
+    else if (!soon.length) quiet = tripsBusy ? 'Updating trips\u2026' : 'Nothing leaving soon';
+    if (quiet) list = `<p class="quiet">${quiet}</p>`;
     else list = `<ul>${soon.map((j) => {
       const first = j.rides[0], changes = j.rides.length - 1;
       // How it's running: cancelled, late, on time (only when it's tracked live), or just the timetable.
       const status = j.cancelled ? '<span class="late">Cancelled</span>'
         : j.late ? `<span class="late">${j.late} min late</span>`
         : j.live ? '<span class="ontime">on time</span>' : '';
+      const shut = changes && legsOpen !== j.leaves;
       const where = changes
-        ? [`${changes} change${changes > 1 ? 's' : ''}`, status].filter(Boolean).join(' · ')
+        ? [`<button type="button" class="more" data-legs="${j.leaves}" aria-expanded="${!shut}">${changes} change${changes > 1 ? 's' : ''} ${shut ? '\u203a' : '\u2039'}</button>`, status].filter(Boolean).join(' · ')
         : [first.platform ? `${first.mode === 'bus' ? 'Stand' : 'Platform'} ${esc(first.platform)}` : '', first.towards ? `towards ${esc(first.towards)}` : '', status].filter(Boolean).join(' · ');
       // With a change, each ride in turn: which train (and which way it's heading), when and where to
       // get on, where to get off, and the time to make the change.
-      const legs = changes ? `<ol class="legs">${j.rides.map((r, i) => {
+      const legs = changes && !shut ? `<ol class="legs">${j.rides.map((r, i) => {
         const prev = j.rides[i - 1];
         const gap = i && r.leaves && prev.arrives ? Math.max(0, Math.round((r.leaves - prev.arrives) / 60e3)) : null;
         const change = i ? `<li class="change">Change at ${esc(r.from)}${prev.arrPlatform && r.platform && prev.mode !== 'bus' && r.mode !== 'bus' ? ` · P${esc(prev.arrPlatform)} to P${esc(r.platform)}` : r.platform && r.mode === 'bus' ? ` · Stand ${esc(r.platform)}` : ''}${gap !== null ? ` · ${gap} min` : ''}</li>` : '';
@@ -5145,9 +5156,17 @@ dialog:focus{outline:none}
         <div class="how"><p>${j.rides.map(lineBadge).join('')}<span class="arr">arrive ${clock(j.arrives)} · ${Math.max(1, Math.round((j.arrives - j.leaves) / 60e3))} min</span></p>
         <p class="where">${where}</p></div>${legs}${alerts}</li>`;
     }).join('')}</ul>`;
-    tripsBox.innerHTML = `<div class="top"><h2>Transport</h2><button type="button" class="swap" data-swap aria-label="Switch direction" title="Switch direction">⇄</button></div>
+    const next = soon[0];
+    const nextLine = next
+      ? `${next.rides.map(lineBadge).join('')}<span>${clock(next.leaves)} · <span class="in${minsUntil(next.leaves) <= 3 && !next.cancelled ? ' hurry' : ''}">${leavingIn(next.leaves)}</span>${next.cancelled ? ' · <span class="late">Cancelled</span>' : next.late ? ` · <span class="late">${next.late} min late</span>` : ''}</span>`
+      : `<span>${quiet}</span>`;
+    const head = `<button type="button" class="fold" data-fold aria-expanded="${tripsOpen}">
+      <span class="route">${esc(STATION_NAMES[trip.from])} → ${esc(STATION_NAMES[trip.to])}</span>
+      ${tripsOpen ? '' : `<span class="next">${nextLine}</span>`}<span class="chev" aria-hidden="true">${tripsOpen ? '\u2303' : '\u2304'}</span></button>`;
+    tripsBox.classList.toggle('open', tripsOpen);
+    tripsBox.innerHTML = tripsOpen ? `<div class="top">${head}<button type="button" class="swap" data-swap aria-label="Switch direction" title="Switch direction">⇄</button></div>
       <div class="pick"><span>From</span><div>${chips(froms, trip.from, 'from')}</div></div>
-      <div class="pick"><span>To</span><div>${chips(tos, trip.to, 'to')}</div></div>${list}`;
+      <div class="pick"><span>To</span><div>${chips(tos, trip.to, 'to')}</div></div>${list}` : head;
   };
   const loadTrips = async () => {
     const age = allTrips ? Date.now() - allTrips.at : Infinity;
@@ -5181,6 +5200,8 @@ dialog:focus{outline:none}
   tripsBox?.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b || b.disabled) return;
+    if (b.dataset.fold !== undefined) { tripsOpen = !tripsOpen; legsOpen = null; renderTrips(); return; }
+    if (b.dataset.legs) { legsOpen = legsOpen === Number(b.dataset.legs) ? null : Number(b.dataset.legs); renderTrips(); return; }
     if (b.dataset.swap !== undefined) {
       // Going back the way you came: where you were going is where you're leaving from now.
       chooseTrip({ from: trip.to, to: trip.from, back: !trip.back });
