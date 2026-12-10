@@ -7,6 +7,10 @@
      keeps a browser's forced dark mode (Samsung Internet's, Chrome's) from repainting the card's colours. -->
 <meta name="color-scheme" content="light dark">
 <title>For my hubby</title>
+<script>
+  // Inside the spring's home-screen app (see the styles above).
+  try { if (top !== self && (top.navigator.standalone || top.matchMedia('(display-mode: standalone)').matches)) document.documentElement.classList.add('in-app'); } catch {}
+</script>
 <meta name="claude:search" content="An animated folded love card in 3D: two capybaras chilling in a pond under purple jacaranda trees, the slightly bigger one wearing a golden kiwi slice on its head and the other a strawberry. Ripples spread, jacaranda petals fall and little hearts float up, and the card opens to a handwritten message. A valentine, anniversary or love e-card in a soft painted style.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="For my hubby">
@@ -28,6 +32,16 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#1f171d;--ink:#f3e7ea;--soft:#c6aab2}}
 *{box-sizing:border-box;min-width:0}
+/* Opened from the spring's iPhone home-screen app, the status bar above is filled with the spring's theme
+   colour, which is paler than this card's. So the top of the card starts from exactly that colour and
+   softens into its own: no lighter strip above it. These colours must match index.html's theme-color tags. */
+@supports (-webkit-touch-callout:none){
+  html.in-app body::before{content:"";position:fixed;left:0;right:0;top:0;height:30vh;pointer-events:none;z-index:-1;
+    background:linear-gradient(#fff5f2,rgba(255,245,242,.85) 20%,rgba(255,245,242,0))}
+  @media (prefers-color-scheme:dark){
+    html.in-app body::before{background:linear-gradient(#231b29,rgba(35,27,41,.85) 20%,rgba(35,27,41,0))}
+  }
+}
 body{margin:0;min-height:100vh;overflow:hidden;touch-action:manipulation;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
 main{flex:1;display:grid;place-items:center;padding:24px 16px 40px;perspective:1800px}
 .tilt{transform-style:preserve-3d;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
