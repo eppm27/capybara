@@ -80,7 +80,8 @@ const pinOk = (pin) => typeof pin === 'string' && pin.length <= 20 && crypto.tim
 // Each phone that joins gets a long pass of its own; only its fingerprint is stored.
 const deviceKey = (token) => `device:${sha(token).toString('hex')}`;
 // A phone's pass stays good only while two things are unchanged: the code (so changing the code in
-// Vercel signs every phone out) and the sign-out count (so "Sign out every phone" does too).
+// Vercel signs every phone out, which is what to do about a lost phone) and the sign-out count (from
+// an earlier "Sign out every phone" button; passes made before then stay signed out).
 const pinTag = () => sha(`pin:${PIN}`).toString('hex').slice(0, 12);
 const deviceRecord = (who, epoch) => JSON.stringify({ who, e: Number(epoch) || 0, p: pinTag() });
 
@@ -104,8 +105,15 @@ const notify = async (to, payload, topic, host) => {
   const [, here] = await redis(['INCR', `news:${to}`], ['GET', `here:${to}`]);
   if (here) return 0;
   const [flat] = await redis(['HGETALL', `subs:${to}`]);
-  const subs = [];
-  for (let i = 1; i < (flat || []).length; i += 2) subs.push(JSON.parse(flat[i]));
+  const subs = [], old = [];
+  // A phone set up before the code was last changed is signed out, so it's sent nothing (a lost phone
+  // stops getting notifications as soon as the code changes) and forgotten. Each phone says again
+  // where to send them whenever it opens the spring, under the code it joined with.
+  for (let i = 1; i < (flat || []).length; i += 2) {
+    const s = JSON.parse(flat[i]);
+    if (s.p && s.p !== pinTag()) old.push(s.endpoint); else subs.push({ endpoint: s.endpoint, keys: s.keys });
+  }
+  if (old.length) await redis(['HDEL', `subs:${to}`, ...old]);
   webpush.setVapidDetails(env.VAPID_SUBJECT || `https://${host}`, env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY);
   const results = await Promise.allSettled(
     subs.map((s) => webpush.sendNotification(s, JSON.stringify(payload), { TTL: 60 * 60 * 24, urgency: 'high', topic })),
@@ -160,18 +168,11 @@ export default async function handler(req, res) {
       return reply(res, 401, { error: 'device' });
     }
 
-    // A lost phone: every phone is signed out, this one included, and none is sent notifications
-    // until it joins again with the code.
-    if (action === 'forget') {
-      await redis(['INCR', 'devices:epoch'], ['DEL', 'subs:Jonny', 'subs:Ellis']);
-      return reply(res, 200, { ok: true });
-    }
-
     if (action === 'subscribe') {
       const sub = subscriptionFrom(body.subscription);
       if (!sub) return reply(res, 400, { error: 'subscription' });
       // A phone belongs to one of them at a time: if it was set up as the other before, it moves over.
-      await redis(['HSET', `subs:${who}`, sub.endpoint, JSON.stringify(sub)], ['HDEL', `subs:${otherOf(who)}`, sub.endpoint]);
+      await redis(['HSET', `subs:${who}`, sub.endpoint, JSON.stringify({ ...sub, p: pinTag() })], ['HDEL', `subs:${otherOf(who)}`, sub.endpoint]);
       return reply(res, 200, { ok: true });
     }
 

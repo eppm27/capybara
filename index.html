@@ -56,12 +56,6 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
   body{place-items:start center}
   .wrap{margin-top:max(16px,calc(env(safe-area-inset-top) + 10px))}
 }
-/* At the very bottom, out of the way: what to do about a lost phone. Only on an upright phone, since the
-   spring covers the whole screen on its side. */
-.foot{position:fixed;left:0;right:0;bottom:max(10px,env(safe-area-inset-bottom));margin:0;text-align:center}
-.foot .forget{min-height:0;padding:8px 12px;background:none;border:0;font:500 12px/1.3 Figtree,sans-serif;color:var(--soft);text-decoration:underline;text-underline-offset:2px}
-.foot[hidden],.wrap.full ~ .foot{display:none}
-@media not (orientation:portrait){.foot{display:none}}
 button{font:600 16px/1 Figtree,sans-serif;border:0;border-radius:999px;min-height:44px;padding:0 20px;cursor:pointer}
 button:active{transform:translateY(1px)}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
@@ -173,8 +167,6 @@ dialog:focus{outline:none}
     <svg class="grain" aria-hidden="true"><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" seed="3"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#grain)"/></svg>
   </div>
 </div>
-
-<p class="foot" id="foot" hidden><button type="button" class="forget" id="forget">Lost a phone? Sign out every phone</button></p>
 
 <dialog id="letter" aria-label="Love letter" tabindex="-1">
   <button type="button" id="letter-close" class="close" aria-label="Back to the spring"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -2466,7 +2458,7 @@ dialog:focus{outline:none}
     if ([502, 503, 504].includes(res.status) && !data.error) data.error = 'offline';
     if (!res.ok) {
       // The server no longer knows this phone: the next hold asks to join again.
-      if (data.error === 'device') { token = null; saved.set('token', null); showForget(); }
+      if (data.error === 'device') { token = null; saved.set('token', null); }
       throw Object.assign(new Error(data.error || `status ${res.status}`), { reason: data.error || 'offline' });
     }
     return data;
@@ -3407,35 +3399,7 @@ dialog:focus{outline:none}
     setTimeout(() => { wearDialog.style.pointerEvents = ''; }, 400);
   };
   document.getElementById('wear-done').addEventListener('click', () => wearDialog.close());
-  // A lost phone: every phone is signed out, this one too, and both join again with the code. It's at
-  // the foot of the page (on an upright phone), shown once this phone has joined, and asks for a
-  // second tap first, so it can't happen by accident.
-  const forgetFoot = document.getElementById('foot'), forgetButton = document.getElementById('forget'), FORGET_TEXT = forgetButton.textContent;
-  const showForget = () => { forgetFoot.hidden = !paired(); };
-  let forgetArmed = 0;
-  const disarm = () => { forgetArmed = 0; forgetButton.textContent = FORGET_TEXT; };
-  forgetButton.addEventListener('click', async () => {
-    if (Date.now() - forgetArmed > 5000) {
-      forgetArmed = Date.now();
-      forgetButton.textContent = 'Tap again to sign out every phone';
-      setTimeout(() => { if (forgetArmed && Date.now() - forgetArmed >= 5000) disarm(); }, 5100);
-      return;
-    }
-    forgetArmed = 0;
-    forgetButton.disabled = true;
-    try {
-      await api('forget');
-      token = null; saved.set('token', null);
-      disarm();
-      showForget();
-      openPair();
-      pairNote.textContent = 'Every phone is signed out. Join again with the code.';
-    } catch (err) {
-      forgetButton.textContent = err.reason === 'offline' ? 'No signal. Try again in a bit' : FORGET_TEXT;
-    } finally { forgetButton.disabled = false; }
-  });
   wearDialog.addEventListener('click', (e) => { if (e.target === wearDialog) wearDialog.close(); });
-  showForget();
 
   // Hats drawn side-on, standing upright with their bottom edge at y = 0: the party hat on the head on
   // a birthday or the anniversary, and in the picker the tall hats, which read best from the side.
@@ -5026,7 +4990,6 @@ dialog:focus{outline:none}
       const joined = await api('join', { who, pin });
       me = joined.who; token = joined.token;
       saved.set('me', me); saved.set('token', token); saved.set('pushKey', joined.key);
-      showForget();
       await asking;
       let push = 'unsupported';
       try { push = await syncPush(); } catch {}
