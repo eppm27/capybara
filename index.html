@@ -5023,19 +5023,26 @@ dialog:focus{outline:none}
       const ask = mine && !locationOff && !place() ? '<button type="button" class="ask" data-ask-place>Show my weather</button>' : '';
       return `<article class="card sky">${head}<p class="quiet">${dots}${why}</p>${ask}</article>`;
     }
-    // A forecast from yesterday: its "tomorrow" is today now, and there's no "now" to show.
-    let today = w.today, tomorrow = w.tomorrow, now = w.now;
-    if (!sameDay(w.at, Date.now())) { today = tomorrow; tomorrow = null; now = null; }
+    // A forecast from yesterday: its "tomorrow" is today now. Its reading of the temperature still
+    // counts for a couple of hours, midnight or not.
+    let today = w.today, tomorrow = w.tomorrow;
+    const now = w.now, hours = Math.floor((Date.now() - w.at) / 3600e3);
+    if (!sameDay(w.at, Date.now())) { today = tomorrow; tomorrow = null; }
     if (!today) return `<article class="card sky">${head}<p class="quiet">No weather from ${mine ? 'you' : name} lately</p></article>`;
     // At most one hint for each day, as a tag on that day's line; today's drops off once it's passed.
     const hourNow = hourAt(w, mine);
     const tag = (t) => (t ? `<span class="tag">${t}</span>` : '');
     const todayTag = tag(hintsFor(today, true, hourNow)[0]), tomorrowTag = tomorrow ? tag(hintsFor(tomorrow, false, hourNow)[0]) : '';
-    const shown = now && Number.isFinite(now.temp) ? now : { temp: today.max, code: today.code };
-    const hours = Math.floor((Date.now() - w.at) / 3600e3);
+    // The big number is only ever the temperature now, from a reading in the last two hours; without
+    // one, the picture stands alone and the day's high and low say the rest.
+    const live = now && Number.isFinite(now.temp) && hours < 2;
+    // From seven in the evening the day is mostly gone, so its line says how cold the night gets.
+    const evening = hourNow >= 19;
+    const low = today.night ?? tomorrow?.min ?? today.min;
+    const dayLine = evening ? `Tonight · low ${deg(low)}` : `${skyOf(today.code).word} · ${deg(today.max)} / ${deg(today.min)}`;
     return `<article class="card sky">${head}
-      <div class="now">${skyIcon(shown.code ?? today.code, shown.day === 0)}<span class="temp">${deg(shown.temp)}</span>${dots}</div>
-      <p class="range">${skyOf(today.code).word} · ${deg(today.max)} / ${deg(today.min)}${todayTag}</p>
+      <div class="now">${live ? skyIcon(now.code ?? today.code, now.day === 0) : skyIcon(today.code, evening)}${live ? `<span class="temp">${deg(now.temp)}</span>` : ''}${dots}</div>
+      <p class="range">${dayLine}${todayTag}</p>
       ${tomorrow ? `<p class="tmrw">Tomorrow ${skyIcon(tomorrow.code)} ${deg(tomorrow.max)} / ${deg(tomorrow.min)}${tomorrowTag}</p>` : ''}
       ${hours >= 2 ? `<p class="ago">${hours} hours ago</p>` : ''}
     </article>`;
@@ -5092,6 +5099,7 @@ dialog:focus{outline:none}
         rain: data.daily.precipitation_probability_max[i] ?? 0, uv: data.daily.uv_index_max[i] ?? 0,
         uvFrom, uvTo, uvPeak: uv.v ?? 0, uvHour: uv.h, rainFrom, rainTo, rainPeak: rain.v ?? 0,
         feels: feels.v, hotHour: feels.h, gust: gust.v, gustHour: gust.h === null ? null : Math.max(0, gust.h - 0.5), eve: part('temperature_2m')[21] ?? null,
+        night: (() => { const n = (hourly.temperature_2m || []).slice(i * 24 + 19, i * 24 + 31).filter(Number.isFinite); return n.length ? Math.min(...n) : null; })(),
       };
     };
     const p = place();
@@ -5246,7 +5254,11 @@ dialog:focus{outline:none}
     if (locationOff) { renderSkies(); return; }
     const askedAt = Number(saved.get('placeAsked') || 0);
     // Only asks the person once a day at most; once allowed, it just looks again now and then.
-    if ((state === 'granted' && (!p || Date.now() - p.at > 6 * 3600e3)) || (!p && Date.now() - askedAt > 864e5)) p = (await findPlace()) || p;
+    // Some iPhones can't say whether location is allowed; once it's been given, it's looked at again
+    // every six hours or so all the same, rather than staying wherever it was first found.
+    const old = p && Date.now() - p.at > 6 * 3600e3;
+    const allowed = state === 'granted' || (state === null && p && Date.now() - askedAt > 6 * 3600e3);
+    if ((allowed && (!p || old)) || (!p && Date.now() - askedAt > 864e5)) p = (await findPlace()) || p;
     if (!p) return;
     try {
       // Now, for the spring's own weather, and today and tomorrow for the card below it.

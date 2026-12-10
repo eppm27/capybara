@@ -61,7 +61,7 @@ const forecastDay = (d) => (d && typeof d === 'object'
     uvFrom: num(d.uvFrom, 0, 24), uvTo: num(d.uvTo, 0, 24), uvPeak: num(d.uvPeak, 0, 20), uvHour: num(d.uvHour, 0, 23),
     rainFrom: num(d.rainFrom, 0, 24), rainTo: num(d.rainTo, 0, 24), rainPeak: num(d.rainPeak, 0, 100),
     feels: num(d.feels, -60, 60), hotHour: num(d.hotHour, 0, 23), gust: num(d.gust, 0, 300), gustHour: num(d.gustHour, 0, 23),
-    eve: num(d.eve, -60, 60),
+    eve: num(d.eve, -60, 60), night: num(d.night, -60, 60),
   }
   : null);
 // How long an unread "thinking of you" waits to be seen when the app next opens.
