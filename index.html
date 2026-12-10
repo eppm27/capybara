@@ -1847,12 +1847,18 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     spinTo(pick);
   };
   // The other phone spun. If the spring is open and on screen here, it spins here too, there and then.
-  // Otherwise there's no replay later: the mandarin is simply resting with its leaf on the one picked.
+  // Otherwise there's no replay later: the mandarin is resting with its leaf on the one picked, and
+  // a few hearts rise from them, without a spin or a name tag.
   const seeSpin = (spin, live) => {
     if (spin.at) saved.set('seenSpin', String(spin.at));
     if (!PEOPLE.includes(spin.winner) || lucky.phase !== 'rest') return;
-    if (live) spinTo(Promise.resolve(spin.winner));
-    else { lucky.winner = spin.winner; lucky.angle = toward(spin.winner); if (reduce) draw(now()); }
+    if (live) { spinTo(Promise.resolve(spin.winner)); return; }
+    lucky.winner = spin.winner;
+    lucky.angle = toward(spin.winner);
+    const c = capyNamed(spin.winner), h = headPoint(c);
+    c.happy = 1;
+    for (let i = 0; i < 8; i++) hearts.push({ x: h.x + rand(-18, 18), y: h.y - 6, vx: rand(-16, 16), age: -i * 0.1, big: i % 2 === 0 });
+    if (reduce) draw(now());
   };
   const drawLucky = (t) => {
     const x = LUCKY.x, y = LUCKY.y + Math.sin(t * 0.5 + 1) * 2;
