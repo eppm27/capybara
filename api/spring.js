@@ -23,7 +23,7 @@ const COOL_SECONDS = 3;
 const SPIN_COOL_SECONDS = 3;
 // A mood lasts half a day unless it's changed or cleared.
 const MOOD_SECONDS = 60 * 60 * 12;
-const MOODS = ['sleepy', 'happy', 'missing', 'hungry'];
+const MOODS = ['sleepy', 'happy', 'missing', 'hungry', 'gym'];
 // An open spring checks in every half minute; a phone counts as here for a little longer than that.
 const HERE_SECONDS = 75;
 // A spin made with no signal is sent later with the pick already made; it must be recent.
