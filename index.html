@@ -1743,7 +1743,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       if (who && who !== me) { me = who; saved.set('me', me); }
       if (key) saved.set('pushKey', key);
       if (last && last.at > Number(saved.get('seen') || 0)) receiveLove(last.from, last.at);
-      if (spin && spin.by !== me && spin.at > Number(saved.get('seenSpin') || 0)) seeSpin(spin);
+      if (spin && spin.by !== me && spin.at > Number(saved.get('seenSpin') || 0)) seeSpin(spin, false);
     } catch (err) {
       if (err.reason === 'device') openPair();
     }
@@ -1751,7 +1751,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', (e) => {
       if (e.data && e.data.kind === 'love' && e.data.from !== me) receiveLove(e.data.from, e.data.at);
-      if (e.data && e.data.kind === 'spin' && e.data.by !== me) seeSpin(e.data);
+      if (e.data && e.data.kind === 'spin' && e.data.by !== me) seeSpin(e.data, document.visibilityState === 'visible');
     });
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkInbox(); });
@@ -1846,11 +1846,13 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       : Promise.resolve(local());
     spinTo(pick);
   };
-  // The other phone spun: play it here too, once.
-  const seeSpin = (spin) => {
+  // The other phone spun. If the spring is open and on screen here, it spins here too, there and then.
+  // Otherwise there's no replay later: the mandarin is simply resting with its leaf on the one picked.
+  const seeSpin = (spin, live) => {
     if (spin.at) saved.set('seenSpin', String(spin.at));
     if (!PEOPLE.includes(spin.winner) || lucky.phase !== 'rest') return;
-    spinTo(Promise.resolve(spin.winner));
+    if (live) spinTo(Promise.resolve(spin.winner));
+    else { lucky.winner = spin.winner; lucky.angle = toward(spin.winner); if (reduce) draw(now()); }
   };
   const drawLucky = (t) => {
     const x = LUCKY.x, y = LUCKY.y + Math.sin(t * 0.5 + 1) * 2;
