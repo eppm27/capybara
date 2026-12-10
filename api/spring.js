@@ -124,9 +124,9 @@ const TRIPS_SECONDS = 60;
 // Every pair of a city station and a home station, both ways, all asked for together.
 const CITY_SIDE = ['townhall', 'central', 'redfern', 'burwood'], HOME_SIDE = ['rhodes', 'sefton'];
 const ROUTES = CITY_SIDE.flatMap((c) => HOME_SIDE.flatMap((h) => [[c, h], [h, c]]));
-// Trains and the Metro only: no buses, coaches, ferries or light rail.
-const RAIL = { 1: 'train', 2: 'metro' };
-const NOT_RAIL = { excludedMeans: 'checkbox', exclMOT_4: '1', exclMOT_5: '1', exclMOT_7: '1', exclMOT_9: '1', exclMOT_11: '1' };
+// Trains, the Metro and buses; no coaches, ferries, light rail or school buses.
+const RAIL = { 1: 'train', 2: 'metro', 5: 'bus' };
+const NOT_RAIL = { excludedMeans: 'checkbox', exclMOT_4: '1', exclMOT_7: '1', exclMOT_9: '1', exclMOT_11: '1' };
 const tfnsw = async (route, params) => {
   const url = `${TFNSW}/${route}?${new URLSearchParams({ outputFormat: 'rapidJSON', coordOutputFormat: 'EPSG:4326', ...params })}`;
   const res = await fetch(url, { headers: { Authorization: `apikey ${env.TFNSW_API_KEY}` }, signal: AbortSignal.timeout(8000) });
@@ -178,7 +178,7 @@ const alertsOf = (legs) => [...new Set(legs.flatMap((l) => l.infos || [])
   .map((i) => plain(i.subtitle || i.title || i.content)).filter(Boolean)
   .map((t) => (t.length > 140 ? `${t.slice(0, 137)}…` : t)))].slice(0, 2);
 // Each journey, made small: when it leaves and arrives (live times where there are some), and each
-// ride in it, without the walking between them. A journey with any ride that isn't a train is left out.
+// ride in it, without the walking between them. A journey with any other kind of ride is left out.
 const journeyOf = (j) => {
   const rides = (j.legs || []).filter((l) => MODES[l.transportation?.product?.class]);
   if (!rides.length || rides.some((l) => !RAIL[l.transportation.product.class])) return null;
@@ -397,7 +397,7 @@ export default async function handler(req, res) {
     // The next few trains or buses from one of your stations to another.
     if (action === 'trips') {
       if (!env.TFNSW_API_KEY) return reply(res, 503, { error: 'no-key' });
-      const keys = ROUTES.map(([from, to]) => `trips4:${from}:${to}`);
+      const keys = ROUTES.map(([from, to]) => `trips5:${from}:${to}`);
       const kept = await redis(['MGET', ...keys]);
       const routes = {};
       ROUTES.forEach(([from, to], i) => { if (kept[0]?.[i]) routes[`${from}:${to}`] = JSON.parse(kept[0][i]); });
@@ -414,7 +414,7 @@ export default async function handler(req, res) {
             const saving = [];
             for (const f of found.filter(Boolean)) {
               routes[`${f[0]}:${f[1]}`] = f[2];
-              saving.push(['SET', `trips4:${f[0]}:${f[1]}`, JSON.stringify(f[2]), 'EX', TRIPS_SECONDS]);
+              saving.push(['SET', `trips5:${f[0]}:${f[1]}`, JSON.stringify(f[2]), 'EX', TRIPS_SECONDS]);
             }
             if (saving.length) await redis(...saving);
             if (i + 4 < missing.length) await new Promise((r) => setTimeout(r, Math.max(0, 1000 - (Date.now() - started))));

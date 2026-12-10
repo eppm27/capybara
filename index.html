@@ -86,7 +86,7 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
 .sky .tmrw svg{width:20px;height:20px}
 .sky .nudge{margin-top:9px;padding:7px 10px 8px;border-radius:12px;background:var(--mint);color:var(--mint-ink);font-size:12.5px;line-height:1.35}
 .sky .nudge b{display:block;margin-bottom:2px;font-size:11px;letter-spacing:.04em;text-transform:uppercase;opacity:.75}
-.sky .nudge p + p{margin-top:5px}
+.sky .nudge p + p{margin-top:3px}
 .sky .ago{margin-top:6px;font-size:11px;color:var(--soft)}
 .sky .ask{margin-top:10px;min-height:36px;padding:0 14px;font-size:13px;background:var(--pink);color:var(--pink-ink)}
 .trips .top{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -230,7 +230,7 @@ dialog:focus{outline:none}
 </div>
 
 <!-- Below the spring on an upright phone: the weather where you are, and trains between your places. -->
-<section class="below" aria-label="Weather and trains">
+<section class="below" aria-label="Weather, trains and buses">
   <div class="skies" id="skies"></div>
   <div class="card trips" id="trips"></div>
 </section>
@@ -4942,7 +4942,6 @@ dialog:focus{outline:none}
     if (!m && h === 12) return 'midday';
     return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}`;
   };
-  const uvWord = (v) => (v >= 11 ? 'extreme' : v >= 8 ? 'very high' : 'high');
   const hintsFor = (d, today, hourNow) => {
     if (!d) return [];
     if (d.uvPeak === undefined) { const old = nudgeFor(d); return old ? [old] : []; }
@@ -4950,30 +4949,24 @@ dialog:focus{outline:none}
     const ahead = (to) => !today || to === null || to === undefined || to > hourNow;
     const r0 = Math.round(d.rainFrom ?? -1), r1 = Math.round(d.rainTo ?? -1), rp = Math.round(d.rainPeak ?? 0);
     if (rp >= 40 && r1 > 0 && ahead(r1)) {
-      if (kind === 'storm') out.push(`Storms likely${today && r0 <= hourNow ? ' now' : ` from ${hourWord(r0)}`}, ${rp}% chance. Best to be inside by then.`);
-      else if (r1 - r0 >= 12) out.push(`Showers on and off all day, up to ${rp}%. Keep an umbrella in your bag.`);
-      else if (today && r0 <= hourNow) out.push(`Rain about until ${hourWord(r1)} (${rp}%). Keep the umbrella close.`);
-      else if (r0 >= 15) out.push(`Dry until ${hourWord(r0)}, then rain is likely (${rp}%). Take an umbrella for the trip home.`);
-      else out.push(`Rain likely ${hourWord(r0)}–${hourWord(r1)} (${rp}%). Pack an umbrella.`);
+      if (kind === 'storm') out.push(`Storms ${today && r0 <= hourNow ? 'now' : `from ${hourWord(r0)}`} (${rp}%) · stay in`);
+      else if (r1 - r0 >= 12) out.push(`Showers all day (${rp}%) · umbrella`);
+      else if (today && r0 <= hourNow) out.push(`Rain till ${hourWord(r1)} (${rp}%) · umbrella`);
+      else if (r0 >= 15) out.push(`Dry till ${hourWord(r0)}, then rain (${rp}%) · umbrella`);
+      else out.push(`Rain ${hourWord(r0)}–${hourWord(r1)} (${rp}%) · umbrella`);
     }
     // Sun protection the way the Bureau of Meteorology times it: whenever UV is 3 or more.
     const u0 = d.uvFrom ?? -1, u1 = d.uvTo ?? -1, up = Math.round(d.uvPeak ?? 0), uh = d.uvHour;
     if (up >= 3 && u1 > 0 && ahead(u1)) {
-      const window = `Sun protection ${hourWord(u0)}–${hourWord(u1)}`, peakAt = Number.isFinite(uh) ? ` around ${hourWord(uh)}` : '';
-      out.push(up >= 11 ? `${window}, UV peaks at ${up} (extreme)${peakAt}. Sunscreen and a hat, and stay in the shade in the middle of the day.`
-        : up >= 6 ? `${window}, UV peaks at ${up} (${uvWord(up)})${peakAt}. Sunscreen before you head out, and again at lunch.`
-        : `${window}, UV up to ${up}. Sunscreen if you're out for long.`);
+      out.push(`Sunscreen ${hourWord(u0)}–${hourWord(u1)} · UV ${up}${Number.isFinite(uh) ? ` at ${hourWord(uh)}` : ''}${up >= 11 ? ', find shade' : ''}`);
     }
     const f = Math.round(d.feels ?? -99), fh = d.hotHour;
-    if (f >= 30 && Number.isFinite(fh) && ahead(fh + 1)) {
-      out.push(f >= 35 ? `A scorcher: feels like ${f}° around ${hourWord(fh)}. Stay inside through the afternoon if you can.`
-        : `Feels like ${f}° around ${hourWord(fh)}. Drink plenty of water and find some shade.`);
-    }
+    if (f >= 30 && Number.isFinite(fh) && ahead(fh + 1)) out.push(`Feels ${f}° at ${hourWord(fh)} · ${f >= 35 ? 'stay cool' : 'drink water'}`);
     const g = Math.round(d.gust ?? 0);
-    if (g >= 45 && Number.isFinite(d.gustHour) && ahead(d.gustHour + 1)) out.push(`Gusts up to ${g} km/h around ${hourWord(d.gustHour)}. Hold onto your hat.`);
+    if (g >= 45 && Number.isFinite(d.gustHour) && ahead(d.gustHour + 1)) out.push(`Gusts ${g} km/h at ${hourWord(d.gustHour)}`);
     const eve = Math.round(d.eve ?? 99);
-    if (eve <= 16 && (d.max ?? eve) - eve >= 6 && ahead(22)) out.push(`Cools to ${eve}° by 9pm. Bring a layer for later.`);
-    if ((d.min ?? 99) <= 8 && !today) out.push(`Only ${Math.round(d.min)}° first thing. Rug up for the morning.`);
+    if (eve <= 16 && (d.max ?? eve) - eve >= 6 && ahead(22)) out.push(`${eve}° by 9pm · bring a layer`);
+    if ((d.min ?? 99) <= 8 && !today) out.push(`${Math.round(d.min)}° in the morning · rug up`);
     return out.slice(0, 3);
   };
   // The hour now where a forecast is from: this phone's own, or worked out from the other place's offset.
@@ -5106,10 +5099,10 @@ dialog:focus{outline:none}
     const froms = trip.back ? HOME_SIDE : CITY_SIDE, tos = trip.back ? CITY_SIDE : HOME_SIDE;
     let list = '';
     const soon = upcoming().slice(0, 3);
-    if (!paired()) list = '<p class="quiet">Join the spring to see trains</p>';
-    else if (tripsWhy === 'no-key') list = '<p class="quiet">Trains need setting up in Vercel first</p>';
+    if (!paired()) list = '<p class="quiet">Join the spring to see trips</p>';
+    else if (tripsWhy === 'no-key') list = '<p class="quiet">Trips need setting up in Vercel first</p>';
     else if (tripsWhy && !soon.length) list = `<p class="quiet">${tripsWhy === 'offline' ? 'No signal right now' : 'Can\u2019t reach Transport NSW right now'}</p>`;
-    else if (!routeTrips()) list = `<p class="quiet">${!allTrips || tripsBusy ? 'Looking up trains\u2026' : 'No trains found right now'}</p>`;
+    else if (!routeTrips()) list = `<p class="quiet">${!allTrips || tripsBusy ? 'Looking up trips\u2026' : 'No trips found right now'}</p>`;
     else if (!soon.length) list = '<p class="quiet">Nothing leaving soon</p>';
     else list = `<ul>${soon.map((j) => {
       const first = j.rides[0], changes = j.rides.length - 1;
@@ -5119,21 +5112,21 @@ dialog:focus{outline:none}
         : j.live ? '<span class="ontime">on time</span>' : '';
       const where = changes
         ? [`${changes} change${changes > 1 ? 's' : ''}`, status].filter(Boolean).join(' · ')
-        : [first.platform ? `Platform ${esc(first.platform)}` : '', first.towards ? `towards ${esc(first.towards)}` : '', status].filter(Boolean).join(' · ');
+        : [first.platform ? `${first.mode === 'bus' ? 'Stand' : 'Platform'} ${esc(first.platform)}` : '', first.towards ? `towards ${esc(first.towards)}` : '', status].filter(Boolean).join(' · ');
       // With a change, each ride in turn: which train (and which way it's heading), when and where to
       // get on, where to get off, and the time to make the change.
       const legs = changes ? `<ol class="legs">${j.rides.map((r, i) => {
         const prev = j.rides[i - 1];
         const gap = i && r.leaves && prev.arrives ? Math.max(0, Math.round((r.leaves - prev.arrives) / 60e3)) : null;
-        const change = i ? `<li class="change">Change at ${esc(r.from)}${prev.arrPlatform && r.platform ? ` · P${esc(prev.arrPlatform)} to P${esc(r.platform)}` : ''}${gap !== null ? ` · ${gap} min` : ''}</li>` : '';
-        return `${change}<li>${lineBadge(r)}<span>${r.leaves ? clock(r.leaves) : ''} ${esc(r.from)}${r.platform ? ` <em>P${esc(r.platform)}</em>` : ''} → ${r.arrives ? clock(r.arrives) : ''} ${esc(r.to || '')}${r.towards ? `<small>towards ${esc(r.towards)}</small>` : ''}</span></li>`;
+        const change = i ? `<li class="change">Change at ${esc(r.from)}${prev.arrPlatform && r.platform && prev.mode !== 'bus' && r.mode !== 'bus' ? ` · P${esc(prev.arrPlatform)} to P${esc(r.platform)}` : r.platform && r.mode === 'bus' ? ` · Stand ${esc(r.platform)}` : ''}${gap !== null ? ` · ${gap} min` : ''}</li>` : '';
+        return `${change}<li>${lineBadge(r)}<span>${r.leaves ? clock(r.leaves) : ''} ${esc(r.from)}${r.platform ? ` <em>${r.mode === 'bus' ? 'Stand ' : 'P'}${esc(r.platform)}</em>` : ''} → ${r.arrives ? clock(r.arrives) : ''} ${esc(r.to || '')}${r.towards ? `<small>towards ${esc(r.towards)}</small>` : ''}</span></li>`;
       }).join('')}</ol>` : '';
       const alerts = (j.alerts || []).map((t) => `<p class="alert">⚠ ${esc(t)}</p>`).join('');
       return `<li${j.cancelled ? ' class="off"' : ''}><div class="go"><span class="time">${clock(j.leaves)}</span><span class="in${minsUntil(j.leaves) <= 3 && !j.cancelled ? ' hurry' : ''}">${leavingIn(j.leaves)}</span></div>
         <div class="how"><p>${j.rides.map(lineBadge).join('')}<span class="arr">arrive ${clock(j.arrives)} · ${Math.max(1, Math.round((j.arrives - j.leaves) / 60e3))} min</span></p>
         <p class="where">${where}</p></div>${legs}${alerts}</li>`;
     }).join('')}</ul>`;
-    tripsBox.innerHTML = `<div class="top"><h2>Trains</h2><button type="button" class="swap" data-swap aria-label="Switch direction" title="Switch direction">⇄</button></div>
+    tripsBox.innerHTML = `<div class="top"><h2>Trains & buses</h2><button type="button" class="swap" data-swap aria-label="Switch direction" title="Switch direction">⇄</button></div>
       <div class="pick"><span>From</span><div>${chips(froms, trip.from, 'from')}</div></div>
       <div class="pick"><span>To</span><div>${chips(tos, trip.to, 'to')}</div></div>${list}`;
   };
