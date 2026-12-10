@@ -71,15 +71,26 @@ self.addEventListener('push', (event) => {
       ? `${message.from || 'Someone'} sent you a paper boat ⛵`
       : `${message.from || 'Someone'} is thinking of you 💕`;
   event.waitUntil((async () => {
-    // If the spring is open, it plays out there and then: hearts rise, the mandarin spins, or a boat sails in.
-    const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    for (const win of open) win.postMessage(message);
-    await self.registration.showNotification(title, {
+    // The notification first, straight away. An iPhone counts a push that doesn't show one in time as
+    // a silent push, and after a few of those it stops sending any until the app is opened again; and
+    // an app left in the background is frozen there, so waiting on it first could take too long.
+    const shown = self.registration.showNotification(title, {
       icon: 'icon-192.png',
       tag: kind,
       renotify: true,
       data: message,
     });
+    // If the spring is open, it plays out there too: hearts rise, the mandarin spins, or a boat sails
+    // in. It's only given a moment, and never holds the notification up.
+    const told = (async () => {
+      const open = await Promise.race([
+        self.clients.matchAll({ type: 'window', includeUncontrolled: true }),
+        new Promise((done) => setTimeout(() => done([]), 1500)),
+      ]);
+      for (const win of open) { try { win.postMessage(message); } catch {} }
+    })().catch(() => {});
+    await shown;
+    await told;
   })());
 });
 

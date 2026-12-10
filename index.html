@@ -2937,10 +2937,18 @@ dialog:focus{outline:none}
       if (e.data && e.data.kind === 'note' && e.data.from !== me) { lastLook = 0; checkInbox(); }
     });
   }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkInbox(); });
+  // Where to send notifications is checked on opening, and again on coming back to the app if it's
+  // been a while: a phone can drop it while the app sits in the background, and this signs it up again.
+  let pushSynced = 0;
+  const resyncPush = () => {
+    if (!paired() || Date.now() - pushSynced < 10 * 60e3) return;
+    pushSynced = Date.now();
+    syncPush().catch(() => {});
+  };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { checkInbox(); resyncPush(); } });
   if (paired()) {
     checkInbox();
-    syncPush().catch(() => {});
+    resyncPush();
   }
 
   // Sending: the held one's heart is carried up and out of the spring, off to the other phone.
