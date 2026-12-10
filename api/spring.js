@@ -124,6 +124,20 @@ const STATIONS = {
   burwood: 'Burwood Station', rhodes: 'Rhodes Station', sefton: 'Sefton Station',
 };
 const TRIPS_SECONDS = 60;
+// "On my way": the trip one of you is taking, shown to the other until a little after it gets in.
+const ONWAY_AFTER_MS = 20 * 60e3;
+const stationName = (k) => STATIONS[k].replace(/ Station$/, '');
+const onwayFrom = (t) => {
+  if (!t || typeof t !== 'object' || !STATIONS[t.from] || !STATIONS[t.to] || t.from === t.to) return null;
+  const leaves = Number(t.leaves), arrives = Number(t.arrives), now = Date.now();
+  if (!Number.isFinite(leaves) || !Number.isFinite(arrives) || arrives <= leaves || arrives - leaves > 3 * 3600e3) return null;
+  if (leaves < now - 2 * 3600e3 || leaves > now + 3 * 3600e3 || arrives < now - ONWAY_AFTER_MS) return null;
+  const lines = (Array.isArray(t.lines) ? t.lines : []).slice(0, 4).map((l) => ({
+    line: typeof l?.line === 'string' ? l.line.slice(0, 12) : '',
+    mode: ['train', 'metro', 'bus'].includes(l?.mode) ? l.mode : 'train',
+  }));
+  return { from: t.from, to: t.to, leaves: Math.round(leaves), arrives: Math.round(arrives), lines };
+};
 // Every pair of a city station and a home station, both ways, all asked for together.
 const CITY_SIDE = ['townhall', 'central', 'redfern', 'burwood'], HOME_SIDE = ['rhodes', 'sefton'];
 const ROUTES = CITY_SIDE.flatMap((c) => HOME_SIDE.flatMap((h) => [[c, h], [h, c]]));
@@ -385,11 +399,12 @@ export default async function handler(req, res) {
     // Called when the app opens and every half minute while it's on screen: it also marks this one as
     // here, and says whether the other one is too.
     if (action === 'inbox') {
-      const [, last, spin, jonny, ellis, otherHere, waiting, jonnyWears, ellisWears, news, jonnySky, ellisSky] = await redis(
+      const [, last, spin, jonny, ellis, otherHere, waiting, jonnyWears, ellisWears, news, jonnySky, ellisSky, jonnyWay, ellisWay] = await redis(
         ['SET', `here:${who}`, Date.now(), 'EX', HERE_SECONDS],
         ['GET', `last:${who}`], ['GET', 'spin:last'], ['GET', 'mood:Jonny'], ['GET', 'mood:Ellis'],
         ['GET', `here:${otherOf(who)}`], ['HGETALL', `notes:${who}`], ['GET', 'outfit:Jonny'], ['GET', 'outfit:Ellis'],
         ['GET', `news:${who}`], ['GET', 'weather:Jonny'], ['GET', 'weather:Ellis'],
+        ['GET', 'onway:Jonny'], ['GET', 'onway:Ellis'],
       );
       // Boats wait a month each to be read; older ones have sunk.
       const notes = [], sunk = [];
@@ -407,6 +422,7 @@ export default async function handler(req, res) {
         together: Boolean(otherHere),
         news: Number(news) || 0,
         weathers: { Jonny: jonnySky ? JSON.parse(jonnySky) : null, Ellis: ellisSky ? JSON.parse(ellisSky) : null },
+        onways: { Jonny: jonnyWay ? JSON.parse(jonnyWay) : null, Ellis: ellisWay ? JSON.parse(ellisWay) : null },
         notes,
         outfits: { Jonny: jonnyWears ? JSON.parse(jonnyWears) : {}, Ellis: ellisWears ? JSON.parse(ellisWears) : {} },
       });
@@ -501,6 +517,25 @@ export default async function handler(req, res) {
     if (action === 'refresh') {
       if (!env.TFNSW_API_KEY) return reply(res, 503, { error: 'no-key' });
       return tripsReply(res, await refreshTrips());
+    }
+
+    // On my way: the trip you're taking, which the other one sees (with a notification), until a
+    // little after it gets in. Sent again with no trip, it's taken back.
+    if (action === 'onway') {
+      const to = otherOf(who);
+      if (body.trip == null) {
+        // The other phone, if it's open, hears there's news and looks again.
+        await redis(['DEL', `onway:${who}`], ['INCR', `news:${to}`]);
+        return reply(res, 200, { ok: true, onway: null });
+      }
+      const way = onwayFrom(body.trip);
+      if (!way) return reply(res, 400, { error: 'onway' });
+      const onway = { ...way, at: Date.now() };
+      const keep = Math.max(60, Math.ceil((onway.arrives + ONWAY_AFTER_MS - Date.now()) / 1000));
+      await redis(['SET', `onway:${who}`, JSON.stringify(onway), 'EX', keep]);
+      const line = onway.lines.map((l) => l.line || (l.mode === 'bus' ? 'Bus' : '')).filter(Boolean).join(' → ');
+      await notify(to, { kind: 'onway', from: who, to: stationName(onway.to), line, arrives: onway.arrives }, 'onway', req.headers.host);
+      return reply(res, 200, { ok: true, onway });
     }
 
     // Your capybara's mood, which the other phone shows; an empty mood clears it.

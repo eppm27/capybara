@@ -58,15 +58,22 @@ const named = (name) => (PEOPLE.includes(name) ? name : null);
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { data = {}; }
-  const kind = ['spin', 'note'].includes(data.kind) ? data.kind : 'love';
+  const kind = ['spin', 'note', 'onway'].includes(data.kind) ? data.kind : 'love';
+  const short = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
   const message = kind === 'spin'
     ? { kind, by: named(data.by), winner: named(data.winner), at: data.at }
+    : kind === 'onway'
+      ? { kind, from: named(data.from), to: short(data.to, 20), line: short(data.line, 40), arrives: Number(data.arrives) || null }
     : kind === 'note'
       ? { kind, from: named(data.from), id: typeof data.id === 'string' ? data.id.slice(0, 40) : null, at: data.at }
       : { kind, from: named(data.from), at: data.at };
   // A note's words aren't sent here: they stay folded in the boat until it's tapped in the spring.
+  // When they'll get in, in Sydney time (where the trains are).
+  const clock = (ms) => new Date(ms).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', timeZone: 'Australia/Sydney' });
   const title = kind === 'spin'
     ? `The mandarin picked ${message.winner || 'one of you'} 🍊`
+    : kind === 'onway'
+      ? `${message.from || 'Someone'} is on the way 🚆`
     : kind === 'note'
       ? `${message.from || 'Someone'} sent you a paper boat ⛵`
       : `${message.from || 'Someone'} is thinking of you 💕`;
@@ -74,7 +81,11 @@ self.addEventListener('push', (event) => {
     // The notification first, straight away. An iPhone counts a push that doesn't show one in time as
     // a silent push, and after a few of those it stops sending any until the app is opened again; and
     // an app left in the background is frozen there, so waiting on it first could take too long.
+    const body = kind === 'onway' && message.arrives
+      ? [message.line, `at ${message.to || 'the station'} ${clock(message.arrives)}`].filter(Boolean).join(' · ')
+      : undefined;
     const shown = self.registration.showNotification(title, {
+      body,
       icon: 'icon-192.png',
       tag: kind,
       renotify: true,

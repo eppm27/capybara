@@ -107,7 +107,7 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
 .trips .chip{min-height:30px;padding:0 10px;background:transparent;color:var(--ink);font-size:12px;box-shadow:inset 0 0 0 1.5px var(--line)}
 .trips .chip[aria-pressed=true]{background:var(--pink);color:var(--pink-ink);box-shadow:none}
 .trips ul{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px}
-.trips li{display:grid;grid-template-columns:62px 1fr;gap:10px;align-items:center;padding:9px 11px;border-radius:16px;background:light-dark(#f8f4fb,#2f2638)}
+.trips li{display:grid;grid-template-columns:62px 1fr auto;gap:10px;align-items:center;padding:9px 11px;border-radius:16px;background:light-dark(#f8f4fb,#2f2638)}
 .trips .go{display:grid}
 .trips .time{font:600 18px/1.1 Fredoka,Figtree,sans-serif}
 .trips .in{font-size:11.5px;color:var(--soft)}
@@ -126,6 +126,24 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
 .trips .updated{margin-top:8px;font-size:11px;color:var(--soft)}
 .trips .ontime{color:light-dark(#2f8a5f,#8fe0b5);font-weight:600}
 .trips li.off .time{text-decoration:line-through;opacity:.55}
+.trips .omw{min-height:32px;padding:0 11px;background:var(--mint);color:var(--mint-ink);font-size:12px;white-space:nowrap}
+.trips .omw[aria-pressed=true]{background:var(--pink);color:var(--pink-ink)}
+.trips .omw:disabled{opacity:.55}
+/* On my way: the trip one of you is on, with when they get in and how far along they are. */
+.onways{display:grid;gap:12px}
+.onways[hidden]{display:none}
+.onway .who{display:flex;align-items:center;gap:7px;font:600 14px/1.2 Fredoka,Figtree,sans-serif}
+.onway .who i{width:10px;height:10px;border-radius:50%}
+.onway .eta{margin-top:8px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;font-size:13px}
+.onway .time{font:600 22px/1 Fredoka,Figtree,sans-serif}
+.onway .in{color:var(--soft);font-size:12.5px}
+.onway .bar{margin-top:9px;height:6px;border-radius:99px;background:var(--line);overflow:hidden}
+.onway .bar i{display:block;height:100%;border-radius:inherit;transition:width .6s ease}
+.onway .sub{margin-top:8px;display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:12px;color:var(--soft)}
+.onway .line{padding:1px 6px;border-radius:6px;color:#fff;font:700 11px/1.5 Figtree,sans-serif}
+.onway .late{color:light-dark(#c2416d,#ff9cbc);font-weight:600}
+.onway .who .more{margin-left:auto;font:500 12.5px/1.2 Figtree,sans-serif;color:var(--soft)}
+.onway .more{min-height:0;padding:0;background:none;box-shadow:none;color:inherit;font:inherit;text-decoration:underline dotted;text-underline-offset:3px}
 .trips .alert{grid-column:1 / -1;margin:0;padding:6px 9px;border-radius:10px;background:light-dark(#fff3d6,#3d3320);color:light-dark(#7a5400,#ffd88a);font-size:11.5px;line-height:1.35}
 button{font:600 16px/1 Figtree,sans-serif;border:0;border-radius:999px;min-height:44px;padding:0 20px;cursor:pointer}
 button:active{transform:translateY(1px)}
@@ -268,6 +286,7 @@ dialog:focus{outline:none}
 <section class="below" aria-label="Weather and transport">
   <div class="skies" id="skies"></div>
   <div class="card trips" id="trips"></div>
+  <div class="onways" id="onway" hidden></div>
 </section>
 
 <dialog id="letter" aria-label="Love letter" tabindex="-1">
@@ -2975,6 +2994,8 @@ dialog:focus{outline:none}
   };
   // Opening the app shows a heart that came while it was closed, once.
   let lastLook = 0, notesSeenOnce = false, news = null;
+  // Whichever trip each of you said you're on (see "On my way" with the trains).
+  let onways = { Jonny: null, Ellis: null };
   const checkInbox = async () => {
     if (!paired() || Date.now() - lastLook < 5000) return;
     lastLook = Date.now();
@@ -2983,6 +3004,7 @@ dialog:focus{outline:none}
       const { last, spin, who, key, moods: fresh, together: both, notes, outfits: dressed, news: count } = data;
       if (Number.isFinite(count)) news = count;
       if (data.weathers) { forecasts = data.weathers; renderSkies(); }
+      if (data.onways) { onways = data.onways; renderTrips(); }
       // The server has the last word on whose phone this is.
       if (who && who !== me) { me = who; saved.set('me', me); }
       flushOutbox();
@@ -3018,6 +3040,8 @@ dialog:focus{outline:none}
       if (e.data && e.data.kind === 'spin' && e.data.by !== me) seeSpin(e.data, document.visibilityState === 'visible');
       // A boat is on its way: fetch it, and it sails in.
       if (e.data && e.data.kind === 'note' && e.data.from !== me) { lastLook = 0; checkInbox(); }
+      // They're on their way: the inbox says which trip.
+      if (e.data && e.data.kind === 'onway' && e.data.from !== me) { lastLook = 0; checkInbox(); }
     });
   }
   // Where to send notifications is checked on opening, and again on coming back to the app if it's
@@ -5247,7 +5271,7 @@ dialog:focus{outline:none}
       const alerts = (j.alerts || []).map((t) => `<p class="alert">⚠ ${esc(t)}</p>`).join('');
       return `<li${j.cancelled ? ' class="off"' : ''}><div class="go"><span class="time">${clock(j.leaves)}</span><span class="in${minsUntil(j.leaves) <= 3 && !j.cancelled ? ' hurry' : ''}">${leavingIn(j.leaves)}</span></div>
         <div class="how"><p>${j.rides.map(lineBadge).join('')}<span class="arr">arrive ${clock(j.arrives)} · ${Math.max(1, Math.round((j.arrives - j.leaves) / 60e3))} min</span></p>
-        <p class="where">${where}</p></div>${legs}${alerts}</li>`;
+        <p class="where">${where}</p></div>${omwButton(j)}${legs}${alerts}</li>`;
     }).join('')}</ul>`;
     const next = soon[0];
     const nextLine = next
@@ -5262,7 +5286,80 @@ dialog:focus{outline:none}
       <div class="pick"><span>To</span><div>${chips(tos, trip.to, 'to')}</div></div>${list}${updated}` : head;
     // Only rebuilt when something on it has changed, so a finger or a screen reader keeps its place.
     if (html !== tripsShown) { tripsBox.innerHTML = html; tripsShown = html; }
+    renderOnway();
   };
+  // ---------- On my way ----------
+  // Tap a trip and the other one is told (with a notification) which train you're on and when you get
+  // in; both phones show it under the trains until a little after it arrives. Tap it again to take it back.
+  const ONWAY_AFTER = 20 * 60e3;
+  const onwayBox = document.getElementById('onway');
+  let omwBusy = false, omwSaid = '', onwayShown = '';
+  const sameTrip = (w, j, from = trip.from, to = trip.to) => w && w.from === from && w.to === to && Math.abs(w.leaves - j.leaves) < 3 * 60e3
+    && (w.lines?.[0]?.line || '') === (j.rides[0]?.line || '');
+  const omwButton = (j) => {
+    if (!paired() || j.cancelled || j.arrives < Date.now()) return '';
+    const on = sameTrip(onways[me], j);
+    return `<button type="button" class="omw" data-omw="${j.leaves}" aria-pressed="${on}"${omwBusy ? ' disabled' : ''}>${on ? 'On my way ✓' : 'On my way'}</button>`;
+  };
+  // The trip as it's running now: the latest times for it while it's still in the list, otherwise as it was sent.
+  const liveWay = (w) => {
+    const list = (allTrips && allTrips.routes[`${w.from}:${w.to}`]) || [];
+    const j = list.filter((x) => sameTrip(w, x, w.from, w.to)).sort((a, b) => Math.abs(a.leaves - w.leaves) - Math.abs(b.leaves - w.leaves))[0];
+    return j ? { leaves: j.leaves, arrives: j.arrives, late: j.late, cancelled: j.cancelled } : { leaves: w.leaves, arrives: w.arrives, late: 0, cancelled: false };
+  };
+  const wayCard = (name, w, mine) => {
+    const live = liveWay(w), now = Date.now();
+    const c = capyNamed(name), colour = c ? c.tag : 'var(--pink)';
+    const done = Math.max(0, Math.min(100, ((now - live.leaves) / Math.max(1, live.arrives - live.leaves)) * 100));
+    const m = minsUntil(live.arrives);
+    const arrived = !live.cancelled && m <= 0, ride = (w.lines || []).at(-1)?.mode || 'train';
+    const when = live.cancelled ? '<span class="late">Cancelled</span>' : arrived ? '' : `in ${m} min`;
+    const title = arrived ? `${mine ? 'Your' : `${esc(name)}’s`} ${ride} is in` : mine ? 'You’re on the way' : `${esc(name)} is on the way`;
+    const badges = (w.lines || []).map((l) => lineBadge(l)).join('');
+    const went = live.leaves > now ? `leaves ${clock(live.leaves)}` : `left ${clock(live.leaves)}`;
+    return `<article class="card onway">
+      <p class="who">${dot(name)}${title}${mine ? '<button type="button" class="more" data-omw-cancel>Cancel</button>' : ''}</p>
+      <p class="eta"><span class="time">${clock(live.arrives)}</span> at ${esc(STATION_NAMES[w.to])} <span class="in">${when}</span></p>
+      <div class="bar"><i style="width:${done.toFixed(1)}%;background:${colour}"></i></div>
+      <p class="sub">${badges} from ${esc(STATION_NAMES[w.from])} · ${went}${live.late ? ` · <span class="late">${live.late} min late</span>` : ''}</p>
+    </article>`;
+  };
+  const renderOnway = () => {
+    if (!onwayBox) return;
+    const other = me === 'Jonny' ? 'Ellis' : me === 'Ellis' ? 'Jonny' : null;
+    const showing = (w) => w && STATION_NAMES[w.from] && STATION_NAMES[w.to] && liveWay(w).arrives + ONWAY_AFTER > Date.now();
+    const html = !paired() ? '' : [
+      other && showing(onways[other]) ? wayCard(other, onways[other], false) : '',
+      showing(onways[me]) ? wayCard(me, onways[me], true) : '',
+      omwSaid ? `<p class="quiet">${omwSaid}</p>` : '',
+    ].join('');
+    if (html === onwayShown) return;
+    onwayShown = html;
+    onwayBox.innerHTML = html;
+    onwayBox.hidden = !html;
+  };
+  const sayOmw = (text) => { omwSaid = text; renderTrips(); setTimeout(() => { if (omwSaid === text) { omwSaid = ''; renderTrips(); } }, 5000); };
+  const goOnWay = async (j) => {
+    if (omwBusy) return;
+    const taking = !sameTrip(onways[me], j);
+    omwBusy = true; renderTrips();
+    try {
+      const data = await api('onway', {
+        trip: taking ? { from: trip.from, to: trip.to, leaves: j.leaves, arrives: j.arrives, lines: j.rides.map((r) => ({ line: r.line, mode: r.mode })) } : null,
+      });
+      onways = { ...onways, [me]: data.onway };
+    } catch (err) {
+      sayOmw(err.reason === 'offline' ? 'No signal, so that didn’t send' : 'That didn’t send, try again');
+    } finally { omwBusy = false; renderTrips(); }
+  };
+  const stopOnWay = async () => {
+    if (omwBusy) return;
+    omwBusy = true; renderTrips();
+    try { await api('onway', { trip: null }); onways = { ...onways, [me]: null }; }
+    catch (err) { sayOmw(err.reason === 'offline' ? 'No signal, so that didn’t send' : 'That didn’t send, try again'); }
+    finally { omwBusy = false; renderTrips(); }
+  };
+  onwayBox?.addEventListener('click', (e) => { if (e.target.closest('[data-omw-cancel]')) stopOnWay(); });
   const loadTrips = async () => {
     const age = allTrips ? Date.now() - allTrips.at : Infinity;
     const stale = age > TRIPS_STALE || (upcoming().length < 3 && age > 60e3);
@@ -5297,6 +5394,7 @@ dialog:focus{outline:none}
     if (!b || b.disabled) return;
     if (b.dataset.fold !== undefined) { tripsOpen = !tripsOpen; legsOpen = null; renderTrips(); return; }
     if (b.dataset.legs) { legsOpen = legsOpen === Number(b.dataset.legs) ? null : Number(b.dataset.legs); renderTrips(); return; }
+    if (b.dataset.omw) { const j = upcoming().find((x) => x.leaves === Number(b.dataset.omw)); if (j) goOnWay(j); return; }
     if (b.dataset.swap !== undefined) {
       // Going back the way you came: where you were going is where you're leaving from now.
       chooseTrip({ from: trip.to, to: trip.from, back: !trip.back });
