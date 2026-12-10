@@ -14,7 +14,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Jonny &amp; Ellis">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<!-- On an iPhone the home-screen app runs under the status bar, so the page's own colour shows behind
+     the time and battery instead of a separate white strip. Its text is always white. -->
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#fff5f2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#231b29" media="(prefers-color-scheme: dark)">
 <meta name="claude:search" content="A top-down hot spring where two capybaras named Jonny and Ellis soak together. Four spots around the spring are things to do together: tap the nap mat and they cuddle up and doze off, tap the cooking pot and they share a floating tray of soup and mandarin slices, tap the gym and they lift tiny dumbbells in sweatbands, tap the cushion of controllers and they play games side by side. A bamboo spout pours water in, mandarins can be dropped in the water or stacked on their heads and tidied into a basket, a little sign counts the days they've been together, the light follows the time of day with lanterns and fireflies at night, the seasons follow the Australian calendar with jacaranda in spring, frangipani in summer, falling leaves in autumn and snow in winter, and a letter on a lily pad opens a love card. A cute couple's gift.">
@@ -63,6 +65,14 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 #letter iframe{width:100%;height:100%;border:0;display:block}
 #letter .close{position:absolute;top:max(14px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));z-index:1;width:44px;padding:0;display:grid;place-items:center;
   color:var(--ink);background:var(--card);box-shadow:0 2px 10px rgba(60,30,50,.15)}
+/* In the light look, white status-bar text needs a soft shade behind it to be read. Only the iPhone
+   home-screen app draws under the status bar, so only it gets one. */
+@supports (-webkit-touch-callout:none){
+  @media (display-mode:standalone) and (prefers-color-scheme:light){
+    body::before{content:"";position:fixed;left:0;right:0;top:0;height:calc(env(safe-area-inset-top) + 18px);pointer-events:none;z-index:2;
+      background:linear-gradient(rgba(75,55,66,.42),rgba(75,55,66,.18) 70%,rgba(75,55,66,0))}
+  }
+}
 /* The letter comes up still: moving the frame that holds the folding card made it flicker on a phone. */
 
 /* Asked once per phone: which of the two it belongs to, and the 4-digit code. */
