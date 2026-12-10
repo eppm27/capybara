@@ -56,9 +56,10 @@ button:active{transform:translateY(1px)}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 
 
-/* On a phone held upright the spring turns on its side and fills the screen at 2:3. */
-.wrap.tall{width:min(calc(100vw - var(--gap) * 2),calc((100dvh - var(--gap) * 2) * 2 / 3))}
-.wrap.tall .pond{aspect-ratio:2/3}
+/* A phone on its side: the spring fills the whole screen, like a screensaver. The pond stays 3:2 in the
+   middle and more rocks carry on out to the edges, so nothing is cropped. */
+.wrap.full{position:fixed;inset:0;width:auto}
+.wrap.full .pond{width:100%;height:100%;aspect-ratio:auto;border-radius:0}
 .pond{position:relative;width:100%;aspect-ratio:3/2;border-radius:clamp(18px,3vw,34px);overflow:hidden;cursor:pointer;touch-action:manipulation;background:#8ccbbe}
 .pond canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .pond canvas.flat{background:radial-gradient(80% 80% at 50% 50%,#b3e2d8,#6eaea5)}
@@ -223,19 +224,16 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 {
   // Everything in the spring is laid out in a fixed 900 x 600 "pond space" and scaled to the screen.
   const VW = 900, VH = 600;
-  // On a phone held upright, the spring is shown turned on its side so it fills the screen. The pond
-  // itself stays 900 x 600 ("world"); only how it's shown turns. "View" space is the pond as seen on
-  // the screen (600 x 900 when upright): hearts, bubbles, name tags, rain and anything else that rises
-  // or falls live there, so up is always up the screen.
-  let VIEW = 0, VIEW_W = VW, VIEW_H = VH;
-  const toView = (p) => (VIEW ? { x: VH - p.y, y: p.x } : { x: p.x, y: p.y });
-  const toWorld = (v) => (VIEW ? { x: v.y, y: VH - v.x } : { x: v.x, y: v.y });
+  // "World" is the pond itself, 900 x 600. "View" is everything on screen: the same, except on a phone
+  // on its side, where the spring fills the screen and BAND more rocks run out past each side. Hearts,
+  // name tags, rain and anything else that floats over everything live in view space.
+  let BAND = 0, VIEW_W = VW, VIEW_H = VH;
+  const toView = (p) => ({ x: p.x + BAND, y: p.y });
+  const toWorld = (v) => ({ x: v.x - BAND, y: v.y });
   // A spot in view space, a little way from somewhere in the pond.
-  const viewAt = (p, dx = 0, dy = 0) => { const v = toView(p); return { x: v.x + dx, y: v.y + dy }; };
-  const worldTransform = (c, w, h) => { if (VIEW) c.setTransform(0, h / VW, -w / VH, 0, w, 0); else c.setTransform(w / VW, 0, 0, h / VH, 0, 0); };
+  const viewAt = (p, dx = 0, dy = 0) => ({ x: p.x + BAND + dx, y: p.y + dy });
+  const worldTransform = (c, w, h) => { const k = w / VIEW_W; c.setTransform(k, 0, 0, h / VIEW_H, BAND * k, 0); };
   const viewTransform = (c, w, h) => c.setTransform(w / VIEW_W, 0, 0, h / VIEW_H, 0, 0);
-  // Something that stands up (the sign, the wardrobe, the basket) turns back upright about its spot.
-  const upright = (c, x, y) => { if (VIEW) { c.translate(x, y); c.rotate(-VIEW); c.translate(-x, -y); } };
   const pond = document.getElementById('pond');
   const water = document.getElementById('water');
   const scene = document.getElementById('scene');
@@ -469,6 +467,21 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
         const t = d / len, rr = 32 + srnd() * 26, inset = rr * (0.12 + srnd() * 0.32);
         stones.push({ x: x0 + (x1 - x0) * t + nx * inset, y: y0 + (y1 - y0) * t + ny * inset, rx: rr * (1 + srnd() * 0.35), ry: rr * (0.78 + srnd() * 0.25), rot: srnd() * Math.PI, nx, ny, moss: srnd() < 0.45, flowers: srnd() < 0.35, tone: srnd() });
       }
+    }
+    // On a phone on its side, rocks fill the room either side of the pond too, under the ones at its edge.
+    if (BAND > 0) {
+      r.fillStyle = '#b4aab8';
+      r.fillRect(-BAND - 2, -2, BAND + 30, VH + 4); r.fillRect(VW - 28, -2, BAND + 30, VH + 4);
+      const more = [];
+      for (const [from, to] of [[-BAND - 30, 10], [VW - 10, VW + BAND + 30]]) {
+        for (let y = -20; y < VH + 40; y += 48) {
+          for (let x = from; x < to; x += 54) {
+            const rr = 32 + srnd() * 24;
+            more.push({ x: x + srnd() * 30, y: y + srnd() * 26, rx: rr * (1 + srnd() * 0.35), ry: rr * (0.78 + srnd() * 0.25), rot: srnd() * Math.PI, nx: 0, ny: 0, moss: srnd() < 0.14, flowers: srnd() < 0.16, tone: srnd() * 0.8 });
+          }
+        }
+      }
+      stones.unshift(...more);
     }
     for (const s of stones) {
       r.globalAlpha = 0.9;
@@ -1127,7 +1140,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       // A little dumbbell held overhead: it looks bigger as it comes up toward us, and its shadow falls further away.
       const sc = 0.78 + lift * 0.42, off = 4 + lift * 10;
       ctx.save();
-      ctx.rotate(-c.a - VIEW);
+      ctx.rotate(-c.a);
       softShadow(off, off * 1.3, 20 * sc, 20 * sc, 0.55);
       ctx.restore();
       ctx.save();
@@ -1157,18 +1170,18 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     const wear = activity === 'gym' && c.snug ? null : party ? 'party' : worn.head;
     if (wear === 'party') {
       ctx.save();
-      ctx.translate(-4, 0); ctx.rotate(-c.a - VIEW); ctx.translate(0, -5);
+      ctx.translate(-4, 0); ctx.rotate(-c.a); ctx.translate(0, -5);
       hatItem(wear, c.tag, t);
       ctx.restore();
     } else if (wear) {
       // Which way is up the screen, in the head's own frame, for the tall hats to lean.
-      hatUp = { x: -Math.sin(c.a + VIEW), y: -Math.cos(c.a + VIEW) };
+      hatUp = { x: -Math.sin(c.a), y: -Math.cos(c.a) };
       wornOnHead(wear, c.tag);
     }
     // The tower: each mandarin higher up sits closer to us, so it looks a little bigger, leans up the
     // screen whichever way the capybara faces (so every layer shows), and sways more.
     ctx.translate(-2, 0);
-    const up = { x: -Math.sin(c.a + VIEW), y: -Math.cos(c.a + VIEW) };
+    const up = { x: -Math.sin(c.a), y: -Math.cos(c.a) };
     c.stack.forEach((item, i) => {
       const level = i + 1, lift = 1 - item.drop;
       const sway = Math.sin(t * 1.8 + level * 0.8 + c.phase) * level * (c.toppleAt ? 2.6 : 1.3);
@@ -1473,7 +1486,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       if (lift > 0.96 && !c.atTop) {
         c.atTop = true;
         const h = headPoint(c);
-        for (let i = 0; i < 2; i++) { const a = c.a + VIEW + Math.PI + rand(-1.2, 1.2); sweat.push({ ...viewAt(h, 0, -(6)), vx: Math.cos(a) * rand(30, 50), vy: Math.sin(a) * rand(30, 50) - 30, age: 0 }); }
+        for (let i = 0; i < 2; i++) { const a = c.a + Math.PI + rand(-1.2, 1.2); sweat.push({ ...viewAt(h, 0, -(6)), vx: Math.cos(a) * rand(30, 50), vy: Math.sin(a) * rand(30, 50) - 30, age: 0 }); }
       } else if (lift < 0.5) {
         c.atTop = false;
       }
@@ -1778,7 +1791,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       gl.uniform2f(uRes, water.width, water.height);
       gl.uniform1f(uTime, t);
       const arr = new Float32Array(32);
-      ripples.forEach((r, i) => { const v = toView(r); arr.set([v.x / VIEW_W, v.y / VIEW_H, r.t, r.s], i * 4); });
+      ripples.forEach((r, i) => arr.set([r.x / VW, r.y / VH, r.t, r.s], i * 4));
       gl.uniform4fv(uRip, arr);
       gl.uniform3fv(uTint, light.tint);
       gl.uniform1f(uSun, light.sun);
@@ -1823,10 +1836,10 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     worldTransform(ctx, scene.width, scene.height);
     spoutWater(t);
     pot(t);
-    ctx.save(); upright(ctx, BASKET.x, BASKET.y); basket(t); ctx.restore();
-    ctx.save(); upright(ctx, SIGN.x, SIGN.y); drawSign(); ctx.restore();
+    basket(t);
+    drawSign();
     drawNotepad(t);
-    ctx.save(); upright(ctx, WARDROBE.x, WARDROBE.y); drawWardrobe(t); ctx.restore();
+    drawWardrobe(t);
     drawBunting(t);
     // Evening and night: a veil over everything already drawn, then lantern light and fireflies on top.
     const [vr, vg, vb, va] = light.veil;
@@ -1893,13 +1906,14 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   };
 
   // ---------- Size, input and the loop ----------
-  // Upright or sideways: decided by the screen, and changed whenever the phone turns.
+  // A phone on its side fills its screen; anything else shows the spring as a 3:2 card.
   const setShape = () => {
-    const tall = innerHeight > innerWidth * 1.15;
-    if (tall === Boolean(VIEW)) return;
-    pond.parentElement.classList.toggle('tall', tall);
-    VIEW = tall ? Math.PI / 2 : 0; VIEW_W = tall ? VH : VW; VIEW_H = tall ? VW : VH;
-    // Anything already rising or falling up the screen starts afresh the new way round.
+    const full = innerWidth > innerHeight && innerHeight <= 540 && innerWidth / innerHeight > 1.5;
+    pond.parentElement.classList.toggle('full', full);
+    const band = full ? Math.round((VH * innerWidth / innerHeight - VW) / 2) : 0;
+    if (band === BAND) return;
+    BAND = band; VIEW_W = VW + BAND * 2;
+    // Anything already floating over the spring starts afresh.
     for (const list of [hearts, zs, sweat, sparkles, pixels, falling, flights, rain, splashes, confetti]) list.length = 0;
     steam.forEach((_, i) => { steam[i] = newPuff(true); });
     picker = null;
@@ -1911,7 +1925,9 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     scene.width = Math.max(1, Math.round(r.width * dpr));
     scene.height = Math.max(1, Math.round(r.height * dpr));
     const gd = Math.min(1.5, dpr);
-    water.width = Math.max(1, Math.round(r.width * gd));
+    // The water itself is only the pond, between the rocks either side.
+    water.style.left = `${(BAND / VIEW_W) * 100}%`; water.style.width = `${(VW / VIEW_W) * 100}%`;
+    water.width = Math.max(1, Math.round(r.width * (VW / VIEW_W) * gd));
     water.height = Math.max(1, Math.round(r.height * gd));
     pondPerPx = VIEW_W / Math.max(1, r.width);
     if (gl) gl.viewport(0, 0, water.width, water.height);
@@ -4191,7 +4207,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     const { x, y } = cakeSpot(t);
     softShadow(x + 10, y + 12, 44, 38, 0.7);
     ctx.save();
-    ctx.translate(x, y); ctx.rotate(-VIEW);
+    ctx.translate(x, y);
     waterline(0, 36, 36, t, 1.9);
     const g = ctx.createRadialGradient(-8, -8, 4, 0, 0, 40);
     g.addColorStop(0, '#bfe6a4'); g.addColorStop(1, '#86c470');
@@ -4511,7 +4527,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     const body = capy ? null : bodyAt(p);
     if (capy) startHold(capy, e, p, t, false);
     else if (body) startHold(body, e, p, t, true);
-    else dropMandarin(clamp(p.x, 90, 810), clamp(p.y, 90, 510), t);
+    else if (p.x > -20 && p.x < VW + 20) dropMandarin(clamp(p.x, 90, 810), clamp(p.y, 90, 510), t);
     if (reduce) draw(t);
   });
   let lastTrail = 0;
