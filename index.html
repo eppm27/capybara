@@ -111,7 +111,14 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
 .trips ul.list{position:relative;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y proximity;scrollbar-width:none;border-radius:16px}
 .trips ul.list::-webkit-scrollbar{display:none}
 .trips ul.list > li{scroll-snap-align:start}
-.trips ul.list.more-below{-webkit-mask-image:linear-gradient(#000 calc(100% - 34px),transparent);mask-image:linear-gradient(#000 calc(100% - 34px),transparent)}
+.trips ul.list{--fa:0px;--fb:0px;-webkit-mask-image:linear-gradient(transparent,#000 var(--fa),#000 calc(100% - var(--fb)),transparent);mask-image:linear-gradient(transparent,#000 var(--fa),#000 calc(100% - var(--fb)),transparent)}
+/* Trips that have left: above "now", faded like a used ticket, still there to say you're on one. */
+.trips ul.list > li.gone{background:none;outline:1.5px dashed var(--line);outline-offset:-1.5px}
+.trips li.gone > .go,.trips li.gone > .how{opacity:.5}
+.trips li.gone .line{filter:saturate(.6)}
+.trips ul.list > li.now{display:flex;align-items:center;gap:8px;padding:0 2px;background:none;border-radius:0;scroll-snap-align:none;font:600 11.5px/1 Fredoka,Figtree,sans-serif;color:var(--pink-ink)}
+.trips li.now::before,.trips li.now::after{content:'';flex:1;border-top:2px dotted var(--pink)}
+.trips li.now span{padding:3px 9px;border-radius:99px;background:var(--pink)}
 .trips li{display:grid;grid-template-columns:62px 1fr auto;gap:10px;align-items:center;padding:9px 11px;border-radius:16px;background:light-dark(#f8f4fb,#2f2638)}
 .trips .go{display:grid}
 .trips .time{font:600 18px/1.1 Fredoka,Figtree,sans-serif}
@@ -5224,6 +5231,9 @@ dialog:focus{outline:none}
   let tripsOpen = false, legsOpen = null, tripsShown = '';
   const routeTrips = () => (allTrips && allTrips.routes[tripKey()]) || null;
   const upcoming = () => (routeTrips() || []).filter((j) => j.leaves > Date.now() - 30e3);
+  // The last few that have left (in the past three quarters of an hour), shown faded above "now".
+  const departed = () => (routeTrips() || []).filter((j) => j.leaves <= Date.now() - 30e3 && j.leaves > Date.now() - 45 * 60e3).slice(-4);
+  let listFor = '';
   const clock = (ms) => new Date(ms).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }).replace(/\s?[ap]m$/i, '');
   const minsUntil = (ms) => Math.round((ms - Date.now()) / 60e3);
   const leavingIn = (ms) => { const m = minsUntil(ms); return m <= 0 ? 'now' : m < 60 ? `in ${m} min` : `at ${clock(ms)}`; };
@@ -5255,10 +5265,11 @@ dialog:focus{outline:none}
     const old = allTrips && !quiet ? Math.floor((Date.now() - (allTrips.got?.[tripKey()] || allTrips.at)) / 60e3) : 0;
     const updated = old >= 6 ? `<p class="updated">Updated ${old < 60 ? `${old} min` : `${Math.floor(old / 60)} h`} ago</p>` : '';
     if (quiet) list = `<p class="quiet">${quiet}</p>`;
-    else list = `<ul class="list">${soon.map((j) => {
+    const gone = quiet ? [] : departed();
+    const row = (j, past) => {
       const first = j.rides[0], changes = j.rides.length - 1;
       // How it's running: cancelled, late, on time (only when it's tracked live), or just the timetable.
-      const status = j.cancelled ? '<span class="late">Cancelled</span>'
+      const status = j.cancelled ? '<span class="late">Cancelled</span>' : past ? ''
         : j.late ? `<span class="late">${j.late} min late</span>`
         : j.live ? '<span class="ontime">on time</span>' : '';
       const shut = changes && legsOpen !== j.leaves;
@@ -5273,11 +5284,14 @@ dialog:focus{outline:none}
         const change = i ? `<li class="change">Change at ${esc(r.from)}${prev.arrPlatform && r.platform && prev.mode !== 'bus' && r.mode !== 'bus' ? ` · P${esc(prev.arrPlatform)} to P${esc(r.platform)}` : r.platform && r.mode === 'bus' ? ` · Stand ${esc(r.platform)}` : ''}${gap !== null ? ` · ${gap} min${r.walk ? ` (${r.walk} min walk)` : ''}` : r.walk ? ` · ${r.walk} min walk` : ''}</li>` : '';
         return `${change}<li>${lineBadge(r)}<span>${r.leaves ? clock(r.leaves) : ''} ${esc(r.from)}${r.platform ? ` <em>${r.mode === 'bus' ? 'Stand ' : 'P'}${esc(r.platform)}</em>` : ''} → ${r.arrives ? clock(r.arrives) : ''} ${esc(r.to || '')}${r.towards ? `<small>towards ${esc(r.towards)}</small>` : ''}</span></li>`;
       }).join('')}</ol>` : '';
-      const alerts = (j.alerts || []).map((t) => `<p class="alert">⚠ ${esc(t)}</p>`).join('');
-      return `<li${j.cancelled ? ' class="off"' : ''}><div class="go"><span class="time">${clock(j.leaves)}</span><span class="in${minsUntil(j.leaves) <= 3 && !j.cancelled ? ' hurry' : ''}">${leavingIn(j.leaves)}</span></div>
+      const alerts = past ? '' : (j.alerts || []).map((t) => `<p class="alert">⚠ ${esc(t)}</p>`).join('');
+      const ago = -minsUntil(j.leaves), when = past ? (ago < 1 ? 'just left' : `${ago} min ago`) : leavingIn(j.leaves);
+      const cls = [past && 'gone', j.cancelled && 'off'].filter(Boolean).join(' ');
+      return `<li${cls ? ` class="${cls}"` : ''}><div class="go"><span class="time">${clock(j.leaves)}</span><span class="in${!past && minsUntil(j.leaves) <= 3 && !j.cancelled ? ' hurry' : ''}">${when}</span></div>
         <div class="how"><p>${j.rides.map(lineBadge).join('')}<span class="arr">arrive ${clock(j.arrives)} · ${Math.max(1, Math.round((j.arrives - j.leaves) / 60e3))} min</span></p>
         <p class="where">${where}</p></div>${omwButton(j)}${legs}${alerts}</li>`;
-    }).join('')}</ul>`;
+    };
+    if (!quiet) list = `<ul class="list">${gone.map((j) => row(j, true)).join('')}${gone.length ? '<li class="now" aria-hidden="true"><span>🍊 now</span></li>' : ''}${soon.map((j) => row(j, false)).join('')}</ul>`;
     const next = soon[0];
     const nextLine = next
       ? `${next.rides.map(lineBadge).join('')}<span>${clock(next.leaves)} · <span class="in${minsUntil(next.leaves) <= 3 && !next.cancelled ? ' hurry' : ''}">${leavingIn(next.leaves)}</span>${next.cancelled ? ' · <span class="late">Cancelled</span>' : next.late ? ` · <span class="late">${next.late} min late</span>` : ''}</span>`
@@ -5291,26 +5305,36 @@ dialog:focus{outline:none}
       <div class="pick"><span>To</span><div>${chips(tos, trip.to, 'to')}</div></div>${list}${updated}` : head;
     // Only rebuilt when something on it has changed, so a finger or a screen reader keeps its place
     // (and the list stays scrolled where it was).
+    // It opens at "now" (the trips gone by are a scroll up), and stays at now as trains leave,
+    // unless it's been scrolled somewhere else.
     if (html !== tripsShown) {
-      const was = tripsBox.querySelector('ul.list')?.scrollTop || 0;
+      const before = tripsBox.querySelector('ul.list');
+      const was = before ? before.scrollTop : 0;
+      const atNow = !before || listFor !== tripKey() || Math.abs(was - (windowTop(before)?.offsetTop || 0)) < 6;
       tripsBox.innerHTML = html; tripsShown = html;
       const ul = tripsBox.querySelector('ul.list');
-      if (ul) { sizeTripList(); ul.scrollTop = was; }
+      if (ul) { sizeTripList(); ul.scrollTop = atNow ? (windowTop(ul)?.offsetTop || 0) : was; listFor = tripKey(); sizeTripList(); }
     }
     sizeTripList();
     renderOnway();
   };
-  // Tall enough for the first three trips (however tall each is), and a fade at the bottom while
+  // The three rows it shows at first: from the next to leave (or fewer ahead, with some gone before).
+  const windowTop = (ul) => {
+    const rows = [...ul.children], next = ul.querySelector('li.now')?.nextElementSibling || rows[0];
+    return rows[Math.max(0, Math.min(rows.indexOf(next), rows.length - 3))];
+  };
+  // Tall enough for three trips (however tall each is), with a fade at the top or bottom while
   // there are more to scroll to.
   const sizeTripList = () => {
     const ul = tripsBox?.querySelector('ul.list');
     if (!ul) return;
-    const rows = ul.children, third = rows[Math.min(2, rows.length - 1)];
+    const rows = [...ul.children], top = windowTop(ul), last = rows[Math.min(rows.indexOf(top) + 2, rows.length - 1)];
     // Not measured while it can't be seen (nothing has a height then); it's sized when it shows.
-    if (!third || !third.offsetHeight) return;
-    const tall = rows.length > 3 ? `${third.offsetTop + third.offsetHeight}px` : '';
+    if (!top || !last.offsetHeight) return;
+    const tall = rows.length > 3 ? `${last.offsetTop + last.offsetHeight - top.offsetTop}px` : '';
     if (ul.style.maxHeight !== tall) ul.style.maxHeight = tall;
-    ul.classList.toggle('more-below', ul.scrollTop + ul.clientHeight < ul.scrollHeight - 4);
+    ul.style.setProperty('--fa', ul.scrollTop > 4 ? '26px' : '0px');
+    ul.style.setProperty('--fb', ul.scrollTop + ul.clientHeight < ul.scrollHeight - 4 ? '34px' : '0px');
   };
   tripsBox?.addEventListener('scroll', (e) => { if (e.target.matches?.('ul.list')) sizeTripList(); }, { capture: true, passive: true });
   if (tripsBox && 'ResizeObserver' in window) new ResizeObserver(() => sizeTripList()).observe(tripsBox);
@@ -5424,7 +5448,7 @@ dialog:focus{outline:none}
     if (!b || b.disabled) return;
     if (b.dataset.fold !== undefined) { tripsOpen = !tripsOpen; legsOpen = null; renderTrips(); if (tripsOpen) loadTrips(); return; }
     if (b.dataset.legs) { legsOpen = legsOpen === Number(b.dataset.legs) ? null : Number(b.dataset.legs); renderTrips(); return; }
-    if (b.dataset.omw) { const j = upcoming().find((x) => x.leaves === Number(b.dataset.omw)); if (j) goOnWay(j); return; }
+    if (b.dataset.omw) { const j = (routeTrips() || []).find((x) => x.leaves === Number(b.dataset.omw)); if (j) goOnWay(j); return; }
     if (b.dataset.swap !== undefined) {
       // Going back the way you came: where you were going is where you're leaving from now.
       chooseTrip({ from: trip.to, to: trip.from, back: !trip.back });

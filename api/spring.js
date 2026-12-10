@@ -207,6 +207,17 @@ const best = (list) => {
     && b.rides.length <= a.rides.length && (b.leaves > a.leaves || b.arrives < a.arrives));
   return all.filter((j) => !beaten(j)).sort((a, b) => a.leaves - b.leaves);
 };
+// Trips that have just left stay a while (as they were last seen), so the list can be scrolled back
+// to one you're already on.
+const PAST_KEEP_MS = 45 * 60e3, PAST_MOST = 4;
+const due = (j) => j.leaves - (j.late || 0) * 60e3;
+const withPast = (old, fresh) => {
+  const now = Date.now();
+  const past = (old || []).filter((j) => j.leaves <= now - 60e3 && j.leaves > now - PAST_KEEP_MS
+    // (A train that's now running late is still in the fresh list: matched by when it was due.)
+    && !fresh.some((f) => Math.abs(due(f) - due(j)) < 90e3 && f.rides[0]?.line === j.rides[0]?.line));
+  return [...past.slice(-PAST_MOST), ...fresh];
+};
 const tripsBetween = async (origin, destination) => {
   let trips = best(await planned(origin, destination, Date.now()));
   // The second ask is only a bonus: if it fails, the first six are still worth keeping.
@@ -330,7 +341,7 @@ const refreshTrips = async () => {
       if (late()) { why = why || 'slow'; break; }
       const started = Date.now();
       await Promise.all(order.slice(i, i + AT_ONCE).map(async ([from, to]) => {
-        try { routes[`${from}:${to}`] = await tripsBetween(ids[from], ids[to]); got[`${from}:${to}`] = Date.now(); fresh++; }
+        try { routes[`${from}:${to}`] = withPast(before.routes?.[`${from}:${to}`], await tripsBetween(ids[from], ids[to])); got[`${from}:${to}`] = Date.now(); fresh++; }
         catch (e) { console.error('trips', from, to, e.message); why = why || e.why || 'odd'; }
       }));
       if (i + AT_ONCE < order.length) await wait(Math.max(0, 1000 - (Date.now() - started)));
