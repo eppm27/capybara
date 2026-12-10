@@ -541,7 +541,9 @@ dialog:focus{outline:none}
   // on the spring hits); `at` is where they settle in the water beside it.
   const CORNERS = {
     nap: { prop: onLayout({ x: 92, y: 538 }), at: onLayout({ x: 250, y: 418 }), hit: 78 },
-    cook: { prop: onLayout({ x: 808, y: 540 }), at: onLayout({ x: 648, y: 384 }), hit: 72 },
+    // Far enough up from the lucky mandarin's lily pad that the seat nearer it is clear of the pad;
+    // closer, whoever sat there kept being nudged off it and never settled to eat.
+    cook: { prop: onLayout({ x: 808, y: 540 }), at: onLayout({ x: 676, y: 352 }), hit: 72 },
     gym: { prop: onLayout({ x: 800, y: 66 }), at: onLayout({ x: 684, y: 192 }), hit: 78 },
     game: { prop: onLayout({ x: 340, y: 552 }), at: onLayout({ x: 386, y: 408 }), hit: 72 },
   };
@@ -2016,7 +2018,7 @@ dialog:focus{outline:none}
       roundEndsAt = t + rand(5, 8);
     }
     if (activity === 'cook' && pair) trayAt = trayFrom(pair);
-    tray = clamp(tray + (activity === 'cook' && together ? dt * 0.8 : -dt * 1.5), 0, 1);
+    tray = clamp(tray + (activity === 'cook' && pair && capys.some((c) => c.snug) ? dt * 0.8 : -dt * 1.5), 0, 1);
     for (const sp of sparkles) { sp.age += dt; sp.x += sp.vx * dt; sp.y += sp.vy * dt; sp.vx *= 1 - dt * 3; sp.vy *= 1 - dt * 3; }
     sparkles = sparkles.filter((sp) => sp.age < 0.7);
     // The pot: steam rises all the time it's cooking, and from the soup on the tray once it's out.
@@ -4909,10 +4911,11 @@ dialog:focus{outline:none}
   // Small pastel pictures for each kind of weather.
   const CLOUD = (fill, y = 0) => `<path d="M10 ${26 + y}a7 7 0 0 1 1-13.9A9 9 0 0 1 28.5 10a7.5 7.5 0 1 1 2 15.9H10z" transform="translate(-1 ${y ? 0 : 1})" fill="${fill}" stroke="rgba(120,100,140,.4)" stroke-width="1.3"/>`;
   const SUN = (cx, cy, r) => `<g fill="#ffd36e">${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const a = (i * Math.PI) / 4; return `<circle cx="${(cx + Math.cos(a) * (r + 4.5)).toFixed(1)}" cy="${(cy + Math.sin(a) * (r + 4.5)).toFixed(1)}" r="1.8"/>`; }).join('')}<circle cx="${cx}" cy="${cy}" r="${r}" fill="#ffc94d"/></g>`;
-  const skyIcon = (code) => {
+  const MOON = (cx, cy, r) => `<path d="M${cx + r * 0.35} ${cy - r}a${r} ${r} 0 1 0 ${r * 0.65} ${r * 1.6}a${r * 0.8} ${r * 0.8} 0 0 1 -${r * 0.65} -${r * 1.6}z" fill="#ffe7a3" stroke="rgba(200,160,80,.35)" stroke-width="1"/>`;
+  const skyIcon = (code, night = false) => {
     const kind = skyOf(code).icon;
-    const inner = kind === 'sun' ? SUN(20, 20, 8)
-      : kind === 'part' ? SUN(14, 14, 6.5) + CLOUD('#fffaff')
+    const inner = kind === 'sun' ? (night ? MOON(20, 20, 10) : SUN(20, 20, 8))
+      : kind === 'part' ? (night ? MOON(15, 14, 7.5) : SUN(14, 14, 6.5)) + CLOUD('#fffaff')
       : kind === 'cloud' ? CLOUD('#f1eef6')
       : kind === 'fog' ? CLOUD('#f1eef6', -3) + '<path d="M8 30h22M12 35h18" stroke="#c9c2d6" stroke-width="2.4" stroke-linecap="round"/>'
       : kind === 'rain' ? CLOUD('#eef1f8', -4) + '<path d="M13 29l-2 5M20 29l-2 5M27 29l-2 5" stroke="#8cc4ee" stroke-width="2.4" stroke-linecap="round"/>'
@@ -4999,7 +5002,7 @@ dialog:focus{outline:none}
     const shown = now && Number.isFinite(now.temp) ? now : { temp: today.max, code: today.code };
     const hours = Math.floor((Date.now() - w.at) / 3600e3);
     return `<article class="card sky">${head}
-      <div class="now">${skyIcon(shown.code ?? today.code)}<span class="temp">${deg(shown.temp)}</span>${dots}</div>
+      <div class="now">${skyIcon(shown.code ?? today.code, shown.day === 0)}<span class="temp">${deg(shown.temp)}</span>${dots}</div>
       <p class="range">${skyOf(today.code).word} · ${deg(today.max)} / ${deg(today.min)}${todayTag}</p>
       ${tomorrow ? `<p class="tmrw">Tomorrow ${skyIcon(tomorrow.code)} ${deg(tomorrow.max)} / ${deg(tomorrow.min)}${tomorrowTag}</p>` : ''}
       ${hours >= 2 ? `<p class="ago">${hours} hours ago</p>` : ''}
@@ -5060,7 +5063,7 @@ dialog:focus{outline:none}
       };
     };
     const p = place();
-    myForecast = { now: { temp: data.current.temperature_2m, code: data.current.weather_code }, today: day(0), tomorrow: day(1), off: data.utc_offset_seconds,
+    myForecast = { now: { temp: data.current.temperature_2m, code: data.current.weather_code, day: data.current.is_day }, today: day(0), tomorrow: day(1), off: data.utc_offset_seconds,
       area: p ? { lat: Math.round(p.lat * 2) / 2, lon: Math.round(p.lon * 2) / 2 } : null, at: Date.now() };
     saved.set('forecast', JSON.stringify(myForecast));
     renderSkies();
@@ -5185,6 +5188,7 @@ dialog:focus{outline:none}
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') loadTrips(); });
   // Midnight moves "today" along, so the weather is drawn afresh every so often.
   setInterval(() => { if (document.visibilityState === 'visible') renderSkies(); }, 10 * 60 * 1000);
+  let weatherAt = 0;
   const checkWeather = async () => {
     if (WEATHER_KINDS.includes(weatherAsked)) { weather = { kind: weatherAsked, strength: 1 }; goalLight = targetLight(); return; }
     let p = place(), state = null;
@@ -5197,10 +5201,11 @@ dialog:focus{outline:none}
     if (!p) return;
     try {
       // Now, for the spring's own weather, and today and tomorrow for the card below it.
-      const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=weather_code,temperature_2m`
+      const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=weather_code,temperature_2m,is_day`
         + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max'
         + '&hourly=temperature_2m,apparent_temperature,precipitation_probability,uv_index,wind_gusts_10m&timezone=auto&forecast_days=2');
       const data = await res.json(), cur = data.current, code = cur.weather_code;
+      weatherAt = Date.now();
       if (data.daily) takeForecast(data);
       if (tempAsked === null && Number.isFinite(cur.temperature_2m)) airTemp = cur.temperature_2m;
       weather = weatherOf(code);
@@ -5499,6 +5504,8 @@ dialog:focus{outline:none}
     checkInbox();
     renderSkies();
     loadTrips();
+    // The phone keeps an app asleep in the background, timers and all: look at the sky again if it's been a while.
+    if (Date.now() - weatherAt > 10 * 60e3) checkWeather();
   };
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') { hiddenAt = performance.now(); return; }

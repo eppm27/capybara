@@ -450,7 +450,7 @@ export default async function handler(req, res) {
       if (!today || today.code === null || today.max === null) return reply(res, 400, { error: 'weather' });
       const half = (v, lim) => { const n = num(v, -lim, lim); return n === null ? null : Math.round(n * 2) / 2; };
       const area = w.area && typeof w.area === 'object' ? { lat: half(w.area.lat, 90), lon: half(w.area.lon, 180) } : null;
-      const sky = { now: { temp: num(w.now?.temp, -60, 60), code: num(w.now?.code, 0, 99) }, today, tomorrow, off: num(w.off, -50400, 50400),
+      const sky = { now: { temp: num(w.now?.temp, -60, 60), code: num(w.now?.code, 0, 99), day: num(w.now?.day, 0, 1) }, today, tomorrow, off: num(w.off, -50400, 50400),
         area: area && area.lat !== null && area.lon !== null ? area : null, at: Date.now() };
       await redis(['SET', `weather:${who}`, JSON.stringify(sky), 'EX', WEATHER_SECONDS]);
       return reply(res, 200, { ok: true });
