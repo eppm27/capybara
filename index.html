@@ -97,7 +97,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 <div class="wrap">
   <div class="pond" id="pond">
     <canvas id="water" aria-hidden="true"></canvas>
-    <canvas id="scene" role="img" aria-label="Jonny and Ellis soaking in a hot spring. Tap the water to drop a mandarin, the basket to tidy them away, the nap mat, cooking pot, little gym or game cushion around the edge, the sign counting your days together, or the letter on the lily pad. Hold Jonny or Ellis to send a heart to the other's phone"></canvas>
+    <canvas id="scene" role="img" aria-label="Jonny and Ellis soaking in a hot spring. Tap the water to drop a mandarin, the basket to tidy them away, the nap mat, cooking pot, little gym or game cushion around the edge, the sign counting your days together, or the letter on the lily pad. Hold the other one's capybara to send them a heart on their phone"></canvas>
     <svg class="grain" aria-hidden="true"><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" seed="3"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#grain)"/></svg>
   </div>
 </div>
@@ -534,8 +534,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 
   // ---------- Jonny, Ellis and the things floating around them ----------
   const capys = [
-    { name: 'Jonny', tag: '#d6c8ff', tagInk: '#3d2f6b', x: 350, y: 320, a: 0.15, k: 1.6, eyes: 'closed', phase: 0.3, vx: 0, vy: 0, goal: null, wander: null, nextWander: 0, happy: 0, stack: [], squish: 0, toppleAt: 0, snug: false, zAt: 0, tagUntil: 0 },
-    { name: 'Ellis', tag: '#ffc2d5', tagInk: '#5a1d39', x: 560, y: 290, a: Math.PI - 0.2, k: 1.4, eyes: 'open', phase: 2.1, vx: 0, vy: 0, goal: null, wander: null, nextWander: 0, happy: 0, stack: [], squish: 0, toppleAt: 0, snug: false, zAt: 1.1, tagUntil: 0 },
+    { name: 'Jonny', tag: '#d6c8ff', tagInk: '#3d2f6b', x: 350, y: 320, a: 0.15, k: 1.6, eyes: 'closed', phase: 0.3, vx: 0, vy: 0, goal: null, wander: null, nextWander: 0, happy: 0, stack: [], squish: 0, wiggle: 0, toppleAt: 0, snug: false, zAt: 0, tagUntil: 0 },
+    { name: 'Ellis', tag: '#ffc2d5', tagInk: '#5a1d39', x: 560, y: 290, a: Math.PI - 0.2, k: 1.4, eyes: 'open', phase: 2.1, vx: 0, vy: 0, goal: null, wander: null, nextWander: 0, happy: 0, stack: [], squish: 0, wiggle: 0, toppleAt: 0, snug: false, zAt: 1.1, tagUntil: 0 },
   ];
   const MAX_STACK = 3;
   // Once nobody has dropped a mandarin for this long, the two drift together and cuddle.
@@ -843,6 +843,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     if (gaming) { ctx.translate(0, gameLean(t) * 3.5); ctx.rotate(gameLean(t) * 0.07); }
     // At the gym the head pushes up out of the water with every lift.
     const lift = activity === 'gym' && c.snug ? repLift(c, t) : 0;
+    // Held by their own phone: a happy little shake of the head.
+    if (c.wiggle > 0) ctx.rotate(Math.sin(c.wiggle * Math.PI * 6) * 0.13 * c.wiggle);
     const boing = Math.sin(c.squish * Math.PI) * 0.08;
     // Asleep, each breathes slowly in and out.
     const breath = activity === 'nap' && c.snug ? Math.sin(t * 1.4 + c.phase) * 0.025 : 0;
@@ -1184,6 +1186,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       c.a += angleTo(c.a, face) * Math.min(1, dt * 1.2);
       c.happy = Math.max(0, c.happy - dt * 0.4);
       c.squish = Math.max(0, c.squish - dt * 3);
+      c.wiggle = Math.max(0, c.wiggle - dt * 1.1);
       for (const item of c.stack) {
         if (item.drop < 1) item.drop = Math.min(1, item.drop + dt / 0.35);
         if (item.drop >= 1 && !item.landed) landOnHead(c, item, t);
@@ -1754,12 +1757,13 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     });
   };
 
-  // Holding: a heart above their head fills up, and once it's full the heart is sent.
+  // Holding the other one: a heart above their head fills up, and once it's full the heart is sent.
+  // Holding your own capybara sends nothing; they give a happy little wiggle instead.
   // A quick tap still stacks a mandarin on their head, as it always has.
   const HOLD_SECONDS = 0.6;
   let hold = null;
   const holdHeart = (t) => {
-    if (!hold || hold.done) return;
+    if (!hold || hold.done || (paired() && hold.capy.name === me)) return;
     const held = t - hold.start;
     if (held < 0.12) return;
     const fill = Math.min(1, (held - 0.12) / (HOLD_SECONDS - 0.12));
@@ -1783,7 +1787,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       if (hold !== mine) return;
       mine.done = true;
       if (navigator.vibrate) navigator.vibrate(20);
-      if (paired()) sendLove(capy);
+      if (paired() && capy.name === me) { capy.wiggle = 1; capy.happy = 1; }
+      else if (paired()) sendLove(capy);
       else if (reduce) draw(now());
     }, HOLD_SECONDS * 1000);
   };
