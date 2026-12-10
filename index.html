@@ -51,6 +51,17 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
 /* The spring is the whole page: as big as the screen allows at 3:2, clear of notches and rounded corners. */
 .wrap{--gap:max(10px,env(safe-area-inset-top),env(safe-area-inset-bottom),env(safe-area-inset-left),env(safe-area-inset-right));
   width:min(calc(100vw - var(--gap) * 2),calc((100dvh - var(--gap) * 2) * 1.5))}
+/* An upright phone: the spring sits at the top, leaving the room below it free. */
+@media (orientation:portrait){
+  body{place-items:start center}
+  .wrap{margin-top:max(16px,calc(env(safe-area-inset-top) + 10px))}
+}
+/* At the very bottom, out of the way: what to do about a lost phone. Only on an upright phone, since the
+   spring covers the whole screen on its side. */
+.foot{position:fixed;left:0;right:0;bottom:max(10px,env(safe-area-inset-bottom));margin:0;text-align:center}
+.foot .forget{min-height:0;padding:8px 12px;background:none;border:0;font:500 12px/1.3 Figtree,sans-serif;color:var(--soft);text-decoration:underline;text-underline-offset:2px}
+.foot[hidden],.wrap.full ~ .foot{display:none}
+@media not (orientation:portrait){.foot{display:none}}
 button{font:600 16px/1 Figtree,sans-serif;border:0;border-radius:999px;min-height:44px;padding:0 20px;cursor:pointer}
 button:active{transform:translateY(1px)}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
@@ -152,18 +163,18 @@ dialog:focus{outline:none}
 #wear .item canvas{width:86%;height:86%;pointer-events:none}
 #wear .row{margin-top:14px;display:flex;justify-content:center}
 #wear .go{background:var(--pink);color:var(--pink-ink);min-width:110px}
-#wear .forget{display:block;margin:10px auto 0;min-height:0;padding:6px 10px;background:none;border:0;box-shadow:none;font:500 12px/1.3 Figtree,sans-serif;color:var(--soft);text-decoration:underline;text-underline-offset:2px}
-#wear .forget[hidden]{display:none}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="pond" id="pond">
     <canvas id="water" aria-hidden="true"></canvas>
-    <canvas id="scene" role="img" aria-label="Jonny and Ellis soaking in a hot spring. Tap the water to drop a mandarin, the basket to tidy them away, the nap mat, cooking pot, little gym or game cushion around the edge, the sign counting your days together, or the letter on the lily pad. Hold the other one's capybara to send them a heart on their phone. Tap the mandarin on the lily pad near the bottom and it spins to pick one of you. Hold your own capybara to pick a mood the other phone sees. Late at night with both of you here, they curl up on the nap mat among fireflies. Tap the paper boat on the rocks at the top to send a note; notes from the other one float in as paper boats to tap and read. The wardrobe on the left dresses your capybara up. When the other one opens the spring, their capybara gives a splash. Rain and snow follow the real weather, and birthdays and the anniversary bring party hats, confetti and a cake"></canvas>
+    <canvas id="scene" role="img" aria-label="Jonny and Ellis soaking in a hot spring. Tap the water to drop a mandarin, the basket to tidy them away, the nap mat, cooking pot, little gym or game cushion around the edge, the sign counting your days together, or the letter on the lily pad. Hold the other one's capybara to send them a heart on their phone. Tap the mandarin on the lily pad near the bottom and it spins to pick one of you. Hold your own capybara to pick a mood the other phone sees. Late at night with both of you here, they curl up on the nap mat among fireflies. Tap the paper boat on the rocks at the top to send a note; notes from the other one float in as paper boats to tap and read. The wardrobe on the left dresses your capybara up. When the other one opens the spring, their capybara gives a splash. Rain and snow follow the real weather, and birthdays and the anniversary each month bring party hats, confetti and a cake"></canvas>
     <svg class="grain" aria-hidden="true"><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" seed="3"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#grain)"/></svg>
   </div>
 </div>
+
+<p class="foot" id="foot" hidden><button type="button" class="forget" id="forget">Lost a phone? Sign out every phone</button></p>
 
 <dialog id="letter" aria-label="Love letter" tabindex="-1">
   <button type="button" id="letter-close" class="close" aria-label="Back to the spring"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -202,7 +213,6 @@ dialog:focus{outline:none}
   <h2 id="wear-title">Wardrobe</h2>
   <div id="wear-rows"></div>
   <div class="row"><button type="button" class="go" id="wear-done">Done</button></div>
-  <button type="button" class="forget" id="wear-forget">Lost a phone? Sign out every phone</button>
 </dialog>
 
 <dialog id="read" aria-labelledby="read-from" tabindex="-1">
@@ -249,7 +259,7 @@ dialog:focus{outline:none}
   const worldTransform = (c, w, h) => c.setTransform(w / VW, 0, 0, h / VH, 0, 0);
   const viewTransform = worldTransform;
   const pond = document.getElementById('pond');
-  const water = document.getElementById('water');
+  let water = document.getElementById('water');
   const scene = document.getElementById('scene');
   let ctx = scene.getContext('2d');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -348,49 +358,73 @@ dialog:focus{outline:none}
       gl_FragColor=vec4(col,1.);
     }`;
 
-  let gl = null, uRes, uTime, uRip, uTint, uSun, flatDim = '';
-  try {
-    gl = water.getContext('webgl', { antialias: false });
-    if (!gl) throw new Error('WebGL is not available');
-    const compile = (type, src) => {
-      const s = gl.createShader(type);
-      gl.shaderSource(s, src);
-      gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || 'shader failed');
-      return s;
-    };
-    const prog = gl.createProgram();
-    gl.attachShader(prog, compile(gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}'));
-    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG));
-    gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog) || 'link failed');
-    gl.useProgram(prog);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    const loc = gl.getAttribLocation(prog, 'p');
-    gl.enableVertexAttribArray(loc);
-    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    uRes = gl.getUniformLocation(prog, 'uRes');
-    uTime = gl.getUniformLocation(prog, 'uTime');
-    uRip = gl.getUniformLocation(prog, 'uRip');
-    uTint = gl.getUniformLocation(prog, 'uTint');
-    uSun = gl.getUniformLocation(prog, 'uSun');
-  } catch (err) {
-    // A plain painted floor stands in when the GPU can't draw the water.
-    console.warn('Hot spring water shader unavailable:', err);
-    gl = null;
-    water.classList.add('flat');
-  }
+  let gl = null, uRes, uTime, uRip, uTint, uSun, flatDim = '', waterTried = false, waterNever = false;
+  // Sets the water up on the GPU, or a plain painted floor when it can't be.
+  const setupWater = () => {
+    const first = !waterTried;
+    waterTried = true;
+    try {
+      gl = water.getContext('webgl', { antialias: false });
+      if (!gl) throw new Error('WebGL is not available');
+      if (gl.isContextLost()) throw new Error('the GPU is busy');
+      const compile = (type, src) => {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, src);
+        gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || 'shader failed');
+        return s;
+      };
+      const prog = gl.createProgram();
+      gl.attachShader(prog, compile(gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}'));
+      gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG));
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog) || 'link failed');
+      gl.useProgram(prog);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      const loc = gl.getAttribLocation(prog, 'p');
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+      uRes = gl.getUniformLocation(prog, 'uRes');
+      uTime = gl.getUniformLocation(prog, 'uTime');
+      uRip = gl.getUniformLocation(prog, 'uRip');
+      uTint = gl.getUniformLocation(prog, 'uTint');
+      uSun = gl.getUniformLocation(prog, 'uSun');
+      water.classList.remove('flat');
+      water.style.filter = flatDim = '';
+    } catch (err) {
+      // A plain painted floor stands in when the GPU can't draw the water.
+      // Not there from the start means this phone has no GPU water at all.
+      if (first) { console.warn('Hot spring water shader unavailable:', err); waterNever = true; }
+      gl = null;
+      water.classList.add('flat');
+    }
+  };
+  // A phone takes the GPU back from an app left unseen for a while, which wipes the water. The painted
+  // floor stands in until the phone hands it back, and then the water is set up again (wakeUp, further
+  // down, starts on a new one if it never is).
+  const watchWater = () => {
+    water.addEventListener('webglcontextlost', (e) => { e.preventDefault(); gl = null; water.classList.add('flat'); });
+    water.addEventListener('webglcontextrestored', () => { setupWater(); if (gl) gl.viewport(0, 0, water.width, water.height); });
+  };
+  setupWater();
+  watchWater();
 
   // ---------- Pre-drawn soft shapes ----------
+  // Each is kept with how to paint it again, since a phone can wipe them while the app sits unseen.
+  const sprites = [];
   const sprite = (size, stops) => {
     const c = document.createElement('canvas');
-    c.width = c.height = size;
-    const g = c.getContext('2d');
-    const grad = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-    stops.forEach(([o, col]) => grad.addColorStop(o, col));
-    g.fillStyle = grad;
-    g.fillRect(0, 0, size, size);
+    const paint = () => {
+      c.width = c.height = size;
+      const g = c.getContext('2d');
+      const grad = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+      stops.forEach(([o, col]) => grad.addColorStop(o, col));
+      g.fillStyle = grad;
+      g.fillRect(0, 0, size, size);
+    };
+    paint();
+    sprites.push(paint);
     return c;
   };
   const shadowSprite = sprite(128, [[0, 'rgba(40,40,70,.36)'], [.55, 'rgba(40,40,70,.17)'], [1, 'rgba(40,40,70,0)']]);
@@ -2394,7 +2428,7 @@ dialog:focus{outline:none}
     if ([502, 503, 504].includes(res.status) && !data.error) data.error = 'offline';
     if (!res.ok) {
       // The server no longer knows this phone: the next hold asks to join again.
-      if (data.error === 'device') { token = null; saved.set('token', null); }
+      if (data.error === 'device') { token = null; saved.set('token', null); showForget(); }
       throw Object.assign(new Error(data.error || `status ${res.status}`), { reason: data.error || 'offline' });
     }
     return data;
@@ -2755,12 +2789,13 @@ dialog:focus{outline:none}
     if (reduce) draw(t);
   };
   // Opening the app shows a heart that came while it was closed, once.
-  let lastLook = 0, notesSeenOnce = false;
+  let lastLook = 0, notesSeenOnce = false, news = null;
   const checkInbox = async () => {
     if (!paired() || Date.now() - lastLook < 5000) return;
     lastLook = Date.now();
     try {
-      const { last, spin, who, key, moods: fresh, together: both, notes, outfits: dressed } = await api('inbox');
+      const { last, spin, who, key, moods: fresh, together: both, notes, outfits: dressed, news: count } = await api('inbox');
+      if (Number.isFinite(count)) news = count;
       // The server has the last word on whose phone this is.
       if (who && who !== me) { me = who; saved.set('me', me); }
       flushOutbox();
@@ -2773,11 +2808,23 @@ dialog:focus{outline:none}
       checkGoodnight();
       if (key) saved.set('pushKey', key);
       if (last && last.at > Number(saved.get('seen') || 0)) receiveLove(last.from, last.at);
-      if (spin && spin.by !== me && spin.at > Number(saved.get('seenSpin') || 0)) seeSpin(spin, false);
+      // A spin from just now plays out, as it would have from a notification.
+      if (spin && spin.by !== me && spin.at > Number(saved.get('seenSpin') || 0)) seeSpin(spin, document.visibilityState === 'visible' && Date.now() - spin.at < 20000);
     } catch (err) {
       if (err.reason === 'device') openPair();
     }
   };
+  // The server sends no notification to a phone with the spring open, so while both are here each
+  // spring checks every few seconds whether anything has been sent, and if so looks in the inbox.
+  setInterval(async () => {
+    if (!together || !paired() || document.visibilityState !== 'visible' || !navigator.onLine) return;
+    try {
+      const { news: count, together: both } = await api('ping');
+      if (news !== null && count !== news) { lastLook = 0; checkInbox(); }
+      news = count;
+      if (!both) together = false;
+    } catch {}
+  }, 5000);
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', (e) => {
       if (e.data && e.data.kind === 'love' && e.data.from !== me) receiveLove(e.data.from, e.data.at);
@@ -3315,7 +3362,6 @@ dialog:focus{outline:none}
       wearRows.append(h3, row);
     }
     markWorn();
-    forgetButton.hidden = !paired();
     openPanel(wearDialog);
     wearRows.scrollTop = 0;
     // The end of the tap that opened it mustn't land on a piece.
@@ -3323,19 +3369,27 @@ dialog:focus{outline:none}
     setTimeout(() => { wearDialog.style.pointerEvents = ''; }, 400);
   };
   document.getElementById('wear-done').addEventListener('click', () => wearDialog.close());
-  // A lost phone: every phone is signed out, this one too, and both join again with the code.
-  // It asks for a second tap first, so it can't happen by accident.
-  const forgetButton = document.getElementById('wear-forget'), FORGET_TEXT = forgetButton.textContent;
+  // A lost phone: every phone is signed out, this one too, and both join again with the code. It's at
+  // the foot of the page (on an upright phone), shown once this phone has joined, and asks for a
+  // second tap first, so it can't happen by accident.
+  const forgetFoot = document.getElementById('foot'), forgetButton = document.getElementById('forget'), FORGET_TEXT = forgetButton.textContent;
+  const showForget = () => { forgetFoot.hidden = !paired(); };
   let forgetArmed = 0;
-  wearDialog.addEventListener('close', () => { forgetArmed = 0; forgetButton.textContent = FORGET_TEXT; });
+  const disarm = () => { forgetArmed = 0; forgetButton.textContent = FORGET_TEXT; };
   forgetButton.addEventListener('click', async () => {
-    if (Date.now() - forgetArmed > 5000) { forgetArmed = Date.now(); forgetButton.textContent = 'Tap again to sign out every phone'; return; }
+    if (Date.now() - forgetArmed > 5000) {
+      forgetArmed = Date.now();
+      forgetButton.textContent = 'Tap again to sign out every phone';
+      setTimeout(() => { if (forgetArmed && Date.now() - forgetArmed >= 5000) disarm(); }, 5100);
+      return;
+    }
     forgetArmed = 0;
     forgetButton.disabled = true;
     try {
       await api('forget');
       token = null; saved.set('token', null);
-      wearDialog.close();
+      disarm();
+      showForget();
       openPair();
       pairNote.textContent = 'Every phone is signed out. Join again with the code.';
     } catch (err) {
@@ -3343,6 +3397,7 @@ dialog:focus{outline:none}
     } finally { forgetButton.disabled = false; }
   });
   wearDialog.addEventListener('click', (e) => { if (e.target === wearDialog) wearDialog.close(); });
+  showForget();
 
   // Hats drawn side-on, standing upright with their bottom edge at y = 0: the party hat on the head on
   // a birthday or the anniversary, and in the picker the tall hats, which read best from the side.
@@ -4503,10 +4558,10 @@ dialog:focus{outline:none}
     ctx.restore();
   };
 
-  // ---------- Special days: Jonny's and Ellis's birthdays, and the anniversary ----------
+  // ---------- Special days: Jonny's and Ellis's birthdays, and the anniversary every month ----------
   // The spring has bunting along the top, confetti in the air, party hats on both of them, and a
-  // cake floating on a lily pad with candles showing the age (or the years together). Tap the cake
-  // to blow the candles out. ?day=07-26 previews a date.
+  // cake floating on a lily pad with candles showing the age (or the months together, or the years on
+  // the big one). Tap the cake to blow the candles out. ?day=07-26 previews a date.
   const BIRTHDAYS = { Jonny: [6, 26, 2002], Ellis: [9, 27, 2002] };
   const dayAsked = new URLSearchParams(location.search).get('day');
   const celebration = () => {
@@ -4518,8 +4573,13 @@ dialog:focus{outline:none}
       const [bm, bd, by] = BIRTHDAYS[name];
       if (bm === m && bd === d) return { kind: 'birthday', who: name, number: y - by };
     }
-    const years = y - TOGETHER_SINCE.getFullYear();
-    if (TOGETHER_SINCE.getMonth() === m && TOGETHER_SINCE.getDate() === d && (years > 0 || dayAsked)) return { kind: 'anniversary', number: Math.max(1, years) };
+    // The anniversary comes round every month on the same date (or the last day of a shorter month).
+    // Every twelfth one is a whole year, and counts years.
+    const months = (y - TOGETHER_SINCE.getFullYear()) * 12 + m - TOGETHER_SINCE.getMonth();
+    const onTheDay = d === Math.min(TOGETHER_SINCE.getDate(), new Date(y, m + 1, 0).getDate());
+    if (onTheDay && (months > 0 || dayAsked)) {
+      return months > 0 && months % 12 === 0 ? { kind: 'anniversary', number: months / 12 } : { kind: 'anniversary', number: Math.max(1, months), monthly: true };
+    }
     return null;
   };
   let party = celebration();
@@ -4837,6 +4897,7 @@ dialog:focus{outline:none}
       const joined = await api('join', { who, pin });
       me = joined.who; token = joined.token;
       saved.set('me', me); saved.set('token', token); saved.set('pushKey', joined.key);
+      showForget();
       await asking;
       let push = 'unsupported';
       try { push = await syncPush(); } catch {}
@@ -4947,27 +5008,53 @@ dialog:focus{outline:none}
   // 120. Frames are skipped evenly (every other one at 120, two in three at 90), so the capybaras glide
   // rather than stutter.
   const FRAME_MS = 1000 / 60;
-  let last = performance.now(), resting = false;
+  let last = performance.now(), resting = false, asked = false, slips = 0;
+  // Asks for the next frame, once: however many things wake the spring at the same moment.
+  const loop = () => { if (!asked && !reduce) { asked = true; requestAnimationFrame(frame); } };
   const frame = (ms) => {
+    asked = false;
     if (letterDialog.open) { resting = true; return; }
-    if (ms - last < FRAME_MS - 4) { requestAnimationFrame(frame); return; }
+    if (ms - last < FRAME_MS - 4) { loop(); return; }
     const dt = Math.min(0.06, (ms - last) / 1000);
     last = ms;
     const t = now();
-    update(t, dt);
-    draw(t);
-    requestAnimationFrame(frame);
+    // A slip in one frame mustn't stop the spring for good: it's noted and the next frame carries on.
+    try { update(t, dt); draw(t); } catch (err) { if (slips++ < 3) console.error(err); }
+    loop();
   };
+  // Back on screen after a while. A phone wipes what's drawn on an app left unseen, so the water, the
+  // rocks and the soft shapes are drawn again, and the spring carries on moving and catches up on news.
+  let hiddenAt = 0;
+  const wakeUp = () => {
+    if (!gl && !waterNever) {
+      // Still no water: start again on a new canvas, which the phone gives a fresh start.
+      const fresh = water.cloneNode(false);
+      water.replaceWith(fresh);
+      water = fresh;
+      watchWater();
+      setupWater();
+    }
+    sprites.forEach((paint) => paint());
+    resize();
+    checkInbox();
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') { hiddenAt = performance.now(); return; }
+    if (performance.now() - hiddenAt > 3000) wakeUp();
+    loop();
+  });
+  // Coming back to an app the phone had put away whole.
+  addEventListener('pageshow', (e) => { if (e.persisted) { wakeUp(); loop(); } });
   letterDialog.addEventListener('close', () => {
     // Shut out of sight, so the next visit starts from the front again.
     tellCard('shut');
     if (!resting) return;
     resting = false;
     last = performance.now();
-    requestAnimationFrame(frame);
+    loop();
   });
-  if (!reduce) requestAnimationFrame(frame);
-  else {
+  loop();
+  if (reduce) {
     // Without motion, the light still follows the clock, a minute at a time.
     setInterval(() => {
       light = goalLight = targetLight();

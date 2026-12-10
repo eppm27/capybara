@@ -40,8 +40,9 @@ const WARDROBES = {
     body: ['pjs', 'gown'],
   },
 };
-// An open spring checks in every half minute; a phone counts as here for a little longer than that.
-const HERE_SECONDS = 75;
+// An open spring checks in every 20 seconds (more often while both are there); a phone counts as here
+// for a little longer than that.
+const HERE_SECONDS = 50;
 // A note written with no signal is sent later with the time it was written; it must be recent.
 const QUEUED_MAX_AGE = 1000 * 60 * 60 * 48;
 // Paper boat notes wait, unread, until the other one taps their boat; only so many at once.
@@ -96,7 +97,12 @@ const subscriptionFrom = (s) => {
 const reply = (res, status, body) => res.status(status).json(body);
 
 // Sends one notification to every phone of one of them, and forgets phones that have gone.
+// With the spring open on their phone, there's no notification: it plays out in the spring instead,
+// which checks for news every few seconds while both are there (`news` counts each thing sent to them).
+// An iPhone must show something for every notification sent, or it stops taking them, so none is sent.
 const notify = async (to, payload, topic, host) => {
+  const [, here] = await redis(['INCR', `news:${to}`], ['GET', `here:${to}`]);
+  if (here) return 0;
   const [flat] = await redis(['HGETALL', `subs:${to}`]);
   const subs = [];
   for (let i = 1; i < (flat || []).length; i += 2) subs.push(JSON.parse(flat[i]));
@@ -172,13 +178,19 @@ export default async function handler(req, res) {
     // Called when the app opens and every half minute while it's on screen: it also marks this one as
     // here, and says whether the other one is too.
     if (action === 'inbox') {
-      const [, last, spin, jonny, ellis, otherHere, waiting, jonnyWears, ellisWears] = await redis(
+      const [, last, spin, jonny, ellis, otherHere, waiting, jonnyWears, ellisWears, news] = await redis(
         ['SET', `here:${who}`, Date.now(), 'EX', HERE_SECONDS],
         ['GET', `last:${who}`], ['GET', 'spin:last'], ['GET', 'mood:Jonny'], ['GET', 'mood:Ellis'],
         ['GET', `here:${otherOf(who)}`], ['HGETALL', `notes:${who}`], ['GET', 'outfit:Jonny'], ['GET', 'outfit:Ellis'],
+        ['GET', `news:${who}`],
       );
-      const notes = [];
-      for (let i = 1; i < (waiting || []).length; i += 2) notes.push(JSON.parse(waiting[i]));
+      // Boats wait a month each to be read; older ones have sunk.
+      const notes = [], sunk = [];
+      for (let i = 1; i < (waiting || []).length; i += 2) {
+        const note = JSON.parse(waiting[i]);
+        if (Date.now() - note.at > NOTE_KEEP_SECONDS * 1000) sunk.push(waiting[i - 1]); else notes.push(note);
+      }
+      if (sunk.length) await redis(['HDEL', `notes:${who}`, ...sunk]);
       notes.sort((a, b) => a.at - b.at);
       return reply(res, 200, {
         ok: true, who, key: env.VAPID_PUBLIC_KEY,
@@ -186,9 +198,19 @@ export default async function handler(req, res) {
         spin: spin ? JSON.parse(spin) : null,
         moods: { Jonny: jonny ? JSON.parse(jonny) : null, Ellis: ellis ? JSON.parse(ellis) : null },
         together: Boolean(otherHere),
+        news: Number(news) || 0,
         notes,
         outfits: { Jonny: jonnyWears ? JSON.parse(jonnyWears) : {}, Ellis: ellisWears ? JSON.parse(ellisWears) : {} },
       });
+    }
+
+    // A quick check-in every few seconds while both have the spring open: still here, and has anything
+    // been sent since? (The phone then asks for the inbox, which says what.)
+    if (action === 'ping') {
+      const [, news, otherHere] = await redis(
+        ['SET', `here:${who}`, Date.now(), 'EX', HERE_SECONDS], ['GET', `news:${who}`], ['GET', `here:${otherOf(who)}`],
+      );
+      return reply(res, 200, { ok: true, news: Number(news) || 0, together: Boolean(otherHere) });
     }
 
     // The spring was closed or put away on this phone, so it no longer counts as here.
@@ -205,7 +227,14 @@ export default async function handler(req, res) {
       const id = typeof body.id === 'string' && /^[A-Za-z0-9_-]{8,40}$/.test(body.id) ? body.id : crypto.randomBytes(12).toString('base64url');
       const sentAt = Number.isFinite(body.at) && body.at <= Date.now() && Date.now() - body.at < QUEUED_MAX_AGE ? Math.round(body.at) : Date.now();
       const to = otherOf(who);
-      const [count] = await redis(['HLEN', `notes:${to}`]);
+      // Boats older than a month have sunk, and make room.
+      const [waiting] = await redis(['HGETALL', `notes:${to}`]);
+      let count = 0;
+      const sunk = [];
+      for (let i = 1; i < (waiting || []).length; i += 2) {
+        if (Date.now() - JSON.parse(waiting[i]).at > NOTE_KEEP_SECONDS * 1000) sunk.push(waiting[i - 1]); else count++;
+      }
+      if (sunk.length) await redis(['HDEL', `notes:${to}`, ...sunk]);
       if (count >= NOTES_WAITING_MAX) return reply(res, 429, { error: 'full' });
       const note = { id, from: who, text, at: sentAt };
       const [added] = await redis(['HSETNX', `notes:${to}`, id, JSON.stringify(note)], ['EXPIRE', `notes:${to}`, NOTE_KEEP_SECONDS]);

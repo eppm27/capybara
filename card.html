@@ -50,7 +50,11 @@ main{flex:1;display:grid;place-items:center;padding:24px 16px 40px;perspective:1
 .card:focus-visible{outline:2px solid #e0798f;outline-offset:6px;border-radius:4px}
 .shadow{position:absolute;inset:6% -2% -4% 4%;background:rgba(60,30,30,.26);filter:blur(22px);border-radius:8px;transform:translateZ(-2px);transition:inset 1.1s cubic-bezier(.65,0,.25,1)}
 .is-open .shadow{inset:6% -2% -4% -100%}
-.page,.face{position:absolute;inset:0;border-radius:3px;overflow:hidden;background:var(--paper)}
+/* The paper's texture is one picture, painted once and shared by the cover, its inside and the page
+   under it. Drawn as a live filter on each, the inside had to be painted the moment the card began to
+   open, which made a phone stutter at the start of the turn. */
+.page,.face{position:absolute;inset:0;border-radius:3px;overflow:hidden;background:var(--paper) var(--paper-img) 0 0/100% 100% no-repeat}
+:root{--paper-img:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='420' viewBox='0 0 300 420' preserveAspectRatio='none'%3E%3Cfilter id='p' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' seed='4' result='n'/%3E%3CfeDiffuseLighting in='n' surfaceScale='1.4' lighting-color='%23f7f1ea'%3E%3CfeDistantLight azimuth='235' elevation='62'/%3E%3C/feDiffuseLighting%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='.35' intercept='.65'/%3E%3CfeFuncG type='linear' slope='.35' intercept='.62'/%3E%3CfeFuncB type='linear' slope='.35' intercept='.6'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='300' height='420' filter='url(%23p)'/%3E%3C/svg%3E")}
 .page{transform:translateZ(0);box-shadow:inset 14px 0 18px -14px rgba(0,0,0,.25)}
 .cover{position:absolute;inset:0;transform-style:preserve-3d;transform-origin:left center;transform:translateZ(1px);transition:transform 1.1s cubic-bezier(.65,0,.25,1)}
 .is-open .cover{transform:translateZ(1px) rotateY(-178deg)}
@@ -88,7 +92,6 @@ main{flex:1;display:grid;place-items:center;padding:24px 16px 40px;perspective:1
     <div class="card" id="card" role="button" tabindex="0" aria-label="Open the card">
       <div class="shadow"></div>
       <div class="page">
-        <svg viewBox="0 0 300 420" aria-hidden="true"><rect width="300" height="420" filter="url(#paper)"/></svg>
         <p class="msg"><span class="to">For my hubby,</span>I'd float anywhere,<br>as long as it's<br>next to you.<svg class="heart" viewBox="128 268 44 46" aria-hidden="true"><path d="M150 284 c-10 -12 -26 -4 -18 10 l18 16 l18 -16 c8 -14 -8 -22 -18 -10z" fill="#ee8aa2" filter="url(#paint)"/></svg><span class="sign">always your baobei</span></p>
       </div>
       <div class="cover">
@@ -102,11 +105,6 @@ main{flex:1;display:grid;place-items:center;padding:24px 16px 40px;perspective:1
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
-    <filter id="paper" x="0" y="0" width="100%" height="100%">
-      <feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="3" seed="4" result="n"/>
-      <feDiffuseLighting in="n" surfaceScale="1.4" lighting-color="#f7f1ea"><feDistantLight azimuth="235" elevation="62"/></feDiffuseLighting>
-      <feComponentTransfer><feFuncR type="linear" slope=".35" intercept=".65"/><feFuncG type="linear" slope=".35" intercept=".62"/><feFuncB type="linear" slope=".35" intercept=".6"/></feComponentTransfer>
-    </filter>
     <filter id="paint" x="-4%" y="-4%" width="108%" height="108%">
       <feTurbulence type="fractalNoise" baseFrequency=".04" numOctaves="2" seed="2" result="w"/>
       <feDisplacementMap in="SourceGraphic" in2="w" scale="3.5" xChannelSelector="R" yChannelSelector="G" result="d"/>
@@ -245,9 +243,8 @@ main{flex:1;display:grid;place-items:center;padding:24px 16px 40px;perspective:1
   const card = $('card'), tilt = $('tilt'), canvas = $('fx'), ctx = canvas.getContext('2d');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  $('front').innerHTML = `<rect width="300" height="420" filter="url(#paper)"/>
-    <g mask="url(#edge)"><g transform="translate(${ox} ${oy})"><g filter="url(#paint)">${base}</g>${live}</g></g>`;
-  $('back').innerHTML = `<rect width="300" height="420" filter="url(#paper)"/>${inside}`;
+  $('front').innerHTML = `<g mask="url(#edge)"><g transform="translate(${ox} ${oy})"><g filter="url(#paint)">${base}</g>${live}</g></g>`;
+  $('back').innerHTML = inside;
 
   let open = false, turning = 0;
   const setOpen = (next) => {
