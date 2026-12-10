@@ -64,13 +64,39 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 #letter .close{position:absolute;top:max(14px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));z-index:1;width:44px;padding:0;display:grid;place-items:center;
   color:var(--ink);background:var(--card);box-shadow:0 2px 10px rgba(60,30,50,.15)}
 /* The letter comes up still: moving the frame that holds the folding card made it flicker on a phone. */
+
+/* Asked once per phone: which one you are, and the code only the two of you know. */
+#pair{width:min(330px,calc(100vw - 32px));margin:auto;padding:22px 20px 18px;border:0;border-radius:26px;
+  background:var(--card);color:var(--ink);box-shadow:0 18px 50px rgba(60,30,50,.28);text-align:center}
+#pair::backdrop{background:rgba(45,25,40,.45)}
+#pair h2{margin:0 0 14px;font:600 21px/1.2 Fredoka,Figtree,sans-serif}
+#pair .who{display:flex;gap:10px;justify-content:center;margin:0 0 14px;padding:0;border:0}
+#pair .who label{position:relative}
+#pair .who input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+#pair .who span{display:block;min-width:96px;padding:10px 16px;border-radius:999px;font:600 17px/1.2 Fredoka,Figtree,sans-serif;
+  border:2px solid transparent;opacity:.55;transition:opacity .15s,transform .15s}
+#pair .who input:checked+span{opacity:1;border-color:currentColor;transform:scale(1.05)}
+#pair .who input:focus-visible+span{outline:3px solid var(--ink);outline-offset:3px}
+#pair .jonny{background:#d6c8ff;color:#3d2f6b}
+#pair .ellis{background:#ffc2d5;color:#5a1d39}
+#pair .code{width:100%;min-height:48px;padding:0 16px;border:2px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);
+  font:16px/1.2 Figtree,sans-serif;text-align:center;-webkit-user-select:text;user-select:text}
+#pair .code:focus{outline:none;border-color:var(--pink)}
+#pair .note{min-height:1.4em;margin:10px 0 12px;font-size:14px;color:var(--soft)}
+#pair .row{display:flex;gap:10px;justify-content:center}
+#pair .later{background:transparent;color:var(--soft)}
+#pair .go{background:var(--pink);color:var(--pink-ink);min-width:110px}
+#pair .go[disabled]{opacity:.6}
+#pair.shake{animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+@media (prefers-reduced-motion:reduce){#pair.shake{animation:none}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="pond" id="pond">
     <canvas id="water" aria-hidden="true"></canvas>
-    <canvas id="scene" role="img" aria-label="Jonny and Ellis soaking in a hot spring. Tap the water to drop a mandarin, the basket to tidy them away, the nap mat, cooking pot, little gym or game cushion around the edge, the sign counting your days together, or the letter on the lily pad"></canvas>
+    <canvas id="scene" role="img" aria-label="Jonny and Ellis soaking in a hot spring. Tap the water to drop a mandarin, the basket to tidy them away, the nap mat, cooking pot, little gym or game cushion around the edge, the sign counting your days together, or the letter on the lily pad. Hold Jonny or Ellis to send a heart to the other's phone"></canvas>
     <svg class="grain" aria-hidden="true"><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" seed="3"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#grain)"/></svg>
   </div>
 </div>
@@ -78,6 +104,22 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 <dialog id="letter" aria-label="Love letter">
   <button type="button" id="letter-close" class="close" aria-label="Back to the spring"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   <iframe id="letter-frame" title="Love letter"></iframe>
+</dialog>
+
+<dialog id="pair" aria-labelledby="pair-title">
+  <form id="pair-form" novalidate>
+    <h2 id="pair-title">Our secret code</h2>
+    <fieldset class="who" aria-label="Which one are you?">
+      <label><input type="radio" name="who" value="Jonny"><span class="jonny">Jonny</span></label>
+      <label><input type="radio" name="who" value="Ellis"><span class="ellis">Ellis</span></label>
+    </fieldset>
+    <input class="code" id="pair-code" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Secret code" enterkeyhint="go">
+    <p class="note" id="pair-note" role="status"></p>
+    <div class="row">
+      <button type="button" class="later" id="pair-later">Not now</button>
+      <button type="submit" class="go" id="pair-go">Join 💕</button>
+    </div>
+  </form>
 </dialog>
 
 <script>
@@ -1069,7 +1111,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 
   const heart = (h) => {
     const s = h.big ? 9 : 7, a = Math.min(1, h.age * 3) * Math.max(0, 1 - h.age / 1.8);
-    ctx.fillStyle = `rgba(242,110,150,${a.toFixed(3)})`;
+    ctx.fillStyle = h.grey ? `rgba(150,138,150,${a.toFixed(3)})` : `rgba(242,110,150,${a.toFixed(3)})`;
     heartPath(ctx, h.x, h.y, s);
     ctx.fill();
   };
@@ -1295,7 +1337,9 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt;
       if (p.age > p.life) steam[i] = newPuff(false);
     }
-    for (const h of hearts) { h.age += dt; if (h.age > 0) { h.y -= dt * 34; h.x += h.vx * dt; } }
+    for (const h of hearts) { h.age += dt; if (h.age > 0) { h.y += dt * (h.sink ? 16 : -34); h.x += h.vx * dt; } }
+    for (const f of flights) { f.age += dt; f.y -= dt * (40 + f.age * 420); f.x += Math.sin(f.age * 7 + f.wob) * dt * 30; }
+    flights = flights.filter((f) => f.y > -60);
     hearts = hearts.filter((h) => h.age < 1.8);
     for (const z of zs) { z.age += dt; z.y -= dt * 40; z.x += (z.side * 22 + Math.sin(z.age * 3) * 10) * dt; }
     zs = zs.filter((z) => z.age < 2.4);
@@ -1532,6 +1576,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
     for (const h of hearts) if (h.age > 0) heart(h);
+    for (const f of flights) flight(f);
+    holdHeart(t);
     for (const z of zs) sleepyZ(z);
     for (const sp of sparkles) sparkle(sp);
     for (const f of falling) fallingThing(f);
@@ -1597,6 +1643,222 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   };
   document.getElementById('letter-close').addEventListener('click', () => letterDialog.close());
 
+  // ---------- Thinking of you ----------
+  // Holding a capybara sends a heart to the other one's phone, as a notification. Each phone is set up
+  // once, with which of the two it belongs to and the code only they know; both are kept on the phone.
+  const saved = {
+    get: (k) => { try { return localStorage.getItem(`spring.${k}`); } catch { return null; } },
+    set: (k, v) => { try { if (v == null) localStorage.removeItem(`spring.${k}`); else localStorage.setItem(`spring.${k}`, v); } catch {} },
+  };
+  let me = saved.get('me'), code = saved.get('code');
+  const paired = () => Boolean(me && code);
+  const capyNamed = (name) => capys.find((c) => c.name === name);
+
+  const api = async (action, extra = {}) => {
+    const res = await fetch('api/spring', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, code, who: me, ...extra }),
+    });
+    let data = {};
+    try { data = await res.json(); } catch {}
+    if (!res.ok) throw Object.assign(new Error(data.error || `status ${res.status}`), { reason: data.error || 'offline' });
+    return data;
+  };
+  // If the code is ever changed, this phone asks for the new one at the next hold.
+  const forget = (err) => { if (err.reason === 'code') { code = null; saved.set('code', null); } };
+
+  // Notifications come through a service worker; browsers without one can still send.
+  const canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const worker = 'serviceWorker' in navigator ? navigator.serviceWorker.register('sw.js').catch(() => null) : Promise.resolve(null);
+  const keyBytes = (b64) => {
+    const raw = atob((b64 + '='.repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
+    return Uint8Array.from(raw, (ch) => ch.charCodeAt(0));
+  };
+  // Makes sure the server knows where to reach this phone. Asked again each time the app opens,
+  // since a phone's address for notifications can change.
+  const syncPush = async () => {
+    if (!canPush || !paired()) return 'unsupported';
+    const reg = await worker;
+    if (!reg) return 'unsupported';
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      if (Notification.permission !== 'granted') return Notification.permission;
+      const key = saved.get('pushKey');
+      if (!key) return 'unsupported';
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
+    }
+    await api('subscribe', { subscription: sub.toJSON() });
+    return 'granted';
+  };
+
+  // Their heart arrives: hearts rise from whoever is thinking of you, with their name.
+  const receiveLove = (from, at) => {
+    const c = capyNamed(from);
+    if (!c) return;
+    if (at) saved.set('seen', String(at));
+    const t = now(), h = headPoint(c);
+    c.happy = 1;
+    c.tagUntil = t + TAG_SECONDS + 1;
+    for (let i = 0; i < 10; i++) hearts.push({ x: h.x + rand(-18, 18), y: h.y - 6, vx: rand(-16, 16), age: -i * 0.16, big: i % 3 === 0 });
+    if (reduce) draw(t);
+  };
+  // Opening the app shows a heart that came while it was closed, once.
+  let lastLook = 0;
+  const checkInbox = async () => {
+    if (!paired() || Date.now() - lastLook < 5000) return;
+    lastLook = Date.now();
+    try {
+      const { last } = await api('inbox');
+      if (last && last.at > Number(saved.get('seen') || 0)) receiveLove(last.from, last.at);
+    } catch (err) { forget(err); }
+  };
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', (e) => {
+      if (e.data && e.data.kind === 'love' && e.data.from !== me) receiveLove(e.data.from, e.data.at);
+    });
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkInbox(); });
+  if (paired()) {
+    checkInbox();
+    syncPush().catch(() => {});
+  }
+
+  // Sending: the held one's heart is carried up and out of the spring, off to the other phone.
+  let flights = [];
+  const flight = (f) => {
+    const s = 14 * Math.min(1, 0.55 + f.age * 2.5);
+    heartPath(ctx, f.x, f.y, s);
+    ctx.fillStyle = '#f26e96'; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.stroke();
+  };
+  const sendLove = (c) => {
+    const t = now(), h = headPoint(c);
+    c.happy = 1;
+    flights.push({ x: h.x, y: h.y - 38 * c.k, age: 0, wob: rand(0, TAU) });
+    for (let i = 0; i < 4; i++) hearts.push({ x: h.x + rand(-14, 14), y: h.y - 8, vx: rand(-12, 12), age: -i * 0.1 });
+    if (reduce) draw(t);
+    api('send').catch((err) => {
+      forget(err);
+      // It didn't go: a few grey hearts sink back into the water instead.
+      const hh = headPoint(c);
+      for (let i = 0; i < 3; i++) hearts.push({ x: hh.x + rand(-12, 12), y: hh.y - 10, vx: rand(-6, 6), age: -i * 0.15, grey: true, sink: true });
+      if (reduce) draw(now());
+    });
+  };
+
+  // Holding: a heart above their head fills up, and once it's full the heart is sent.
+  // A quick tap still stacks a mandarin on their head, as it always has.
+  const HOLD_SECONDS = 0.6;
+  let hold = null;
+  const holdHeart = (t) => {
+    if (!hold || hold.done) return;
+    const held = t - hold.start;
+    if (held < 0.12) return;
+    const fill = Math.min(1, (held - 0.12) / (HOLD_SECONDS - 0.12));
+    const h = headPoint(hold.capy), x = h.x, y = h.y - 38 * hold.capy.k, s = 13;
+    ctx.save();
+    heartPath(ctx, x, y, s);
+    ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fill();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.stroke();
+    heartPath(ctx, x, y, s);
+    ctx.clip();
+    const top = y - s * 1.05, bottom = y + s * 0.4;
+    ctx.fillStyle = '#f26e96';
+    ctx.fillRect(x - s * 1.2, bottom - (bottom - top) * fill, s * 2.4, (bottom - top) * fill);
+    ctx.restore();
+  };
+  const startHold = (capy, e, p, t) => {
+    hold = { capy, id: e.pointerId, x: p.x, y: p.y, start: t, done: false };
+    try { pond.setPointerCapture(e.pointerId); } catch {}
+    const mine = hold;
+    setTimeout(() => {
+      if (hold !== mine) return;
+      mine.done = true;
+      if (navigator.vibrate) navigator.vibrate(20);
+      if (paired()) sendLove(capy);
+      else if (reduce) draw(now());
+    }, HOLD_SECONDS * 1000);
+  };
+  const endHold = (e, cancelled) => {
+    if (!hold || e.pointerId !== hold.id) return;
+    const { capy, done } = hold;
+    hold = null;
+    if (cancelled) return;
+    // The setup opens once the finger lifts, so the end of the hold can't land in it.
+    if (done) { if (!paired()) openPair(); }
+    else stackOn(capy, now());
+    if (reduce) draw(now());
+  };
+  addEventListener('pointerup', (e) => endHold(e, false));
+  addEventListener('pointercancel', (e) => endHold(e, true));
+
+  // ---------- Setting up a phone ----------
+  const pairDialog = document.getElementById('pair');
+  const pairForm = document.getElementById('pair-form');
+  const pairCode = document.getElementById('pair-code');
+  const pairNote = document.getElementById('pair-note');
+  const pairGo = document.getElementById('pair-go');
+  const pairLater = document.getElementById('pair-later');
+  const isIos = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true;
+  const openPair = () => {
+    if (pairDialog.open) return;
+    for (const r of pairForm.elements.who) r.checked = r.value === me;
+    pairCode.value = '';
+    pairNote.textContent = '';
+    pairLater.textContent = 'Not now';
+    pairGo.hidden = false;
+    pairGo.disabled = false;
+    pairDialog.showModal();
+    // As with the letter, the end of the tap mustn't land on whatever is now under the finger.
+    pairDialog.style.pointerEvents = 'none';
+    setTimeout(() => { pairDialog.style.pointerEvents = ''; }, 400);
+  };
+  pairLater.addEventListener('click', () => pairDialog.close());
+  const shake = () => {
+    pairDialog.classList.remove('shake');
+    void pairDialog.offsetWidth;
+    pairDialog.classList.add('shake');
+  };
+  pairForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const who = pairForm.elements.who.value;
+    const typed = pairCode.value;
+    if (!who) { pairNote.textContent = 'Which one are you?'; shake(); return; }
+    if (!typed.trim()) { pairNote.textContent = 'Type our code'; pairCode.focus(); return; }
+    // Asked straight away, while this still counts as a tap: Safari only asks right after one.
+    const asking = canPush && Notification.permission === 'default' ? Notification.requestPermission().catch(() => {}) : null;
+    pairGo.disabled = true;
+    pairNote.textContent = '';
+    try {
+      const { key } = await api('check', { code: typed, who });
+      me = who; code = typed;
+      saved.set('me', me); saved.set('code', code); saved.set('pushKey', key);
+      await asking;
+      let push = 'unsupported';
+      try { push = await syncPush(); } catch {}
+      const c = capyNamed(me), h = headPoint(c), t = now();
+      for (let i = 0; i < 8; i++) hearts.push({ x: h.x + rand(-18, 18), y: h.y - 6, vx: rand(-16, 16), age: -i * 0.12, big: i % 2 === 0 });
+      c.tagUntil = t + TAG_SECONDS;
+      checkInbox();
+      if (push === 'granted') { pairDialog.close(); return; }
+      // Joined, but this phone can't be sent hearts yet; say why, once.
+      pairNote.textContent = push === 'denied' ? 'Notifications are off for this app'
+        : isIos && !standalone ? 'Add to Home Screen to get hearts here'
+        : "This browser can't get hearts, but can send them";
+      pairGo.hidden = true;
+      pairLater.textContent = 'OK';
+    } catch (err) {
+      pairNote.textContent = err.reason === 'code' ? "That's not our code"
+        : err.reason === 'wait' ? 'Too many tries, try later'
+        : err.reason === 'setup' ? 'Not set up yet'
+        : "Couldn't reach the spring";
+      shake();
+      pairGo.disabled = false;
+    }
+  });
+
   const near = (p, spot) => Math.hypot(p.x - spot.x, p.y - spot.y) < spot.hit;
   // The letter opens on a whole tap, once the finger lifts, so that tap is spent on the spring
   // and can't carry on to open the card.
@@ -1628,12 +1890,17 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       return;
     }
     const capy = capyAt(p);
-    if (capy) stackOn(capy, t);
+    if (capy) startHold(capy, e, p, t);
     else dropMandarin(clamp(p.x, 90, 810), clamp(p.y, 90, 510), t);
     if (reduce) draw(t);
   });
   let lastTrail = 0;
   pond.addEventListener('pointermove', (e) => {
+    // Sliding off a capybara lets go of it.
+    if (hold && e.pointerId === hold.id && !hold.done) {
+      const p = toPond(e);
+      if (Math.hypot(p.x - hold.x, p.y - hold.y) > 34) hold = null;
+    }
     if (reduce || e.pointerType === 'touch') return;
     const t = now();
     if (t - lastTrail < 0.14) return;
