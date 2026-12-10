@@ -2647,7 +2647,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       ['bow', 'head', 'any'], ['flower', 'head', 'hot mild'], ['clips', 'head', 'any'], ['sunhat', 'head', 'hot'], ['beret', 'head', 'mild cold'],
       ['crown', 'head', 'hot mild'], ['catears', 'head', 'any'], ['earmuffs', 'head', 'cold snow'], ['bunny', 'head', 'mild'],
       ['umbrella', 'head', 'rain'], ['bobble', 'head', 'cold snow'], ['antlers', 'head', 'cold snow'], ['headscarf', 'head', 'rain mild'], ['tiara', 'head', 'any'],
-      ['hearts', 'face', 'hot mild'], ['specs', 'face', 'any'], ['goggles', 'face', 'snow'], ['butterfly', 'face', 'hot mild'], ['stars', 'face', 'any'],
+      ['hearts', 'face', 'hot mild'], ['specs', 'face', 'any'], ['goggles', 'face', 'snow'], ['gum', 'face', 'hot mild'], ['stars', 'face', 'any'],
       ['pearls', 'neck', 'any'], ['scarf', 'neck', 'cold snow rain'], ['lei', 'neck', 'hot'], ['swimring', 'neck', 'hot'], ['ribbon', 'neck', 'mild rain'],
     ],
   };
@@ -3238,7 +3238,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     ctx.restore();
   };
   // On the face: glasses on the eyes with their arms running back to the ears, a moustache under the
-  // nose, or a butterfly come to rest on the snout.
+  // nose, or a bubblegum bubble blown out past the snout.
   const wornOnFace = (kind, tag) => {
     const wc = wearColours(tag), her = tag === '#ffc2d5';
     ctx.save();
@@ -3265,22 +3265,31 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
         }
         ctx.fillStyle = '#fff'; ellipse(ctx, 24.5, s * 22, 0.9, 0.9); ctx.fill(); ellipse(ctx, 16.5, s * 15.5, 0.7, 0.7); ctx.fill();
       }
-    } else if (kind === 'butterfly') {
-      // A butterfly resting on the snout, slowly opening and closing its wings.
-      const open = 0.45 + 0.55 * Math.abs(Math.sin(performance.now() / 650));
-      ctx.translate(25, 0);
-      ctx.save(); ctx.scale(1, open);
-      for (const s of [-1, 1]) {
-        ctx.fillStyle = 'rgba(60,40,30,.16)'; ellipse(ctx, 4.5, s * 9 + 1.5, 8, 8.5); ctx.fill();
-        ctx.fillStyle = '#ff8fbf'; ellipse(ctx, 3.5, s * 9, 8, 8.5, s * 0.3); ctx.fill();
-        ctx.fillStyle = '#c3a2ff'; ellipse(ctx, -5.5, s * 7, 5.5, 6, -s * 0.3); ctx.fill();
-        ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.1; ellipse(ctx, 3.5, s * 9, 8, 8.5, s * 0.3); ctx.stroke(); ellipse(ctx, -5.5, s * 7, 5.5, 6, -s * 0.3); ctx.stroke();
-        ctx.fillStyle = '#fff'; ellipse(ctx, 5, s * 11, 2.4, 2.4); ctx.fill(); ellipse(ctx, -5.5, s * 7.5, 1.6, 1.6); ctx.fill();
+    } else if (kind === 'gum') {
+      // Bubblegum: a pink bubble slowly blown out past the snout, a moment held, then pop! and a
+      // little pink splat on the nose before she starts again.
+      const cyc = (performance.now() / 1000 + 0.6) % 4.2;
+      if (cyc < 3.2) {
+        const grow = Math.min(1, cyc / 2.8), r = 3 + 10.5 * (1 - (1 - grow) ** 2) + (cyc > 2.8 ? Math.sin((cyc - 2.8) * 30) * 0.4 : 0);
+        const x = 38 + r * 0.82;
+        ctx.fillStyle = 'rgba(60,40,30,.16)'; ellipse(ctx, x + 2, 2.5, r, r); ctx.fill();
+        const g = ctx.createRadialGradient(x - r * 0.35, -r * 0.35, r * 0.1, x, 0, r);
+        g.addColorStop(0, '#ffd6e8'); g.addColorStop(0.7, '#ff9cc8'); g.addColorStop(1, '#f77fb3');
+        ctx.fillStyle = g; ellipse(ctx, x, 0, r, r); ctx.fill();
+        ctx.strokeStyle = 'rgba(214,80,140,.45)'; ctx.lineWidth = 1; ellipse(ctx, x, 0, r, r); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = Math.max(1, r * 0.12); ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(x, 0, r * 0.68, Math.PI * 1.1, Math.PI * 1.45); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,.8)'; ellipse(ctx, x + r * 0.35, -r * 0.5, r * 0.09, r * 0.09); ctx.fill();
+      } else {
+        // Popped: a few pink bits flying off, then a soft pink splat left on the nose.
+        const k = Math.min(1, (cyc - 3.2) / 0.25);
+        ctx.fillStyle = '#ff9cc8';
+        if (k < 1) for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU; ellipse(ctx, 46 + Math.cos(a) * (6 + k * 10), Math.sin(a) * (6 + k * 10), 2.2 * (1 - k * 0.5), 2.2 * (1 - k * 0.5)); ctx.fill(); }
+        ctx.beginPath();
+        for (let i = 0; i <= 12; i++) { const a = (i / 12) * TAU, rr = 7 + Math.sin(a * 5) * 1.6; ctx.lineTo(38 + Math.cos(a) * rr * 0.7, Math.sin(a) * rr); }
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.6)'; ellipse(ctx, 37, -3, 1.4, 1.4); ctx.fill();
       }
-      ctx.restore();
-      ctx.fillStyle = '#4a3a40'; ellipse(ctx, 0, 0, 7.5, 2); ctx.fill();
-      ctx.strokeStyle = '#4a3a40'; ctx.lineWidth = 1.1;
-      for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(6, 0); ctx.quadraticCurveTo(10, s * 1, 11.5, s * 4.5); ctx.stroke(); }
     } else if (kind === 'goggles' || kind === 'snorkel') {
       // One wide lens across both eyes on a strap round the back of the head: mirrored ski goggles,
       // or a yellow snorkel mask with its tube up by one ear.
@@ -3605,15 +3614,15 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       ctx.fillStyle = wc.deep; for (const [x, y] of [[-15, -10], [16, 1], [-13, 12]]) { ellipse(ctx, x, y, 1.1, 1.1); ctx.fill(); }
       return;
     }
-    if (key === 'butterfly') {
-      for (const s of [-1, 1]) {
-        ctx.fillStyle = '#ff8fbf'; ellipse(ctx, s * 8, -5, 8, 7, s * 0.4); ctx.fill();
-        ctx.fillStyle = '#c3a2ff'; ellipse(ctx, s * 6.5, 6, 5.5, 5, -s * 0.4); ctx.fill();
-        ctx.fillStyle = '#fff'; ellipse(ctx, s * 9.5, -6, 2.4, 2.4); ctx.fill(); ellipse(ctx, s * 6.5, 6.5, 1.5, 1.5); ctx.fill();
-      }
-      ctx.fillStyle = '#4a3a40'; ellipse(ctx, 0, 0, 1.8, 8); ctx.fill();
-      ctx.strokeStyle = '#4a3a40'; ctx.lineWidth = 1;
-      for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(0, -7); ctx.quadraticCurveTo(s * 1.5, -11, s * 4, -12.5); ctx.stroke(); }
+    if (key === 'gum') {
+      // A big pink bubblegum bubble with a shine.
+      const g = ctx.createRadialGradient(-5, -5, 1, 0, 0, 15);
+      g.addColorStop(0, '#ffd6e8'); g.addColorStop(0.7, '#ff9cc8'); g.addColorStop(1, '#f77fb3');
+      ctx.fillStyle = g; ellipse(ctx, 1, 1, 14, 14); ctx.fill();
+      ctx.strokeStyle = 'rgba(214,80,140,.45)'; ctx.lineWidth = 1.2; ellipse(ctx, 1, 1, 14, 14); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(1, 1, 9.5, Math.PI * 1.1, Math.PI * 1.45); ctx.stroke();
+      ctx.fillStyle = '#fff'; ellipse(ctx, 7, -6, 1.4, 1.4); ctx.fill();
       return;
     }
     if (key === 'scarf') {

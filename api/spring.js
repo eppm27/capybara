@@ -33,7 +33,7 @@ const WARDROBES = {
   },
   Ellis: {
     head: ['bow', 'flower', 'clips', 'sunhat', 'beret', 'crown', 'catears', 'earmuffs', 'bunny', 'umbrella', 'bobble', 'antlers', 'headscarf', 'tiara'],
-    face: ['hearts', 'specs', 'goggles', 'butterfly', 'stars'],
+    face: ['hearts', 'specs', 'goggles', 'gum', 'stars'],
     neck: ['pearls', 'scarf', 'lei', 'swimring', 'ribbon'],
   },
 };
