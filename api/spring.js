@@ -105,6 +105,67 @@ const subscriptionFrom = (s) => {
 
 const reply = (res, status, body) => res.status(status).json(body);
 
+// ---------- Trains and buses between your places, from Transport for NSW's trip planner ----------
+// The key is the free one from opendata.transport.nsw.gov.au, kept in Vercel as TFNSW_API_KEY. Only
+// these stations can be asked about; each one's stop id is looked up by name once and kept.
+const TFNSW = env.TFNSW_URL || 'https://api.transport.nsw.gov.au/v1/tp';
+const STATIONS = {
+  townhall: 'Town Hall Station', central: 'Central Station', redfern: 'Redfern Station',
+  burwood: 'Burwood Station', rhodes: 'Rhodes Station', sefton: 'Sefton Station',
+};
+const TRIPS_SECONDS = 30;
+const tfnsw = async (route, params) => {
+  const url = `${TFNSW}/${route}?${new URLSearchParams({ outputFormat: 'rapidJSON', coordOutputFormat: 'EPSG:4326', ...params })}`;
+  const res = await fetch(url, { headers: { Authorization: `apikey ${env.TFNSW_API_KEY}` }, signal: AbortSignal.timeout(8000) });
+  if (!res.ok) throw new Error(`transport answered ${res.status}`);
+  return res.json();
+};
+const stopId = async (station) => {
+  const [kept] = await redis(['GET', `stop:${station}`]);
+  if (kept) return kept;
+  const found = await tfnsw('stop_finder', { type_sf: 'stop', name_sf: STATIONS[station], TfNSWSF: 'true' });
+  const stops = (found.locations || []).filter((l) => l.type === 'stop' && l.id);
+  const best = stops.find((l) => l.isBest) || stops.sort((a, b) => (b.matchQuality || 0) - (a.matchQuality || 0))[0];
+  if (!best) throw new Error(`no stop for ${station}`);
+  await redis(['SET', `stop:${station}`, String(best.id), 'EX', 60 * 60 * 24 * 30]);
+  return String(best.id);
+};
+// The trip planner takes the date and time in Sydney.
+const sydneyNow = () => {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-AU', {
+    timeZone: 'Australia/Sydney', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+  return { itdDate: `${parts.year}${parts.month}${parts.day}`, itdTime: `${parts.hour}${parts.minute}` };
+};
+const MODES = { 1: 'train', 2: 'metro', 4: 'light rail', 5: 'bus', 7: 'coach', 9: 'ferry', 11: 'bus' };
+const when = (v) => { const t = Date.parse(v || ''); return Number.isFinite(t) ? t : null; };
+const platformOf = (stop) => {
+  const m = /(?:Platform|Stand)\s*([A-Z0-9]+)/i.exec(`${stop?.disassembledName || ''} ${stop?.name || ''}`);
+  return m ? m[1] : null;
+};
+const plainName = (stop) => String(stop?.parent?.disassembledName || stop?.parent?.name || stop?.name || '').split(',')[0].replace(/ Station$/, '').slice(0, 40);
+// Each journey, made small: when it leaves and arrives (live times where there are some), and each
+// ride in it, without the walking between them.
+const journeyOf = (j) => {
+  const rides = (j.legs || []).filter((l) => MODES[l.transportation?.product?.class]);
+  if (!rides.length) return null;
+  const first = rides[0], last = rides[rides.length - 1];
+  const leaves = when(first.origin?.departureTimeEstimated) ?? when(first.origin?.departureTimePlanned);
+  const planned = when(first.origin?.departureTimePlanned);
+  const arrives = when(last.destination?.arrivalTimeEstimated) ?? when(last.destination?.arrivalTimePlanned);
+  if (!leaves || !arrives) return null;
+  return {
+    leaves, arrives, late: planned && leaves - planned >= 60e3 ? Math.round((leaves - planned) / 60e3) : 0,
+    live: rides.some((l) => l.isRealtimeControlled || l.origin?.departureTimeEstimated),
+    rides: rides.map((l) => ({
+      mode: MODES[l.transportation.product.class],
+      line: String(l.transportation.disassembledName || l.transportation.number || '').slice(0, 12),
+      platform: platformOf(l.origin),
+      from: plainName(l.origin),
+    })),
+  };
+};
+
 // Sends one notification to every phone of one of them, and forgets phones that have gone.
 // With the spring open on their phone, there's no notification: it plays out in the spring instead,
 // which checks for news every few seconds while both are there (`news` counts each thing sent to them).
@@ -290,6 +351,30 @@ export default async function handler(req, res) {
         area: area && area.lat !== null && area.lon !== null ? area : null, at: Date.now() };
       await redis(['SET', `weather:${who}`, JSON.stringify(sky), 'EX', WEATHER_SECONDS]);
       return reply(res, 200, { ok: true });
+    }
+
+    // The next few trains or buses from one of your stations to another.
+    if (action === 'trips') {
+      const { from, to } = body;
+      if (!STATIONS[from] || !STATIONS[to] || from === to) return reply(res, 400, { error: 'stations' });
+      if (!env.TFNSW_API_KEY) return reply(res, 503, { error: 'no-key' });
+      const [kept] = await redis(['GET', `trips:${from}:${to}`]);
+      if (kept) return reply(res, 200, JSON.parse(kept));
+      try {
+        const [origin, destination] = await Promise.all([stopId(from), stopId(to)]);
+        const plan = await tfnsw('trip', {
+          depArrMacro: 'dep', ...sydneyNow(), type_origin: 'any', name_origin: origin, type_destination: 'any', name_destination: destination,
+          calcNumberOfTrips: '6', TfNSWTR: 'true', version: '10.2.1.42',
+        });
+        const journeys = (plan.journeys || []).map(journeyOf).filter(Boolean)
+          .filter((j) => j.leaves > Date.now() - 60e3).sort((a, b) => a.leaves - b.leaves).slice(0, 4);
+        const out = { journeys, at: Date.now() };
+        await redis(['SET', `trips:${from}:${to}`, JSON.stringify(out), 'EX', TRIPS_SECONDS]);
+        return reply(res, 200, out);
+      } catch (e) {
+        console.error('trips', e.message);
+        return reply(res, 502, { error: 'transport' });
+      }
     }
 
     // Your capybara's mood, which the other phone shows; an empty mood clears it.

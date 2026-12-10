@@ -84,17 +84,25 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
 .sky .nudge{margin-top:9px;padding:6px 10px;border-radius:12px;background:var(--mint);color:var(--mint-ink);font-size:12.5px;font-weight:600;line-height:1.3}
 .sky .ago{margin-top:6px;font-size:11px;color:var(--soft)}
 .sky .ask{margin-top:10px;min-height:36px;padding:0 14px;font-size:13px;background:var(--pink);color:var(--pink-ink)}
-.days .top{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.days h2{font:600 15px/1.2 Fredoka,Figtree,sans-serif}
-.days .state{appearance:none;-webkit-appearance:none;border:0;border-radius:999px;padding:5px 12px;background:var(--line);color:var(--ink);font:600 12px/1 Figtree,sans-serif}
-.days .long{margin-top:10px;padding:10px 12px;border-radius:16px;background:light-dark(#fff0f5,#3a2b40)}
-.days .label{font-size:12px;font-weight:600;color:light-dark(#c2416d,#ff9cbc)}
-.days .when{margin-top:2px;font:600 17px/1.25 Fredoka,Figtree,sans-serif}
-.days .when span{margin-left:6px;padding:2px 8px;border-radius:999px;background:var(--pink);color:var(--pink-ink);font:600 11px/1.4 Figtree,sans-serif;vertical-align:2px}
-.days .why{margin-top:2px;font-size:13px;color:var(--soft)}
-.days ul{list-style:none;padding:0;margin-top:10px;display:grid;gap:7px}
-.days li{display:flex;justify-content:space-between;gap:10px;font-size:13.5px}
-.days li .date{color:var(--soft);white-space:nowrap}
+.trips .top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.trips h2{font:600 15px/1.2 Fredoka,Figtree,sans-serif}
+.trips .swap{min-height:30px;padding:0 12px;background:var(--line);color:var(--ink);font-size:12px}
+.trips .pick{display:grid;grid-template-columns:34px 1fr;align-items:center;margin-top:9px}
+.trips .pick > span{font-size:12px;color:var(--soft)}
+.trips .pick > div{display:flex;flex-wrap:wrap;gap:5px}
+.trips .chip{min-height:30px;padding:0 10px;background:transparent;color:var(--ink);font-size:12px;box-shadow:inset 0 0 0 1.5px var(--line)}
+.trips .chip[aria-pressed=true]{background:var(--pink);color:var(--pink-ink);box-shadow:none}
+.trips ul{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px}
+.trips li{display:grid;grid-template-columns:62px 1fr;gap:10px;align-items:center;padding:9px 11px;border-radius:16px;background:light-dark(#f8f4fb,#2f2638)}
+.trips .go{display:grid}
+.trips .time{font:600 18px/1.1 Fredoka,Figtree,sans-serif}
+.trips .in{font-size:11.5px;color:var(--soft)}
+.trips .in.hurry{color:light-dark(#c2416d,#ff9cbc);font-weight:600}
+.trips .how p{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:12.5px}
+.trips .line{padding:1px 6px;border-radius:6px;color:#fff;font:700 11px/1.5 Figtree,sans-serif}
+.trips .arr{margin-left:3px}
+.trips .where{margin-top:2px;color:var(--soft);font-size:12px}
+.trips .late{color:light-dark(#c2416d,#ff9cbc);font-weight:600}
 button{font:600 16px/1 Figtree,sans-serif;border:0;border-radius:999px;min-height:44px;padding:0 20px;cursor:pointer}
 button:active{transform:translateY(1px)}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
@@ -207,10 +215,10 @@ dialog:focus{outline:none}
   </div>
 </div>
 
-<!-- Below the spring on an upright phone: the weather where each of you is, and public holidays. -->
-<section class="below" aria-label="Weather and public holidays">
+<!-- Below the spring on an upright phone: the weather where you are, and trains between your places. -->
+<section class="below" aria-label="Weather and trains">
   <div class="skies" id="skies"></div>
-  <div class="card days" id="days" hidden></div>
+  <div class="card trips" id="trips"></div>
 </section>
 
 <dialog id="letter" aria-label="Love letter" tabindex="-1">
@@ -4870,11 +4878,11 @@ dialog:focus{outline:none}
       resolve(p);
     }, () => resolve(null), { enableHighAccuracy: false, maximumAge: 6 * 3600e3, timeout: 20000 });
   });
-  // ---------- Below the spring: the weather where you are, and public holidays ----------
+  // ---------- Below the spring: the weather where you are, and trains between your places ----------
   // Only on an upright phone, under the spring. Each phone shares its own forecast through the server,
   // with just a rough area (about 50 km): together it's one card for the both of you, and when one of
   // you is away it splits in two, so you can see the weather where the other one is.
-  const skiesBox = document.getElementById('skies'), daysBox = document.getElementById('days');
+  const skiesBox = document.getElementById('skies'), tripsBox = document.getElementById('trips');
   const SKY_KINDS = [
     [[0, 1], 'sun', 'Sunny'], [[2], 'part', 'Partly cloudy'], [[3], 'cloud', 'Cloudy'], [[45, 48], 'fog', 'Foggy'],
     [[51, 53, 55, 56, 57], 'rain', 'Drizzle'], [[61, 63, 65, 66, 67], 'rain', 'Rain'], [[80, 81, 82], 'rain', 'Showers'],
@@ -4976,84 +4984,87 @@ dialog:focus{outline:none}
     shareSky();
   };
 
-  // Public holidays where this phone is (worked out from its time zone, and changeable), and the next
-  // long weekend: three or more days off in a row with a holiday in them. From the free Nager.Date
-  // service, kept on the phone for a week.
-  const STATES = ['NSW', 'VIC', 'QLD', 'WA', 'SA', 'TAS', 'ACT', 'NT'];
-  const ZONE_STATES = { Sydney: 'NSW', Broken_Hill: 'NSW', Melbourne: 'VIC', Brisbane: 'QLD', Lindeman: 'QLD', Perth: 'WA', Adelaide: 'SA', Hobart: 'TAS', Canberra: 'ACT', ACT: 'ACT', Darwin: 'NT' };
-  const zoneState = () => { try { return ZONE_STATES[Intl.DateTimeFormat().resolvedOptions().timeZone.split('/')[1]]; } catch { return null; } };
-  let homeState = STATES.includes(saved.get('state')) ? saved.get('state') : zoneState() || 'NSW';
-  const holidaysIn = async (year) => {
-    let kept = null;
-    try { kept = JSON.parse(saved.get(`holidays${year}`) || 'null'); } catch {}
-    if (kept && Date.now() - kept.at < 7 * 864e5) return kept.list;
+  // Trains and buses between your places: pick where from and where to (each phone remembers its
+  // own), and the next few trips show with live times, from Transport for NSW through the server.
+  const STATION_NAMES = { townhall: 'Town Hall', central: 'Central', redfern: 'Redfern', burwood: 'Burwood', rhodes: 'Rhodes', sefton: 'Sefton' };
+  const CITY_SIDE = ['townhall', 'central', 'redfern', 'burwood'], HOME_SIDE = ['burwood', 'rhodes', 'sefton'];
+  // The lines' own colours, so a T1 looks like a T1.
+  const LINE_COLOURS = { T1: '#f99d1c', T2: '#0098cd', T3: '#f37021', T4: '#005aa3', T5: '#c4258f', T6: '#7c3e21', T7: '#6f818e', T8: '#00954c', T9: '#d11f2f', M1: '#168388' };
+  let trip = (() => { try { return JSON.parse(saved.get('trip') || 'null'); } catch { return null; } })();
+  if (!trip || !STATION_NAMES[trip.from] || !STATION_NAMES[trip.to]) trip = { from: 'central', to: 'burwood', back: false };
+  let trips = null, tripsWhy = '', tripsAsked = 0, tripsFor = '';
+  const clock = (ms) => new Date(ms).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }).replace(/\s?[ap]m$/i, '');
+  const minsUntil = (ms) => Math.round((ms - Date.now()) / 60e3);
+  const leavingIn = (ms) => { const m = minsUntil(ms); return m <= 0 ? 'now' : m < 60 ? `in ${m} min` : `at ${clock(ms)}`; };
+  const lineBadge = (r) => {
+    const name = r.line || (r.mode === 'bus' ? 'Bus' : r.mode);
+    const bg = LINE_COLOURS[name] || (r.mode === 'bus' ? '#00b5ef' : r.mode === 'metro' ? '#168388' : '#8b7fa8');
+    return `<b class="line" style="background:${bg}">${esc(name)}</b>`;
+  };
+  // Burwood is on both sides; it's left out of one side while it's picked on the other.
+  const chips = (list, chosen, side, other) => list.filter((k) => k !== other)
+    .map((k) => `<button type="button" class="chip" data-${side}="${k}" aria-pressed="${k === chosen}">${STATION_NAMES[k]}</button>`).join('');
+  const renderTrips = () => {
+    if (!tripsBox) return;
+    const froms = trip.back ? HOME_SIDE : CITY_SIDE, tos = trip.back ? CITY_SIDE : HOME_SIDE;
+    let list = '';
+    const soon = (trips || []).filter((j) => j.leaves > Date.now() - 30e3).slice(0, 3);
+    if (!paired()) list = '<p class="quiet">Join the spring to see trains</p>';
+    else if (tripsWhy === 'no-key') list = '<p class="quiet">Trains need setting up in Vercel first</p>';
+    else if (tripsWhy && !soon.length) list = `<p class="quiet">${tripsWhy === 'offline' ? 'No signal right now' : 'Can\u2019t reach Transport NSW right now'}</p>`;
+    else if (!trips) list = '<p class="quiet">Looking up trains\u2026</p>';
+    else if (!soon.length) list = '<p class="quiet">Nothing leaving soon</p>';
+    else list = `<ul>${soon.map((j) => {
+      const first = j.rides[0], changes = j.rides.slice(1).map((r) => r.from).filter(Boolean);
+      const where = [first.platform ? `Platform ${esc(first.platform)}` : '', changes.length ? `change at ${changes.map(esc).join(', ')}` : 'no changes'].filter(Boolean).join(' · ');
+      return `<li><div class="go"><span class="time">${clock(j.leaves)}</span><span class="in${minsUntil(j.leaves) <= 3 ? ' hurry' : ''}">${leavingIn(j.leaves)}</span></div>
+        <div class="how"><p>${j.rides.map(lineBadge).join('')}<span class="arr">arrive ${clock(j.arrives)} · ${Math.max(1, Math.round((j.arrives - j.leaves) / 60e3))} min</span></p>
+        <p class="where">${where}${j.late ? ` · <span class="late">${j.late} min late</span>` : ''}</p></div></li>`;
+    }).join('')}</ul>`;
+    tripsBox.innerHTML = `<div class="top"><h2>Trains</h2><button type="button" class="swap" data-swap aria-label="Switch direction">\u21c4 Other way</button></div>
+      <div class="pick"><span>From</span><div>${chips(froms, trip.from, 'from', trip.to)}</div></div>
+      <div class="pick"><span>To</span><div>${chips(tos, trip.to, 'to', trip.from)}</div></div>${list}`;
+  };
+  const loadTrips = async (force = false) => {
+    if (!tripsBox || !paired() || document.visibilityState !== 'visible' || trip.from === trip.to) { renderTrips(); return; }
+    const key = `${trip.from}:${trip.to}`;
+    if (!force && key === tripsFor && Date.now() - tripsAsked < 55e3) { renderTrips(); return; }
+    tripsAsked = Date.now();
+    if (key !== tripsFor) { trips = null; tripsWhy = ''; tripsFor = key; renderTrips(); }
     try {
-      const res = await fetch(`https://date.nager.at/api/v3/PublicHolidays/${year}/AU`);
-      if (!res.ok) throw new Error(`holidays ${res.status}`);
-      const list = (await res.json()).filter((h) => (h.types || []).includes('Public')).map((h) => ({ date: h.date, name: h.localName || h.name, where: h.counties }));
-      saved.set(`holidays${year}`, JSON.stringify({ at: Date.now(), list }));
-      return list;
-    } catch { return kept ? kept.list : null; }
+      const data = await api('trips', { from: trip.from, to: trip.to });
+      if (`${trip.from}:${trip.to}` !== key) return;
+      trips = data.journeys || []; tripsWhy = '';
+    } catch (e) {
+      if (`${trip.from}:${trip.to}` !== key) return;
+      tripsWhy = e.reason || 'transport';
+    }
+    renderTrips();
   };
-  const dateKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const fromKey = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
-  const midnight = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
-  const daysAway = (d) => Math.round((d - midnight()) / 864e5);
-  const inDays = (n) => (n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`);
-  const shortDay = (d) => d.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' });
-  const runLabel = (a, b) => {
-    const wd = (d) => d.toLocaleDateString('en-AU', { weekday: 'short' }), mon = (d) => d.toLocaleDateString('en-AU', { month: 'short' });
-    return `${wd(a)} ${a.getDate()}${a.getMonth() === b.getMonth() ? '' : ` ${mon(a)}`} – ${wd(b)} ${b.getDate()} ${mon(b)}`;
+  const chooseTrip = (next) => {
+    trip = next;
+    saved.set('trip', JSON.stringify(trip));
+    loadTrips(true);
   };
-  const renderDays = async () => {
-    if (!daysBox) return;
-    const year = new Date().getFullYear();
-    const lists = await Promise.all([holidaysIn(year), holidaysIn(year + 1)]);
-    const picker = `<select class="state" aria-label="Which state's holidays">${STATES.map((s) => `<option${s === homeState ? ' selected' : ''}>${s}</option>`).join('')}</select>`;
-    if (!lists[0] && !lists[1]) {
-      daysBox.innerHTML = `<div class="top"><h2>Public holidays</h2>${picker}</div><p class="quiet">Can’t reach the holidays right now</p>`;
-      daysBox.hidden = false;
-      return;
-    }
-    const names = new Map();
-    for (const h of lists.flat().filter(Boolean)) {
-      if (h.where && !h.where.includes(`AU-${homeState}`)) continue;
-      const name = esc(h.name);
-      names.set(h.date, names.has(h.date) && !names.get(h.date).includes(name) ? `${names.get(h.date)} &amp; ${name}` : name);
-    }
-    const start = midnight();
-    // The next long weekend: walk the days ahead, finding runs of days off.
-    let long = null;
-    const off = (d) => d.getDay() === 0 || d.getDay() === 6 || names.has(dateKey(d));
-    const from = new Date(start); while (off(new Date(from.getTime() - 864e5))) from.setDate(from.getDate() - 1);
-    for (let d = new Date(from), run = []; daysAway(d) < 400; d.setDate(d.getDate() + 1)) {
-      if (off(d)) { run.push(new Date(d)); continue; }
-      if (run.length >= 3 && run.some((r) => names.has(dateKey(r))) && daysAway(run[run.length - 1]) >= 0) { long = run; break; }
-      run = [];
-    }
-    const next = [...names.keys()].filter((k) => daysAway(fromKey(k)) >= 0).sort().slice(0, 3);
-    let longHtml = '';
-    if (long) {
-      const a = long[0], b = long[long.length - 1], why = [...new Set(long.map((d) => names.get(dateKey(d))).filter(Boolean))].join(' &amp; ');
-      const now = daysAway(a) <= 0;
-      longHtml = `<div class="long"><p class="label">${now ? 'Long weekend now' : 'Next long weekend'}</p>
-        <p class="when">${runLabel(a, b)} <span>${long.length} days</span></p>
-        <p class="why">${why}${now ? ` · until ${b.toLocaleDateString('en-AU', { weekday: 'long' })}` : ` · ${inDays(daysAway(a))}`}</p></div>`;
-    }
-    const rows = next.map((k) => { const d = fromKey(k); return `<li><span class="name">${names.get(k)}</span><span class="date">${shortDay(d)} · ${inDays(daysAway(d))}</span></li>`; }).join('');
-    daysBox.innerHTML = `<div class="top"><h2>Public holidays</h2>${picker}</div>${longHtml}${rows ? `<ul>${rows}</ul>` : ''}`;
-    daysBox.hidden = false;
-  };
-  daysBox?.addEventListener('change', (e) => {
-    if (!e.target.matches('select.state')) return;
-    homeState = e.target.value;
-    saved.set('state', homeState);
-    renderDays();
+  tripsBox?.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || b.disabled) return;
+    if (b.dataset.swap !== undefined) {
+      // Going back the way you came: where you were going is where you're leaving from now.
+      const back = !trip.back, froms = back ? HOME_SIDE : CITY_SIDE, tos = back ? CITY_SIDE : HOME_SIDE;
+      const from = froms.includes(trip.to) ? trip.to : froms[0];
+      const to = tos.includes(trip.from) && trip.from !== from ? trip.from : tos.find((k) => k !== from);
+      chooseTrip({ from, to, back });
+    } else if (b.dataset.from) chooseTrip({ ...trip, from: b.dataset.from });
+    else if (b.dataset.to) chooseTrip({ ...trip, to: b.dataset.to });
   });
   renderSkies();
-  renderDays();
-  // Midnight moves "today" along, so both cards are drawn afresh every so often.
-  setInterval(() => { if (document.visibilityState === 'visible') { renderSkies(); renderDays(); } }, 10 * 60 * 1000);
+  loadTrips();
+  // "In 4 min" counts down on its own; the trips themselves are asked for again each minute.
+  setInterval(() => { if (document.visibilityState === 'visible') renderTrips(); }, 20e3);
+  setInterval(() => loadTrips(), 60e3);
+  // Midnight moves "today" along, so the weather is drawn afresh every so often.
+  setInterval(() => { if (document.visibilityState === 'visible') renderSkies(); }, 10 * 60 * 1000);
   const checkWeather = async () => {
     if (WEATHER_KINDS.includes(weatherAsked)) { weather = { kind: weatherAsked, strength: 1 }; goalLight = targetLight(); return; }
     let p = place(), state = null;
@@ -5232,6 +5243,7 @@ dialog:focus{outline:none}
       for (let i = 0; i < 8; i++) hearts.push({ ...viewAt(h, rand(-18, 18), -(6)), vx: rand(-16, 16), age: -i * 0.12, big: i % 2 === 0 });
       c.tagFrom = t; c.tagUntil = t + TAG_SECONDS;
       checkInbox();
+      loadTrips(true);
       if (push === 'granted') { pairDialog.close(); return; }
       // Joined, but this phone can't be sent hearts yet; say why, once.
       pairNote.textContent = push === 'denied' ? 'Notifications are off for this app'
@@ -5365,7 +5377,7 @@ dialog:focus{outline:none}
     resize();
     checkInbox();
     renderSkies();
-    renderDays();
+    loadTrips();
   };
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') { hiddenAt = performance.now(); return; }
