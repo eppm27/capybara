@@ -989,12 +989,16 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     // where the dumbbell goes overhead.
     if (worn.face) wornOnFace(worn.face, c.tag);
     const wear = activity === 'gym' && c.snug ? null : party ? 'party' : worn.head;
-    if (UPRIGHT[wear]) {
+    if (wear === 'party') {
       ctx.save();
       ctx.translate(-4, 0); ctx.rotate(-c.a); ctx.translate(0, -5);
       hatItem(wear, c.tag, t);
       ctx.restore();
-    } else if (wear) wornOnHead(wear, c.tag);
+    } else if (wear) {
+      // Which way is up the screen, in the head's own frame, for the tall hats to lean.
+      hatUp = { x: -Math.sin(c.a), y: -Math.cos(c.a) };
+      wornOnHead(wear, c.tag);
+    }
     // The tower: each mandarin higher up sits closer to us, so it looks a little bigger, leans up the
     // screen whichever way the capybara faces (so every layer shows), and sways more.
     ctx.translate(-2, 0);
@@ -2681,8 +2685,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     setMood(spot.item.key);
     picker = null;
   };
-  // Tall hats stand up off the head, so they read from across the pond, drawn upright with their
-  // bottom edge on the top of the head. In the picker the same drawing, smaller.
+  // Hats drawn side-on, standing upright with their bottom edge at y = 0: the party hat on the head on
+  // a birthday or the anniversary, and in the picker the tall hats, which read best from the side.
   const UPRIGHT = { party: [0.8, 13], chef: [0.78, 14], tophat: [0.86, 12], santa: [0.85, 12], cowboy: [0.95, 9], bunny: [0.8, 14], antlers: [0.85, 12], tiara: [0.95, 9] };
   const fluff = (x, y, r, fill, under) => {
     for (const [dx, dy, col] of [[1, 1.4, under], [0, 0, fill]]) {
@@ -2798,13 +2802,27 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
     ctx.closePath();
   };
+  // Tall hats lean a little toward us, the way the scene sees anything standing up: the base stays on
+  // the head and the top shifts up the screen. hatUp is that direction in the head's own frame.
+  let hatUp = { x: 0, y: -1 };
+  const column = (x, y, h, r0, r1, wall, side) => {
+    const tx = x + hatUp.x * h, ty = y + hatUp.y * h, px = -hatUp.y, py = hatUp.x;
+    ctx.fillStyle = wall; ellipse(ctx, x, y, r0, r0); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x + px * r0, y + py * r0); ctx.lineTo(tx + px * r1, ty + py * r1); ctx.lineTo(tx - px * r1, ty - py * r1); ctx.lineTo(x - px * r0, y - py * r0); ctx.closePath(); ctx.fill();
+    if (side) {
+      ctx.fillStyle = side;
+      ctx.beginPath(); ctx.moveTo(x + px * r0, y + py * r0); ctx.lineTo(tx + px * r1, ty + py * r1); ctx.lineTo(tx + px * r1 * 0.55, ty + py * r1 * 0.55); ctx.lineTo(x + px * r0 * 0.55, y + py * r0 * 0.55); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(x - px * r0 * 0.6, y - py * r0 * 0.6); ctx.lineTo(tx - px * r1 * 0.6, ty - py * r1 * 0.6); ctx.stroke();
+    }
+    return { x: tx, y: ty };
+  };
   const wornOnHead = (kind, tag) => {
     const wc = wearColours(tag);
     ctx.save();
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     if (kind === 'cap') {
-
-      // A sage cap on backwards: its crown over the top of the head, its peak out over the back of the neck.
+      // A sage cap on backwards: its peak out over the back of the neck, its round crown on the head.
       ctx.fillStyle = 'rgba(60,40,30,.16)';
       ctx.beginPath(); ctx.ellipse(-19, 2, 11.5, 12.5, 0, Math.PI / 2, Math.PI * 1.5); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#7fb08a';
@@ -2812,38 +2830,149 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 1.1;
       ctx.beginPath(); ctx.ellipse(-21, 0, 8, 9, 0, Math.PI * 0.6, Math.PI * 1.4); ctx.stroke();
       shade(-6, 0, 16.5, 16.5);
-      ctx.fillStyle = '#9cc7a4'; ellipse(ctx, -6, 0, 16.5, 16.5); ctx.fill();
-      const g = ctx.createRadialGradient(-9, -5, 1, -6, 0, 17);
+      const top = column(-6, 0, 4, 16, 14.5, '#8dbb96', '#7fae89');
+      ctx.fillStyle = '#9cc7a4'; ellipse(ctx, top.x, top.y, 14.5, 14.5); ctx.fill();
+      const g = ctx.createRadialGradient(top.x - 3, top.y - 5, 1, top.x, top.y, 15);
       g.addColorStop(0, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = g; ellipse(ctx, -6, 0, 16.5, 16.5); ctx.fill();
+      ctx.fillStyle = g; ellipse(ctx, top.x, top.y, 14.5, 14.5); ctx.fill();
       ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 1.1;
       for (let i = 0; i < 6; i++) {
         const a = (i / 6) * TAU;
-        ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(-6 + Math.cos(a) * 16, Math.sin(a) * 16); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(top.x, top.y); ctx.lineTo(top.x + Math.cos(a) * 14, top.y + Math.sin(a) * 14); ctx.stroke();
       }
-      ctx.fillStyle = wc.main; ellipse(ctx, -6, 0, 3, 3); ctx.fill();
+      ctx.fillStyle = wc.main; ellipse(ctx, top.x, top.y, 3, 3); ctx.fill();
     } else if (kind === 'bucket') {
-      // A khaki bucket hat: a round brim all the way round, stitched, with a band round the crown.
+      // A khaki bucket hat: a round stitched brim all the way round, a band round the crown.
       const x = -6;
       shade(x, 0, 19, 19);
       ctx.fillStyle = '#d8c39b'; ellipse(ctx, x, 0, 19, 19); ctx.fill();
       ctx.strokeStyle = 'rgba(150,120,70,.35)'; ctx.lineWidth = 1;
       for (const r of [15, 17.3]) { ellipse(ctx, x, 0, r, r); ctx.stroke(); }
-      ctx.fillStyle = '#e7d5b0'; ellipse(ctx, x, 0, 12, 12); ctx.fill();
-      ctx.strokeStyle = wc.main; ctx.lineWidth = 3; ellipse(ctx, x, 0, 12, 12); ctx.stroke();
-      ctx.strokeStyle = 'rgba(150,120,70,.3)'; ctx.lineWidth = 1; ellipse(ctx, x, 0, 6.5, 6.5); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,.3)'; ellipse(ctx, x - 3, -3, 4.5, 3.5); ctx.fill();
+      let top = column(x, 0, 2.5, 12, 12, wc.main);
+      top = column(top.x, top.y, 4, 12, 11, '#e2cfa8', '#d2bd94');
+      ctx.fillStyle = '#e7d5b0'; ellipse(ctx, top.x, top.y, 11, 11); ctx.fill();
+      ctx.strokeStyle = 'rgba(150,120,70,.3)'; ctx.lineWidth = 1; ellipse(ctx, top.x, top.y, 6, 6); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.3)'; ellipse(ctx, top.x - 3, top.y - 3, 4.5, 3.5); ctx.fill();
+    } else if (kind === 'chef') {
+      // A tall chef's hat: its band and pleated side, then the big puff on top.
+      const x = -7;
+      ctx.fillStyle = 'rgba(60,40,30,.18)'; ellipse(ctx, x + 3, 4, 14, 14); ctx.fill();
+      let top = column(x, 0, 3.5, 10.5, 10.5, wc.main);
+      top = column(top.x, top.y, 6, 10.5, 11, '#f1ece2', '#ddd6c8');
+      const lobes = 7;
+      ctx.fillStyle = '#e4ded2';
+      for (let i = 0; i < lobes; i++) { const a = (i / lobes) * TAU; ellipse(ctx, top.x + Math.cos(a) * 7.5 + 0.8, top.y + Math.sin(a) * 7.5 + 1.1, 6.3, 6.3); ctx.fill(); }
+      ctx.fillStyle = '#fffdf8';
+      for (let i = 0; i < lobes; i++) { const a = (i / lobes) * TAU; ellipse(ctx, top.x + Math.cos(a) * 7.5, top.y + Math.sin(a) * 7.5, 6.3, 6.3); ctx.fill(); }
+      ellipse(ctx, top.x, top.y, 9, 9); ctx.fill();
+      ctx.strokeStyle = '#e4ded2'; ctx.lineWidth = 1.1;
+      for (let i = 0; i < lobes; i++) { const a = ((i + 0.5) / lobes) * TAU; ctx.beginPath(); ctx.moveTo(top.x + Math.cos(a) * 3.5, top.y + Math.sin(a) * 3.5); ctx.lineTo(top.x + Math.cos(a) * 10.5, top.y + Math.sin(a) * 10.5); ctx.stroke(); }
+      ctx.fillStyle = 'rgba(255,255,255,.95)'; ellipse(ctx, top.x - 4.5, top.y - 4.5, 2.8, 1.8, -0.7); ctx.fill();
+    } else if (kind === 'tophat') {
+      // A top hat: the brim on the head, a band in their colour, the tall black crown and its flat top.
+      const x = -7;
+      ctx.fillStyle = 'rgba(60,40,30,.18)'; ellipse(ctx, x + 3, 4, 17, 17); ctx.fill();
+      ctx.fillStyle = '#2a2631'; ellipse(ctx, x, 0, 16.5, 16.5); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 1.1; ellipse(ctx, x, 0, 15, 15); ctx.stroke();
+      let top = column(x, 0, 3.5, 10, 10, wc.main);
+      top = column(top.x, top.y, 10, 10, 10.5, '#3a3544', '#2e2a36');
+      const g = ctx.createRadialGradient(top.x - 3, top.y - 3, 1, top.x, top.y, 11);
+      g.addColorStop(0, '#615a6e'); g.addColorStop(1, '#423c4d');
+      ctx.fillStyle = g; ellipse(ctx, top.x, top.y, 10.5, 10.5); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.2)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(top.x, top.y, 8, Math.PI * 1.05, Math.PI * 1.5); ctx.stroke();
+    } else if (kind === 'santa') {
+      // A Christmas hat: a white fur rim round the crown and a red cone rising to a fluffy pom-pom.
+      const x = -7;
+      ctx.fillStyle = 'rgba(60,40,30,.18)'; ellipse(ctx, x + 3, 4, 15, 15); ctx.fill();
+      for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; ctx.fillStyle = '#e9e2d8'; ellipse(ctx, x + Math.cos(a) * 12 + 0.8, Math.sin(a) * 12 + 1, 3.8, 3.8); ctx.fill(); }
+      for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; ctx.fillStyle = '#fffaf2'; ellipse(ctx, x + Math.cos(a) * 12, Math.sin(a) * 12, 3.8, 3.8); ctx.fill(); }
+      const tip = column(x, 0, 14, 10, 1.5, '#d4473f', '#b7362f');
+      ctx.fillStyle = 'rgba(255,255,255,.2)'; ellipse(ctx, x - 3, -3, 3, 2, -0.6); ctx.fill();
+      fluff(tip.x, tip.y, 5.5, '#fffaf2', '#e9e2d8');
+    } else if (kind === 'cowboy') {
+      // A cowboy hat: a long brim turned up at the sides, a band with a star, and the crown with a
+      // dent down the middle.
+      const x = -7;
+      ctx.fillStyle = 'rgba(60,40,30,.18)'; ellipse(ctx, x + 3, 4, 19, 23); ctx.fill();
+      ctx.fillStyle = '#9b6b3f'; ellipse(ctx, x, 0, 19, 23); ctx.fill();
+      ctx.fillStyle = '#b7854f'; ellipse(ctx, x, 0, 17, 16.5); ctx.fill();
+      ctx.strokeStyle = '#7f5530'; ctx.lineWidth = 2.4;
+      for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(x, 0, 18, 22, 0, s > 0 ? 0.35 : Math.PI + 0.35, s > 0 ? Math.PI - 0.35 : TAU - 0.35); ctx.stroke(); }
+      let top = column(x, 0, 2.5, 10, 10, '#6f4a2c');
+      ctx.fillStyle = wc.main; starPath(x + 1, 8, 3.2); ctx.fill();
+      top = column(top.x, top.y, 6, 10, 9, '#c08a55', '#a8763f');
+      ctx.fillStyle = '#c99561'; ellipse(ctx, top.x, top.y, 9, 9); ctx.fill();
+      ctx.strokeStyle = '#8f6036'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(top.x - 6, top.y); ctx.quadraticCurveTo(top.x, top.y + 1, top.x + 6, top.y); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.22)'; ellipse(ctx, top.x - 3, top.y - 4, 3.5, 1.8, -0.2); ctx.fill();
+    } else if (kind === 'bunny') {
+      // A headband over the top of the head with two long white bunny ears lying back over it.
+      ctx.strokeStyle = 'rgba(60,40,30,.16)'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(-1.5, -20); ctx.quadraticCurveTo(4.5, 2, -1.5, 22); ctx.stroke();
+      ctx.strokeStyle = '#f2ebe4'; ctx.lineWidth = 3.6;
+      ctx.beginPath(); ctx.moveTo(-3, -21); ctx.quadraticCurveTo(3, 0, -3, 21); ctx.stroke();
+      for (const [s, r] of [[-1, -0.12], [1, 0.22]]) {
+        ctx.save(); ctx.translate(0, s * 7); ctx.rotate(Math.PI + r * s);
+        ctx.fillStyle = 'rgba(60,40,30,.16)'; ellipse(ctx, 15, 2, 15, 6); ctx.fill();
+        ctx.fillStyle = '#fffaf5'; ellipse(ctx, 15, 0, 15, 6); ctx.fill();
+        ctx.strokeStyle = '#ece3dc'; ctx.lineWidth = 1; ellipse(ctx, 15, 0, 15, 6); ctx.stroke();
+        ctx.fillStyle = wc.light; ellipse(ctx, 15.5, 0, 10.5, 3); ctx.fill();
+        ctx.restore();
+      }
+    } else if (kind === 'antlers') {
+      // A reindeer headband: a band over the head, two branching antlers spreading out to the sides,
+      // a sprig of holly and a little gold bell in the middle.
+      ctx.strokeStyle = '#8b6142'; ctx.lineWidth = 3.4;
+      for (const s of [-1, 1]) {
+        ctx.beginPath(); ctx.moveTo(-4, s * 15); ctx.quadraticCurveTo(-7, s * 25, -16, s * 33);
+        ctx.moveTo(-6, s * 23); ctx.lineTo(3, s * 29); ctx.moveTo(-11, s * 29); ctx.lineTo(-6, s * 36);
+        ctx.moveTo(-9, s * 26); ctx.lineTo(-19, s * 24); ctx.stroke();
+      }
+      ctx.strokeStyle = '#a97c58'; ctx.lineWidth = 1.1;
+      for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(-3, s * 16); ctx.quadraticCurveTo(-6, s * 24, -14, s * 31); ctx.stroke(); }
+      ctx.strokeStyle = 'rgba(60,40,30,.16)'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(-3.5, -20); ctx.quadraticCurveTo(2.5, 2, -3.5, 22); ctx.stroke();
+      ctx.strokeStyle = '#7a5a44'; ctx.lineWidth = 3.4;
+      ctx.beginPath(); ctx.moveTo(-5, -21); ctx.quadraticCurveTo(1, 0, -5, 21); ctx.stroke();
+      ctx.fillStyle = '#8fcf72'; ellipse(ctx, -2, -5, 4.2, 2, 0.5); ctx.fill(); ellipse(ctx, -2, 5, 4.2, 2, -0.5); ctx.fill();
+      ctx.fillStyle = '#f2c94c'; ellipse(ctx, -1, 0, 3.8, 3.8); ctx.fill();
+      ctx.fillStyle = wc.deep; ellipse(ctx, 0, 0, 1.1, 1.1); ctx.fill();
+    } else if (kind === 'tiara') {
+      // A silver tiara on a band over the top of the head, its points standing up (leaning toward us
+      // like the tall hats) and a pink gem on the middle one.
+      const bx = (y) => -5 + 6 * (1 - (y / 20) ** 2);
+      // Tipped forward as well as leaning, so the points never lie flat along the band.
+      const tip = (h) => ({ x: h * 0.75 + hatUp.x * h * 0.3, y: hatUp.y * h * 0.5 });
+      ctx.strokeStyle = 'rgba(60,40,30,.16)'; ctx.lineWidth = 3.4;
+      ctx.beginPath(); ctx.moveTo(-3.5, -19); ctx.quadraticCurveTo(2.5, 2, -3.5, 21); ctx.stroke();
+      ctx.strokeStyle = '#c8c2d4'; ctx.lineWidth = 3.2;
+      ctx.beginPath(); ctx.moveTo(-5, -20); ctx.quadraticCurveTo(1, 0, -5, 20); ctx.stroke();
+      ctx.fillStyle = '#efecf5'; ctx.strokeStyle = '#bdb6cc'; ctx.lineWidth = 1;
+      const pts = [[-13, 5], [-6.5, 8], [0, 12], [6.5, 8], [13, 5]];
+      for (const [y, h] of [...pts].sort((a, b) => (a[0] - b[0]) * hatUp.y)) {
+        const x = bx(y);
+        ctx.beginPath(); ctx.moveTo(x, y - 3.4); ctx.lineTo(x + tip(h).x, y + tip(h).y); ctx.lineTo(x, y + 3.4); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+      ctx.strokeStyle = '#f4f2f8'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(-5, -19); ctx.quadraticCurveTo(1, 0, -5, 19); ctx.stroke();
+      const gx = bx(0) + tip(7).x, gy = tip(7).y;
+      ctx.fillStyle = wc.main; ellipse(ctx, gx, gy, 2.8, 2.8); ctx.fill();
+      ctx.fillStyle = '#fff'; ellipse(ctx, gx - 0.8, gy - 0.8, 0.9, 0.9); ctx.fill();
+      ctx.fillStyle = '#bfe3ff';
+      for (const y of [-6.5, 6.5]) { ellipse(ctx, bx(y) + tip(4).x, y + tip(4).y, 1.6, 1.6); ctx.fill(); }
     } else if (kind === 'souwester') {
       // A yellow rain hat, its brim longer at the back to keep the rain off the neck.
       const x = -6;
       shade(x - 3, 0, 21, 19);
       ctx.fillStyle = '#efbd2b'; ellipse(ctx, x - 3, 0, 21, 19); ctx.fill();
       ctx.strokeStyle = 'rgba(170,120,20,.4)'; ctx.lineWidth = 1; ellipse(ctx, x - 3, 0, 17.5, 15.5); ctx.stroke();
-      ctx.fillStyle = '#ffd54a'; ellipse(ctx, x, 0, 12, 12); ctx.fill();
+      const top = column(x, 0, 5, 12, 10.5, '#f6c936', '#e3b020');
+      ctx.fillStyle = '#ffd54a'; ellipse(ctx, top.x, top.y, 10.5, 10.5); ctx.fill();
       ctx.strokeStyle = 'rgba(190,140,20,.45)'; ctx.lineWidth = 1.1;
-      for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + 0.4; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + Math.cos(a) * 12, Math.sin(a) * 12); ctx.stroke(); }
-      ctx.fillStyle = wc.main; ellipse(ctx, x, 0, 2.6, 2.6); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,.5)'; ellipse(ctx, x - 5, -5, 4, 2.2, -0.7); ctx.fill(); ellipse(ctx, x - 16, 9, 2.4, 1.3, 0.8); ctx.fill();
+      for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + 0.4; ctx.beginPath(); ctx.moveTo(top.x, top.y); ctx.lineTo(top.x + Math.cos(a) * 10.5, top.y + Math.sin(a) * 10.5); ctx.stroke(); }
+      ctx.fillStyle = wc.main; ellipse(ctx, top.x, top.y, 2.6, 2.6); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.5)'; ellipse(ctx, top.x - 4.5, top.y - 4.5, 3.6, 2, -0.7); ctx.fill(); ellipse(ctx, x - 16, 9, 2.4, 1.3, 0.8); ctx.fill();
     } else if (kind === 'umbrella') {
       // An umbrella held up over the back of the head; the eyes peek out in front of it.
       const x = -24, R = 31, n = 8, her = tag === '#ffc2d5';
@@ -2887,18 +3016,20 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       ctx.fillStyle = '#f7efe1'; for (let y = -15; y <= 15; y += 5) { ellipse(ctx, 2.5, y, 3.3, 3); ctx.fill(); }
       ctx.fillStyle = wc.main; ellipse(ctx, -10, 0, 3, 3); ctx.fill();
     } else if (kind === 'mortarboard') {
-      // A graduation cap: a flat square board on top and a tassel in their colour hanging off one corner.
-      const x = -6;
-      ctx.fillStyle = '#2f2b36'; ellipse(ctx, x, 0, 12, 13); ctx.fill();
-      ctx.save(); ctx.translate(x, 0); ctx.rotate(Math.PI / 4);
-      ctx.fillStyle = 'rgba(60,40,30,.2)'; ctx.fillRect(-14, -13, 30, 30);
-      ctx.fillStyle = '#383341'; ctx.fillRect(-15, -15, 30, 30);
-      ctx.strokeStyle = '#524b5f'; ctx.lineWidth = 1.4; ctx.strokeRect(-15, -15, 30, 30);
-      ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(-15, -15, 30, 10);
-      ctx.restore();
+      // A graduation cap: a snug cap on the head with the flat square board on top of it, and a tassel
+      // in their colour hanging off the board.
+      const x = -7;
+      ctx.fillStyle = 'rgba(60,40,30,.18)'; ellipse(ctx, x + 3, 4, 15, 15); ctx.fill();
+      const top = column(x, 0, 5, 11.5, 11.5, '#2f2b36');
+      ctx.save(); ctx.translate(top.x, top.y); ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = 'rgba(30,20,30,.25)'; ctx.fillRect(-12.5, -11.5, 26, 26);
+      ctx.fillStyle = '#383341'; ctx.fillRect(-13, -13, 26, 26);
+      ctx.strokeStyle = '#524b5f'; ctx.lineWidth = 1.4; ctx.strokeRect(-13, -13, 26, 26);
+      ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(-13, -13, 26, 9);
       ctx.strokeStyle = wc.main; ctx.lineWidth = 1.8;
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 21); ctx.quadraticCurveTo(x - 1, 24, x - 3, 26); ctx.stroke();
-      ctx.fillStyle = wc.main; ellipse(ctx, x, 0, 2.8, 2.8); ctx.fill(); ellipse(ctx, x - 3.5, 27.5, 3, 4.2, 0.5); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(12, 12); ctx.lineTo(14, 17); ctx.stroke();
+      ctx.fillStyle = wc.main; ellipse(ctx, 0, 0, 2.6, 2.6); ctx.fill(); ellipse(ctx, 14.5, 19, 2.6, 3.8); ctx.fill();
+      ctx.restore();
     } else if (kind === 'beanie' || kind === 'bobble') {
       // A knitted hat, snug over the back of the head with the ears poking out, a pom-pom on top:
       // oatmeal with a lavender pom for Jonny, cream with pink stripes and a big fluffy pom for Ellis.
@@ -2953,20 +3084,22 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
         ctx.fillStyle = wc.main; ellipse(ctx, -12, s * 21, 3, 2.6); ctx.fill();
       }
     } else if (kind === 'sunhat') {
-      // A round straw brim resting on the crown; the eyes, out at the sides, peek out from under it.
+      // A wide straw brim resting on the crown, a ribbon round the crown with a little white flower;
+      // the eyes, out at the sides, peek out from under the brim.
       const x = -7;
       shade(x, 0, 20, 20);
       ctx.fillStyle = '#f2d59b'; ellipse(ctx, x, 0, 20, 20); ctx.fill();
       ctx.strokeStyle = '#dfbd7a'; ctx.lineWidth = 1.3; ellipse(ctx, x, 0, 20, 20); ctx.stroke();
       ctx.strokeStyle = 'rgba(190,150,80,.35)'; ctx.lineWidth = 1;
       for (const r of [14, 17]) { ellipse(ctx, x, 0, r, r); ctx.stroke(); }
-      const g = ctx.createRadialGradient(x - 3, -3, 1, x, 0, 11);
+      let top = column(x, 0, 3, 10.5, 10.5, wc.main);
+      top = column(top.x, top.y, 3, 10.5, 10, '#efd398', '#e0bf7c');
+      const g = ctx.createRadialGradient(top.x - 3, top.y - 3, 1, top.x, top.y, 10.5);
       g.addColorStop(0, '#fff2cf'); g.addColorStop(1, '#efd398');
-      ctx.fillStyle = g; ellipse(ctx, x, 0, 10.5, 10.5); ctx.fill();
-      ctx.strokeStyle = wc.main; ctx.lineWidth = 3.2; ellipse(ctx, x, 0, 10.5, 10.5); ctx.stroke();
+      ctx.fillStyle = g; ellipse(ctx, top.x, top.y, 10, 10); ctx.fill();
       ctx.fillStyle = '#ffffff';
-      for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; ellipse(ctx, x - 3 + Math.cos(a) * 2.6, 10.2 + Math.sin(a) * 2.6, 2, 2); ctx.fill(); }
-      ctx.fillStyle = '#ffd36e'; ellipse(ctx, x - 3, 10.2, 1.6, 1.6); ctx.fill();
+      for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; ellipse(ctx, x - 3 + Math.cos(a) * 2.6, 10.6 + Math.sin(a) * 2.6, 2, 2); ctx.fill(); }
+      ctx.fillStyle = '#ffd36e'; ellipse(ctx, x - 3, 10.6, 1.6, 1.6); ctx.fill();
     } else if (kind === 'flower') {
       // A buttery yellow flower tucked in by one ear.
       ctx.translate(-9, -16);
@@ -3003,30 +3136,31 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
         ctx.fillStyle = '#ffb96b'; ellipse(ctx, fx, fy, 1.4, 1.4); ctx.fill();
       }
     } else if (kind === 'catears') {
-      // A dark headband from side to side over the top of the head, with two cat ears on it.
+      // A dark headband over the top of the head with two cat ears standing up on it, leaning toward
+      // us like the tall hats (and tipped a little forward, so they show from every side).
       ctx.strokeStyle = 'rgba(60,40,30,.16)'; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.moveTo(-5.5, -20); ctx.quadraticCurveTo(0.5, 2, -5.5, 22); ctx.stroke();
       ctx.strokeStyle = '#4a4152'; ctx.lineWidth = 3.4;
       ctx.beginPath(); ctx.moveTo(-7, -21); ctx.quadraticCurveTo(-1, 0, -7, 21); ctx.stroke();
-      for (const s of [-1, 1]) {
-        ctx.fillStyle = 'rgba(60,40,30,.16)';
-        ctx.beginPath(); ctx.moveTo(0, s * 3.5 + 2); ctx.lineTo(-16, s * 12 + 2); ctx.lineTo(-4, s * 18.5 + 2); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#4a4152';
-        ctx.beginPath(); ctx.moveTo(-1.5, s * 3); ctx.lineTo(-17.5, s * 11.5); ctx.lineTo(-5.5, s * 18); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = wc.main;
-        ctx.beginPath(); ctx.moveTo(-3.6, s * 6.2); ctx.lineTo(-13.5, s * 11.6); ctx.lineTo(-6.2, s * 15.2); ctx.closePath(); ctx.fill();
-      }
+      const ear = (s, k, fill) => {
+        const ax = -3.2, ay = s * 5.5, bx = -5.8, by = s * 17, mx = (ax + bx) / 2, my = (ay + by) / 2;
+        const tx = mx + (8 + hatUp.x * 3.5) * k, ty = my + (s * 2.5 + hatUp.y * 6) * k;
+        const cx = mx + (ax - mx) * k, cy = my + (ay - my) * k, dx = mx + (bx - mx) * k, dy = my + (by - my) * k;
+        ctx.fillStyle = fill; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(tx, ty); ctx.lineTo(dx, dy); ctx.closePath(); ctx.fill();
+      };
+      for (const s of [-1, 1].sort((a, b) => (a - b) * hatUp.y)) { ear(s, 1, '#4a4152'); ear(s, 0.6, wc.main); }
     } else if (kind === 'beret') {
-      // A mustard beret worn a little to one side, a stalk on top and a pink heart pin.
+      // A mustard beret, soft and puffed up, a stalk on top and a pink heart pin.
       const x = -6;
       shade(x, 1.5, 16, 15);
-      ctx.fillStyle = '#efc46b'; ellipse(ctx, x, 1.5, 16, 15); ctx.fill();
-      const g = ctx.createRadialGradient(x - 5, -3, 1, x, 1.5, 16);
+      const top = column(x, 1.5, 3, 14.5, 15.5, '#e2b558', '#d4a548');
+      ctx.fillStyle = '#efc46b'; ellipse(ctx, top.x, top.y, 16, 15); ctx.fill();
+      const g = ctx.createRadialGradient(top.x - 5, top.y - 4.5, 1, top.x, top.y, 16);
       g.addColorStop(0, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = g; ellipse(ctx, x, 1.5, 16, 15); ctx.fill();
-      ctx.strokeStyle = 'rgba(180,130,50,.35)'; ctx.lineWidth = 1; ellipse(ctx, x, 1.5, 13, 12); ctx.stroke();
-      ctx.fillStyle = '#d9a64c'; ellipse(ctx, x, 1.5, 2.2, 2.2); ctx.fill();
-      ctx.save(); ctx.translate(x + 7, 9); ctx.rotate(-Math.PI / 2);
+      ctx.fillStyle = g; ellipse(ctx, top.x, top.y, 16, 15); ctx.fill();
+      ctx.strokeStyle = 'rgba(180,130,50,.35)'; ctx.lineWidth = 1; ellipse(ctx, top.x, top.y, 13, 12); ctx.stroke();
+      ctx.fillStyle = '#d9a64c'; ellipse(ctx, top.x, top.y, 2.2, 2.2); ctx.fill();
+      ctx.save(); ctx.translate(top.x + 7, top.y + 7.5); ctx.rotate(-Math.PI / 2);
       heartPath(ctx, 0, 1.8, 4.6); ctx.fillStyle = wc.main; ctx.fill();
       ctx.restore();
     } else if (kind === 'clips') {
