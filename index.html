@@ -20,7 +20,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#fff5f2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#231b29" media="(prefers-color-scheme: dark)">
-<meta name="claude:search" content="A top-down hot spring where two capybaras named Jonny and Ellis soak together. Four spots around the spring are things to do together: tap the nap mat and they cuddle up and doze off, tap the cooking pot and they share a floating tray of soup and mandarin slices, tap the gym and they lift tiny dumbbells in sweatbands, tap the cushion of controllers and they play games side by side. A bamboo spout pours water in, mandarins can be dropped in the water or stacked on their heads and tidied into a basket, a little sign counts the days they've been together, the light follows the time of day with lanterns and fireflies at night, the seasons follow the Australian calendar with jacaranda in spring, frangipani in summer, falling leaves in autumn and snow in winter, and a letter on a lily pad opens a love card. A cute couple's gift.">
+<meta name="claude:search" content="A top-down hot spring where two capybaras named Jonny and Ellis soak together. Four spots around the spring are things to do together: tap the nap mat and they cuddle up and doze off, tap the cooking pot and they cook something together, a different dish each time (hotpot, dumplings, pancakes or onsen eggs), and share it on a floating tray, tap the gym and they lift tiny dumbbells in sweatbands, tap the cushion of controllers and they play games side by side. A bamboo spout pours water in, mandarins can be dropped in the water or stacked on their heads and tidied into a basket, a little sign counts the days they've been together, the light follows the time of day with lanterns and fireflies at night, the seasons follow the Australian calendar with jacaranda in spring, frangipani in summer, falling leaves in autumn and snow in winter, and a letter on a lily pad opens a love card. A cute couple's gift.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="For my hubby">
 <!-- Link previews need an absolute image address; this one is the love card, served from the GitHub repo. -->
@@ -575,12 +575,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     r.fillStyle = '#e39d86'; ellipse(r, POT.x, POT.y, 36, 32); r.fill();
     r.fillStyle = '#f3b9a3'; ellipse(r, POT.x, POT.y, 31, 27); r.fill();
     r.fillStyle = '#c97c66'; ellipse(r, POT.x - 38, POT.y, 6, 9); r.fill(); ellipse(r, POT.x + 38, POT.y, 6, 9); r.fill();
-    r.fillStyle = '#ffc98e'; ellipse(r, POT.x, POT.y + 1, 26, 22); r.fill();
-    r.save();
-    r.translate(POT.x + 8, POT.y - 4); r.rotate(-0.7);
-    r.fillStyle = '#d8a46c'; rrect(r, 0, -3, 54, 6, 3); r.fill();
-    r.fillStyle = '#e8bb83'; ellipse(r, 0, 0, 8, 6.5); r.fill();
-    r.restore();
+    // What's cooking in it changes, so that's drawn with everything else that moves (see `pot`).
 
     // The gym corner, top right: a mint mat with two little dumbbells and a kettlebell.
     r.save();
@@ -671,6 +666,10 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   const PIXEL_COLOURS = ['#ffcf6e', '#7fd3b8', '#ff8fae', '#8fbaff', '#c9b6ff'];
   // How far the cooking tray has faded in, 0 to 1, and where it was last laid out.
   let tray = 0, trayAt = null;
+  // What they cook together: a different dish each time, in turn, remembered on this phone.
+  const DISHES = ['hotpot', 'dumplings', 'pancakes', 'eggs'];
+  let dish = (() => { try { return DISHES[Number(localStorage.getItem('spring.dish')) % DISHES.length] || DISHES[0]; } catch { return DISHES[0]; } })();
+  let flipAt = -9;
   // How many mandarins are sitting in the basket, and until when they stay before it's tidied.
   let basketHeld = 0, basketUntil = 0;
   // How long they've been together: since 17 October 2026, 4:11 am, on this device's clock.
@@ -740,6 +739,11 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   const setActivity = (next, t) => {
     activity = activity === next ? null : next;
     pair = null;
+    // Each time they start cooking, it's the next dish.
+    if (activity === 'cook') {
+      const i = (DISHES.indexOf(dish) + 1) % DISHES.length;
+      dish = DISHES[i]; saved.set('dish', String(i));
+    }
     for (const c of capys) c.goal = null;
     // Lifting needs a clear head, so any tower tumbles into the water.
     if (activity === 'gym') for (const c of capys) if (c.stack.length) topple(c, t);
@@ -1231,7 +1235,149 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     ctx.restore();
   };
 
-  // Cooking: a little floating tray with a bowl of soup and mandarin slices to share.
+  // ---------- The dishes: what's in the pot, and what's served on the tray ----------
+  const steamBubbles = (t, n, r0, col) => {
+    for (let i = 0; i < n; i++) {
+      const k = (t * 1.3 + i * 0.37) % 1, r = Math.max(0, r0 * Math.sin(k * Math.PI));
+      ctx.fillStyle = col; ellipse(ctx, Math.cos(i * 2.1) * 5, Math.sin(i * 2.1) * 5, r, r); ctx.fill();
+    }
+  };
+  const tofu = (x, y, s, rot) => {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+    ctx.fillStyle = '#fffaf0'; rrect(ctx, -s / 2, -s / 2, s, s, 1.6); ctx.fill();
+    ctx.strokeStyle = 'rgba(200,170,130,.5)'; ctx.lineWidth = 0.8; rrect(ctx, -s / 2, -s / 2, s, s, 1.6); ctx.stroke();
+    ctx.restore();
+  };
+  const shiitake = (x, y, r) => {
+    ctx.fillStyle = '#9b6a45'; ellipse(ctx, x, y, r, r); ctx.fill();
+    ctx.strokeStyle = '#f0d9bc'; ctx.lineWidth = 1.1; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x - r * 0.55, y - r * 0.55); ctx.lineTo(x + r * 0.55, y + r * 0.55); ctx.moveTo(x + r * 0.55, y - r * 0.55); ctx.lineTo(x - r * 0.55, y + r * 0.55); ctx.stroke();
+  };
+  const greens = (x, y, rx, ry, rot) => {
+    ctx.fillStyle = '#8fd07a'; ellipse(ctx, x, y, rx, ry, rot); ctx.fill();
+    ctx.strokeStyle = '#e8f6d8'; ctx.lineWidth = 0.9;
+    ctx.beginPath(); ctx.moveTo(x - Math.cos(rot) * rx * 0.8, y - Math.sin(rot) * rx * 0.8); ctx.lineTo(x + Math.cos(rot) * rx * 0.8, y + Math.sin(rot) * rx * 0.8); ctx.stroke();
+  };
+  // A dumpling from above: a plump crescent with pleats along its top.
+  const dumpling = (x, y, s, rot) => {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s);
+    ctx.fillStyle = 'rgba(150,110,80,.18)'; ellipse(ctx, 0.8, 1.2, 7.4, 5.4); ctx.fill();
+    ctx.fillStyle = '#fffaf2'; ctx.beginPath(); ctx.moveTo(-7, 1); ctx.quadraticCurveTo(0, -9, 7, 1); ctx.quadraticCurveTo(0, 6.5, -7, 1); ctx.fill();
+    ctx.strokeStyle = 'rgba(196,160,124,.7)'; ctx.lineWidth = 0.9; ctx.stroke();
+    ctx.strokeStyle = '#e6d6c2'; ctx.lineWidth = 1; ctx.lineCap = 'round';
+    for (const px of [-3.5, 0, 3.5]) { ctx.beginPath(); ctx.moveTo(px - 1, -2.6); ctx.quadraticCurveTo(px, -0.4, px + 1, -2.8); ctx.stroke(); }
+    ctx.restore();
+  };
+  const pancake = (x, y, r, under) => {
+    ctx.fillStyle = under ? '#d48f4a' : '#e8a95c'; ellipse(ctx, x, y, r, r * 0.88); ctx.fill();
+    ctx.fillStyle = under ? '#e0a35e' : '#f6c886'; ellipse(ctx, x - r * 0.08, y - r * 0.08, r * 0.78, r * 0.68); ctx.fill();
+  };
+  const egg = (x, y, s, rot) => {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+    ctx.fillStyle = 'rgba(120,90,70,.15)'; ellipse(ctx, 0.8, 1, 5.6 * s, 7 * s); ctx.fill();
+    ctx.fillStyle = '#fbf1e0'; ellipse(ctx, 0, 0, 5.4 * s, 6.8 * s); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.75)'; ellipse(ctx, -1.6 * s, -2.2 * s, 1.8 * s, 2.4 * s); ctx.fill();
+    ctx.restore();
+  };
+  const softEgg = (x, y, s) => {
+    ctx.fillStyle = '#fffdf6'; ellipse(ctx, x, y, 8 * s, 6.8 * s); ctx.fill();
+    ctx.fillStyle = '#ffb347'; ellipse(ctx, x + 0.5 * s, y + 0.4 * s, 4 * s, 3.6 * s); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.6)'; ellipse(ctx, x - 0.8 * s, y - 0.8 * s, 1.3 * s, 1 * s); ctx.fill();
+  };
+  const chopsticks = (y) => {
+    for (const dy of [-1.8, 1.8]) {
+      ctx.fillStyle = '#c98e5c'; rrect(ctx, -17, y + dy - 1.1, 34, 2.2, 1.1); ctx.fill();
+      ctx.fillStyle = '#f28cb1'; rrect(ctx, 9, y + dy - 1.2, 8, 2.4, 1.2); ctx.fill();
+    }
+  };
+  // In the clay pot (drawn about its middle). `busy` is 1 while they're cooking, 0 while it simmers.
+  const potDish = (t, busy) => {
+    if (dish === 'hotpot') {
+      const g = ctx.createRadialGradient(-4, -4, 2, 0, 0, 26);
+      g.addColorStop(0, '#ffc08c'); g.addColorStop(1, '#ef8f5c');
+      ctx.fillStyle = g; ellipse(ctx, 0, 0, 26, 22); ctx.fill();
+      tofu(-12, -6, 8, 0.3); tofu(10, 8, 7.5, -0.2); tofu(-3, 11, 6.5, 0.6);
+      shiitake(9, -9, 5); shiitake(-14, 7, 4.2);
+      greens(-2, -12, 7, 3.6, 0.3); greens(16, 1, 6, 3.2, 1.4);
+      ctx.fillStyle = '#c3ea9c'; for (const [x, y] of [[2, 2], [-8, 2], [5, -3]]) { ellipse(ctx, x, y, 1.6, 1.6); ctx.fill(); }
+    } else if (dish === 'dumplings') {
+      // A bamboo steamer sitting in the pot.
+      ctx.fillStyle = '#e2bd84'; ellipse(ctx, 0, 0, 27, 23); ctx.fill();
+      ctx.strokeStyle = '#c39457'; ctx.lineWidth = 2; ellipse(ctx, 0, 0, 25.5, 21.5); ctx.stroke();
+      ctx.fillStyle = '#fff4de'; ellipse(ctx, 0, 0, 22, 18); ctx.fill();
+      ctx.strokeStyle = 'rgba(195,148,87,.35)'; ctx.lineWidth = 0.8;
+      for (const y of [-9, -3, 3, 9]) { ctx.beginPath(); ctx.moveTo(-20, y); ctx.lineTo(20, y); ctx.stroke(); }
+      const puff = 1 + busy * Math.sin(t * 2.2) * 0.04;
+      for (const [x, y, r] of [[-9, -7, 0.3], [8, -8, -0.4], [-10, 7, -0.2], [9, 7, 0.4], [0, 0, 0]]) dumpling(x, y, puff, r);
+    } else if (dish === 'pancakes') {
+      // A little pan on the pot, and a pancake that's flipped now and then while they cook.
+      ctx.fillStyle = '#4a4250'; ellipse(ctx, 0, 0, 27, 23); ctx.fill();
+      ctx.fillStyle = '#5c5366'; ellipse(ctx, 0, 0, 24, 20); ctx.fill();
+      const f = (t - flipAt) / 0.6, flipping = f >= 0 && f < 1;
+      // A full turn in the air: it goes over and comes back down the right way up.
+      const sy = flipping ? Math.cos(f * TAU) : 1, lift = flipping ? Math.sin(f * Math.PI) * 10 : 0;
+      ctx.save(); ctx.translate(0, -lift); ctx.scale(1 + lift * 0.02, Math.max(0.08, Math.abs(sy)) * (1 + lift * 0.02));
+      pancake(0, 0, 16, sy < 0);
+      ctx.restore();
+      if (!flipping) { ctx.fillStyle = 'rgba(255,240,200,.85)'; for (const [x, y] of [[-6, -3], [4, 4], [6, -6]]) { ellipse(ctx, x, y, 1.1, 1.1); ctx.fill(); } }
+    } else {
+      // Onsen eggs: eggs in their shells, bobbing in milky spring water.
+      const g = ctx.createRadialGradient(-4, -4, 2, 0, 0, 26);
+      g.addColorStop(0, '#eefaf6'); g.addColorStop(1, '#bfe2d8');
+      ctx.fillStyle = g; ellipse(ctx, 0, 0, 26, 22); ctx.fill();
+      [[-9, -6, 0.4], [8, -7, -0.3], [-7, 8, -0.5], [10, 6, 0.6]].forEach(([x, y, r], i) => egg(x, y + Math.sin(t * 1.6 + i * 1.7) * (0.6 + busy * 0.8), 1, r));
+    }
+  };
+  // What the pot is stirred, turned or picked out with, resting across it.
+  const potTool = () => {
+    ctx.save(); ctx.translate(8, -5); ctx.rotate(-0.7);
+    if (dish === 'dumplings') { chopsticks(0); ctx.restore(); return; }
+    if (dish === 'pancakes') {
+      ctx.fillStyle = '#d8a46c'; rrect(ctx, 6, -2.5, 46, 5, 2.5); ctx.fill();
+      ctx.fillStyle = '#9b8fa3'; rrect(ctx, -6, -6, 13, 12, 3); ctx.fill();
+      ctx.restore(); return;
+    }
+    ctx.fillStyle = '#d8a46c'; rrect(ctx, 0, -3, 54, 6, 3); ctx.fill();
+    ctx.fillStyle = '#e8bb83'; ellipse(ctx, 0, 0, 8, 6.5); ctx.fill();
+    ctx.restore();
+  };
+  // Served on the tray: in the bowl or on the plate (drawn about the bowl's middle) ...
+  const servedDish = (t) => {
+    if (dish === 'hotpot') {
+      ctx.fillStyle = '#f6a26c'; ellipse(ctx, 0, 0, 11.5, 11.5); ctx.fill();
+      tofu(-3.5, -3, 5, 0.3); shiitake(4, 3.5, 3); greens(3, -4.5, 4, 2, 0.4);
+      steamBubbles(t, 2, 1.8, 'rgba(255,240,220,.9)');
+    } else if (dish === 'dumplings') {
+      dumpling(-4.5, -3, 0.72, 0.3); dumpling(4.5, -2.5, 0.72, -0.3); dumpling(0, 5, 0.72, 0);
+    } else if (dish === 'pancakes') {
+      pancake(1.5, 3, 10, false); pancake(0, 1, 10, false); pancake(-1, -1.2, 10, false);
+      ctx.fillStyle = 'rgba(190,105,40,.75)'; ellipse(ctx, -1, -1.2, 6.5, 5.6); ctx.fill();
+      ctx.fillStyle = 'rgba(190,105,40,.7)'; ellipse(ctx, 5.2, 2.4, 1.6, 3.2, -0.4); ctx.fill();
+      ctx.fillStyle = '#fff3a8'; rrect(ctx, -3.5, -4.5, 5.5, 5, 1.2); ctx.fill();
+    } else {
+      ctx.fillStyle = '#f7e2bb'; ellipse(ctx, 0, 0, 11.5, 11.5); ctx.fill();
+      softEgg(0, 0, 1);
+      ctx.fillStyle = '#9fd88a'; for (const [x, y] of [[-6, -5], [6, 5], [-5, 6]]) { ellipse(ctx, x, y, 1.4, 1.4); ctx.fill(); }
+    }
+  };
+  // ... and something to go with it.
+  const sideDish = (t) => {
+    if (dish === 'hotpot') chopsticks(0);
+    else if (dish === 'dumplings') {
+      ctx.fillStyle = '#ffffff'; ellipse(ctx, -6, 0, 7.5, 7.5); ctx.fill();
+      ctx.fillStyle = '#7a4636'; ellipse(ctx, -6, 0, 5.2, 5.2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.35)'; ellipse(ctx, -7.6, -1.6, 1.6, 1.1); ctx.fill();
+      ctx.save(); ctx.translate(9, 0); ctx.rotate(Math.PI / 2); ctx.scale(0.42, 1); chopsticks(0); ctx.restore();
+    } else if (dish === 'pancakes') {
+      for (const x of [-7, 7]) {
+        ctx.fillStyle = '#ff7a8f'; ctx.beginPath(); ctx.moveTo(x - 5, -2); ctx.quadraticCurveTo(x, -6, x + 5, -2); ctx.quadraticCurveTo(x + 2, 7, x, 7.5); ctx.quadraticCurveTo(x - 2, 7, x - 5, -2); ctx.fill();
+        ctx.fillStyle = '#8fd07a'; ellipse(ctx, x, -3.6, 3.6, 1.6); ctx.fill();
+        ctx.fillStyle = '#ffe28a'; for (const [dx, dy] of [[-1.5, 1], [1.5, 1.5], [0, 4]]) { ellipse(ctx, x + dx, dy, 0.5, 0.7); ctx.fill(); }
+      }
+    } else { egg(-7, 0, 0.9, 0.3); egg(7, 0, 0.9, -0.3); }
+  };
+
+  // Cooking: a little floating tray with what they've made to share.
   const drawTray = (t) => {
     if (tray <= 0.01 || !trayAt) return;
     const bob = Math.sin(t * 1.5) * 1.5;
@@ -1242,16 +1388,11 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     waterline(0, 26, 40, t, 1.3);
     ctx.fillStyle = '#d9a46c'; rrect(ctx, -24, -38, 48, 76, 10); ctx.fill();
     ctx.fillStyle = '#ecc28d'; rrect(ctx, -20, -34, 40, 68, 8); ctx.fill();
+    // A bowl or plate at the top of the tray, and something to go with it below.
     ctx.fillStyle = '#ffffff'; ellipse(ctx, 0, -12, 15, 15); ctx.fill();
-    ctx.fillStyle = '#ffc98e'; ellipse(ctx, 0, -12, 11.5, 11.5); ctx.fill();
-    for (let i = 0; i < 3; i++) {
-      const k = (t * 1.3 + i * 0.37) % 1, r = Math.max(0, 2.6 * Math.sin(k * Math.PI));
-      ctx.fillStyle = 'rgba(255,244,220,.9)'; ellipse(ctx, Math.cos(i * 2.1) * 5, -12 + Math.sin(i * 2.1) * 5, r, r); ctx.fill();
-    }
-    for (const y of [14, 24]) {
-      ctx.fillStyle = '#f59a45'; ctx.beginPath(); ctx.arc(0, y, 7, Math.PI, TAU); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#ffd59a'; ctx.beginPath(); ctx.arc(0, y, 4.5, Math.PI, TAU); ctx.closePath(); ctx.fill();
-    }
+    ctx.fillStyle = 'rgba(120,90,80,.1)'; ellipse(ctx, 0, -12, 15, 15); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(160,120,100,.25)'; ctx.stroke();
+    ctx.save(); ctx.translate(0, -12); servedDish(t); ctx.restore();
+    ctx.save(); ctx.translate(0, 19); sideDish(t); ctx.restore();
     ctx.restore();
   };
 
@@ -1674,20 +1815,26 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     ctx.setLineDash([]);
   };
 
-  // The soup: bubbles swell and pop, much busier while they're cooking, and steam rises from it.
+  // What's cooking: bubbles swell and pop in anything with broth or water, much busier while they're
+  // cooking, and steam rises from it.
   let potLast = 0;
   const pot = (t) => {
     const cooking = activity === 'cook';
     ctx.save();
     ctx.translate(POT.x, POT.y + 1);
     const dt = Math.min(0.1, Math.max(0, t - (potLast || t))); potLast = t;
-    for (const b of bubbles) {
+    // Pancakes are flipped every few seconds while they cook.
+    if (dish === 'pancakes' && cooking && t > flipAt + rand(2.6, 4)) flipAt = t;
+    potDish(t, cooking ? 1 : 0);
+    const wet = dish === 'hotpot' || dish === 'eggs';
+    for (const b of wet ? bubbles : []) {
       b.k = ((b.k ?? b.phase) + dt * b.speed * (cooking ? 1.6 : 0.35)) % 1;
       const k = b.k;
       const r = Math.max(0, (cooking ? 4.5 : 2.6) * Math.sin(k * Math.PI));
       ctx.fillStyle = 'rgba(255,240,210,.85)'; ellipse(ctx, b.x, b.y, r, r * 0.9); ctx.fill();
       ctx.strokeStyle = 'rgba(214,130,70,.35)'; ctx.lineWidth = 1; ellipse(ctx, b.x, b.y, r, r * 0.9); ctx.stroke();
     }
+    potTool();
     ctx.restore();
     for (const p of potPuffs) {
       ctx.globalAlpha = Math.sin(Math.min(1, p.age / 2.2) * Math.PI) * 0.95;
