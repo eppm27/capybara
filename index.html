@@ -86,7 +86,7 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
 .sky .tmrw svg{width:20px;height:20px}
 .sky .nudge{margin-top:9px;padding:7px 10px 8px;border-radius:12px;background:var(--mint);color:var(--mint-ink);font-size:12.5px;line-height:1.35}
 .sky .nudge b{display:block;margin-bottom:2px;font-size:11px;letter-spacing:.04em;text-transform:uppercase;opacity:.75}
-.sky .nudge p + p{margin-top:3px}
+.sky .nudge p + p{margin-top:2px}
 .sky .ago{margin-top:6px;font-size:11px;color:var(--soft)}
 .sky .ask{margin-top:10px;min-height:36px;padding:0 14px;font-size:13px;background:var(--pink);color:var(--pink-ink)}
 .trips .top{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -4924,13 +4924,12 @@ dialog:focus{outline:none}
   const nudgeFor = (d) => {
     if (!d) return '';
     const kind = skyOf(d.code).icon;
-    if (kind === 'storm') return 'Storms about, stay cosy';
-    if (kind === 'snow') return 'Snow! Rug up';
-    if ((d.rain ?? 0) >= 50 || kind === 'rain') return 'Bring an umbrella';
-    if ((d.uv ?? 0) >= 8) return 'UV very high, wear sunscreen';
-    if ((d.uv ?? 0) >= 6) return 'UV high, wear sunscreen';
-    if ((d.max ?? 0) >= 32) return 'A hot one, drink lots of water';
-    if ((d.min ?? 99) <= 6) return 'Chilly, bring a jacket';
+    if (kind === 'storm') return `⛈️ ${Math.round(d.rain ?? 0)}%`;
+    if (kind === 'snow') return '❄️ snow';
+    if ((d.rain ?? 0) >= 50 || kind === 'rain') return `☔ ${Math.round(d.rain ?? 0)}%`;
+    if ((d.uv ?? 0) >= 6) return `🧴 UV ${Math.round(d.uv)}`;
+    if ((d.max ?? 0) >= 32) return `🥵 ${Math.round(d.max)}°`;
+    if ((d.min ?? 99) <= 6) return `🧣 ${Math.round(d.min)}° early`;
     return '';
   };
   // The detailed hints: when the rain comes, when the sun's strongest, how hot it feels, wind, and how
@@ -4949,24 +4948,23 @@ dialog:focus{outline:none}
     const ahead = (to) => !today || to === null || to === undefined || to > hourNow;
     const r0 = Math.round(d.rainFrom ?? -1), r1 = Math.round(d.rainTo ?? -1), rp = Math.round(d.rainPeak ?? 0);
     if (rp >= 40 && r1 > 0 && ahead(r1)) {
-      if (kind === 'storm') out.push(`Storms ${today && r0 <= hourNow ? 'now' : `from ${hourWord(r0)}`} (${rp}%) · stay in`);
-      else if (r1 - r0 >= 12) out.push(`Showers all day (${rp}%) · umbrella`);
-      else if (today && r0 <= hourNow) out.push(`Rain till ${hourWord(r1)} (${rp}%) · umbrella`);
-      else if (r0 >= 15) out.push(`Dry till ${hourWord(r0)}, then rain (${rp}%) · umbrella`);
-      else out.push(`Rain ${hourWord(r0)}–${hourWord(r1)} (${rp}%) · umbrella`);
+      const icon = kind === 'storm' ? '⛈️' : '☔';
+      if (r1 - r0 >= 12) out.push(`${icon} ${rp}% all day`);
+      else if (today && r0 <= hourNow) out.push(`${icon} ${rp}% till ${hourWord(r1)}`);
+      else out.push(`${icon} ${rp}% from ${hourWord(r0)}`);
     }
     // Sun protection the way the Bureau of Meteorology times it: whenever UV is 3 or more.
     const u0 = d.uvFrom ?? -1, u1 = d.uvTo ?? -1, up = Math.round(d.uvPeak ?? 0), uh = d.uvHour;
     if (up >= 3 && u1 > 0 && ahead(u1)) {
-      out.push(`Sunscreen ${hourWord(u0)}–${hourWord(u1)} · UV ${up}${Number.isFinite(uh) ? ` at ${hourWord(uh)}` : ''}${up >= 11 ? ', find shade' : ''}`);
+      out.push(`🧴 UV ${up} · ${hourWord(u0)}–${hourWord(u1)}`);
     }
     const f = Math.round(d.feels ?? -99), fh = d.hotHour;
-    if (f >= 30 && Number.isFinite(fh) && ahead(fh + 1)) out.push(`Feels ${f}° at ${hourWord(fh)} · ${f >= 35 ? 'stay cool' : 'drink water'}`);
+    if (f >= 30 && Number.isFinite(fh) && ahead(fh + 1)) out.push(`🥵 feels ${f}° at ${hourWord(fh)}`);
     const g = Math.round(d.gust ?? 0);
-    if (g >= 45 && Number.isFinite(d.gustHour) && ahead(d.gustHour + 1)) out.push(`Gusts ${g} km/h at ${hourWord(d.gustHour)}`);
+    if (g >= 45 && Number.isFinite(d.gustHour) && ahead(d.gustHour + 1)) out.push(`💨 ${g} km/h at ${hourWord(d.gustHour)}`);
     const eve = Math.round(d.eve ?? 99);
-    if (eve <= 16 && (d.max ?? eve) - eve >= 6 && ahead(22)) out.push(`${eve}° by 9pm · bring a layer`);
-    if ((d.min ?? 99) <= 8 && !today) out.push(`${Math.round(d.min)}° in the morning · rug up`);
+    if (eve <= 16 && (d.max ?? eve) - eve >= 6 && ahead(22)) out.push(`🧥 ${eve}° by 9pm`);
+    if ((d.min ?? 99) <= 8 && !today) out.push(`🧣 ${Math.round(d.min)}° early`);
     return out.slice(0, 3);
   };
   // The hour now where a forecast is from: this phone's own, or worked out from the other place's offset.
