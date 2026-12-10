@@ -84,7 +84,9 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
 .sky .range{font-size:13px;line-height:1.35;color:var(--soft)}
 .sky .tmrw{display:flex;align-items:center;gap:3px;margin-top:4px;font-size:13px;color:var(--soft)}
 .sky .tmrw svg{width:20px;height:20px}
-.sky .nudge{margin-top:9px;padding:6px 10px;border-radius:12px;background:var(--mint);color:var(--mint-ink);font-size:12.5px;font-weight:600;line-height:1.3}
+.sky .nudge{margin-top:9px;padding:7px 10px 8px;border-radius:12px;background:var(--mint);color:var(--mint-ink);font-size:12.5px;line-height:1.35}
+.sky .nudge b{display:block;margin-bottom:2px;font-size:11px;letter-spacing:.04em;text-transform:uppercase;opacity:.75}
+.sky .nudge p + p{margin-top:5px}
 .sky .ago{margin-top:6px;font-size:11px;color:var(--soft)}
 .sky .ask{margin-top:10px;min-height:36px;padding:0 14px;font-size:13px;background:var(--pink);color:var(--pink-ink)}
 .trips .top{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -4931,6 +4933,51 @@ dialog:focus{outline:none}
     if ((d.min ?? 99) <= 6) return 'Chilly, bring a jacket';
     return '';
   };
+  // The detailed hints: when the rain comes, when the sun's strongest, how hot it feels, wind, and how
+  // cool the evening gets, worked out from the hour-by-hour forecast. Times are local to the forecast.
+  // A time of day from hours (13.5 is 1:30pm), to the nearest 10 minutes.
+  const hourWord = (t) => {
+    const m10 = Math.round((t * 60) / 10) * 10, h = Math.floor(m10 / 60) % 24, m = m10 % 60;
+    if (!m && h === 0) return 'midnight';
+    if (!m && h === 12) return 'midday';
+    return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}`;
+  };
+  const uvWord = (v) => (v >= 11 ? 'extreme' : v >= 8 ? 'very high' : 'high');
+  const hintsFor = (d, today, hourNow) => {
+    if (!d) return [];
+    if (d.uvPeak === undefined) { const old = nudgeFor(d); return old ? [old] : []; }
+    const out = [], kind = skyOf(d.code).icon;
+    const ahead = (to) => !today || to === null || to === undefined || to > hourNow;
+    const r0 = Math.round(d.rainFrom ?? -1), r1 = Math.round(d.rainTo ?? -1), rp = Math.round(d.rainPeak ?? 0);
+    if (rp >= 40 && r1 > 0 && ahead(r1)) {
+      if (kind === 'storm') out.push(`Storms likely${today && r0 <= hourNow ? ' now' : ` from ${hourWord(r0)}`}, ${rp}% chance. Best to be inside by then.`);
+      else if (r1 - r0 >= 12) out.push(`Showers on and off all day, up to ${rp}%. Keep an umbrella in your bag.`);
+      else if (today && r0 <= hourNow) out.push(`Rain about until ${hourWord(r1)} (${rp}%). Keep the umbrella close.`);
+      else if (r0 >= 15) out.push(`Dry until ${hourWord(r0)}, then rain is likely (${rp}%). Take an umbrella for the trip home.`);
+      else out.push(`Rain likely ${hourWord(r0)}–${hourWord(r1)} (${rp}%). Pack an umbrella.`);
+    }
+    // Sun protection the way the Bureau of Meteorology times it: whenever UV is 3 or more.
+    const u0 = d.uvFrom ?? -1, u1 = d.uvTo ?? -1, up = Math.round(d.uvPeak ?? 0), uh = d.uvHour;
+    if (up >= 3 && u1 > 0 && ahead(u1)) {
+      const window = `Sun protection ${hourWord(u0)}–${hourWord(u1)}`, peakAt = Number.isFinite(uh) ? ` around ${hourWord(uh)}` : '';
+      out.push(up >= 11 ? `${window}, UV peaks at ${up} (extreme)${peakAt}. Sunscreen and a hat, and stay in the shade in the middle of the day.`
+        : up >= 6 ? `${window}, UV peaks at ${up} (${uvWord(up)})${peakAt}. Sunscreen before you head out, and again at lunch.`
+        : `${window}, UV up to ${up}. Sunscreen if you're out for long.`);
+    }
+    const f = Math.round(d.feels ?? -99), fh = d.hotHour;
+    if (f >= 30 && Number.isFinite(fh) && ahead(fh + 1)) {
+      out.push(f >= 35 ? `A scorcher: feels like ${f}° around ${hourWord(fh)}. Stay inside through the afternoon if you can.`
+        : `Feels like ${f}° around ${hourWord(fh)}. Drink plenty of water and find some shade.`);
+    }
+    const g = Math.round(d.gust ?? 0);
+    if (g >= 45 && Number.isFinite(d.gustHour) && ahead(d.gustHour + 1)) out.push(`Gusts up to ${g} km/h around ${hourWord(d.gustHour)}. Hold onto your hat.`);
+    const eve = Math.round(d.eve ?? 99);
+    if (eve <= 16 && (d.max ?? eve) - eve >= 6 && ahead(22)) out.push(`Cools to ${eve}° by 9pm. Bring a layer for later.`);
+    if ((d.min ?? 99) <= 8 && !today) out.push(`Only ${Math.round(d.min)}° first thing. Rug up for the morning.`);
+    return out.slice(0, 3);
+  };
+  // The hour now where a forecast is from: this phone's own, or worked out from the other place's offset.
+  const hourAt = (w, mine) => (mine || !Number.isFinite(w.off) ? new Date().getHours() : new Date(Date.now() + w.off * 1000).getUTCHours());
   let myForecast = (() => { try { return JSON.parse(saved.get('forecast') || 'null'); } catch { return null; } })();
   let forecasts = { Jonny: null, Ellis: null }, locationOff = false, sharedSky = '', sharedAt = 0;
   const dot = (name) => { const c = capyNamed(name); return `<i style="background:${c ? c.tag : '#ddd'}"></i>`; };
@@ -4948,15 +4995,17 @@ dialog:focus{outline:none}
     let today = w.today, tomorrow = w.tomorrow, now = w.now;
     if (!sameDay(w.at, Date.now())) { today = tomorrow; tomorrow = null; now = null; }
     if (!today) return `<article class="card sky">${head}<p class="quiet">No weather from ${mine ? 'you' : name} lately</p></article>`;
-    const evening = new Date().getHours() >= 18 && tomorrow;
-    const nudge = evening ? nudgeFor(tomorrow) : nudgeFor(today);
+    // By evening, or once today has nothing left worth saying, the hints look ahead to tomorrow.
+    const hourNow = hourAt(w, mine), todayHints = hintsFor(today, true, hourNow);
+    const evening = Boolean(tomorrow) && (hourNow >= 18 || !todayHints.length);
+    const hints = evening ? hintsFor(tomorrow, false, hourNow) : todayHints;
     const shown = now && Number.isFinite(now.temp) ? now : { temp: today.max, code: today.code };
     const hours = Math.floor((Date.now() - w.at) / 3600e3);
     return `<article class="card sky">${head}
       <div class="now">${skyIcon(shown.code ?? today.code)}<span class="temp">${deg(shown.temp)}</span></div>
       <p class="range">${skyOf(today.code).word} · ${deg(today.max)} / ${deg(today.min)}${(today.rain ?? 0) >= 20 ? ` · ${Math.round(today.rain)}% rain` : ''}</p>
       ${tomorrow ? `<p class="tmrw">Tomorrow ${skyIcon(tomorrow.code)} ${deg(tomorrow.max)} / ${deg(tomorrow.min)}</p>` : ''}
-      ${nudge ? `<p class="nudge">${evening ? 'Tomorrow: ' : ''}${nudge}</p>` : ''}
+      ${hints.length ? `<div class="nudge"><b>${evening ? 'Tomorrow' : 'Today'}</b>${hints.map((t) => `<p>${t}</p>`).join('')}</div>` : ''}
       ${hours >= 2 ? `<p class="ago">${hours} hours ago</p>` : ''}
     </article>`;
   };
@@ -4987,9 +5036,35 @@ dialog:focus{outline:none}
     api('weather', { weather: myForecast }).catch(() => { sharedSky = ''; });
   };
   const takeForecast = (data) => {
-    const day = (i) => ({ code: data.daily.weather_code[i], max: data.daily.temperature_2m_max[i], min: data.daily.temperature_2m_min[i], rain: data.daily.precipitation_probability_max[i] ?? 0, uv: data.daily.uv_index_max[i] ?? 0 });
+    const hourly = data.hourly || {};
+    // The first hour a thing holds and the hour after its last, within one day's 24 hours.
+    const span = (list, ok) => { const hit = list.map((v, h) => (ok(v) ? h : -1)).filter((h) => h >= 0); return hit.length ? [hit[0], hit[hit.length - 1] + 1] : [null, null]; };
+    // When a level is crossed, going up and coming down, worked out between the hourly readings.
+    const crossings = (list, level) => {
+      const at = list.map((v, h) => (Number.isFinite(v) && v >= level ? h : -1)).filter((h) => h >= 0);
+      if (!at.length) return [null, null];
+      const a = at[0], b = at[at.length - 1];
+      const up = a > 0 && Number.isFinite(list[a - 1]) ? a - 1 + (level - list[a - 1]) / (list[a] - list[a - 1]) : a;
+      const down = b < list.length - 1 && Number.isFinite(list[b + 1]) ? b + (list[b] - level) / (list[b] - list[b + 1]) : b + 1;
+      return [up, down];
+    };
+    const peakOf = (list) => list.reduce((best, v, h) => (Number.isFinite(v) && (best.v === null || v > best.v) ? { v, h } : best), { v: null, h: null });
+    const day = (i) => {
+      const part = (k) => (hourly[k] || []).slice(i * 24, i * 24 + 24);
+      const uv = peakOf(part('uv_index')), rain = peakOf(part('precipitation_probability'));
+      // Rain chances and gusts are for the hour before each reading, so they're moved back an hour.
+      const [uvFrom, uvTo] = crossings(part('uv_index'), 3), [rainAt, rainEnd] = span(part('precipitation_probability'), (v) => v >= 40);
+      const rainFrom = rainAt === null ? null : Math.max(0, rainAt - 1), rainTo = rainEnd === null ? null : rainEnd - 1;
+      const feels = peakOf(part('apparent_temperature')), gust = peakOf(part('wind_gusts_10m'));
+      return {
+        code: data.daily.weather_code[i], max: data.daily.temperature_2m_max[i], min: data.daily.temperature_2m_min[i],
+        rain: data.daily.precipitation_probability_max[i] ?? 0, uv: data.daily.uv_index_max[i] ?? 0,
+        uvFrom, uvTo, uvPeak: uv.v ?? 0, uvHour: uv.h, rainFrom, rainTo, rainPeak: rain.v ?? 0,
+        feels: feels.v, hotHour: feels.h, gust: gust.v, gustHour: gust.h === null ? null : Math.max(0, gust.h - 0.5), eve: part('temperature_2m')[21] ?? null,
+      };
+    };
     const p = place();
-    myForecast = { now: { temp: data.current.temperature_2m, code: data.current.weather_code }, today: day(0), tomorrow: day(1),
+    myForecast = { now: { temp: data.current.temperature_2m, code: data.current.weather_code }, today: day(0), tomorrow: day(1), off: data.utc_offset_seconds,
       area: p ? { lat: Math.round(p.lat * 2) / 2, lon: Math.round(p.lon * 2) / 2 } : null, at: Date.now() };
     saved.set('forecast', JSON.stringify(myForecast));
     renderSkies();
@@ -5114,7 +5189,8 @@ dialog:focus{outline:none}
     try {
       // Now, for the spring's own weather, and today and tomorrow for the card below it.
       const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=weather_code,temperature_2m`
-        + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max&timezone=auto&forecast_days=2');
+        + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max'
+        + '&hourly=temperature_2m,apparent_temperature,precipitation_probability,uv_index,wind_gusts_10m&timezone=auto&forecast_days=2');
       const data = await res.json(), cur = data.current, code = cur.weather_code;
       if (data.daily) takeForecast(data);
       if (tempAsked === null && Number.isFinite(cur.temperature_2m)) airTemp = cur.temperature_2m;

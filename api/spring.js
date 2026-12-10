@@ -54,8 +54,15 @@ const NOTE_KEEP_SECONDS = 60 * 60 * 24 * 30;
 // for a day and a half, past which it's too old to be worth showing.
 const WEATHER_SECONDS = 60 * 60 * 36;
 const num = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? Math.round(v * 10) / 10 : null);
+// Each day: the summary, and when things happen (hours, local to where the forecast is).
 const forecastDay = (d) => (d && typeof d === 'object'
-  ? { code: num(d.code, 0, 99), max: num(d.max, -60, 60), min: num(d.min, -60, 60), rain: num(d.rain, 0, 100), uv: num(d.uv, 0, 20) }
+  ? {
+    code: num(d.code, 0, 99), max: num(d.max, -60, 60), min: num(d.min, -60, 60), rain: num(d.rain, 0, 100), uv: num(d.uv, 0, 20),
+    uvFrom: num(d.uvFrom, 0, 24), uvTo: num(d.uvTo, 0, 24), uvPeak: num(d.uvPeak, 0, 20), uvHour: num(d.uvHour, 0, 23),
+    rainFrom: num(d.rainFrom, 0, 24), rainTo: num(d.rainTo, 0, 24), rainPeak: num(d.rainPeak, 0, 100),
+    feels: num(d.feels, -60, 60), hotHour: num(d.hotHour, 0, 23), gust: num(d.gust, 0, 300), gustHour: num(d.gustHour, 0, 23),
+    eve: num(d.eve, -60, 60),
+  }
   : null);
 // How long an unread "thinking of you" waits to be seen when the app next opens.
 const KEEP_SECONDS = 60 * 60 * 24 * 30;
@@ -381,7 +388,7 @@ export default async function handler(req, res) {
       if (!today || today.code === null || today.max === null) return reply(res, 400, { error: 'weather' });
       const half = (v, lim) => { const n = num(v, -lim, lim); return n === null ? null : Math.round(n * 2) / 2; };
       const area = w.area && typeof w.area === 'object' ? { lat: half(w.area.lat, 90), lon: half(w.area.lon, 180) } : null;
-      const sky = { now: { temp: num(w.now?.temp, -60, 60), code: num(w.now?.code, 0, 99) }, today, tomorrow,
+      const sky = { now: { temp: num(w.now?.temp, -60, 60), code: num(w.now?.code, 0, 99) }, today, tomorrow, off: num(w.off, -50400, 50400),
         area: area && area.lat !== null && area.lon !== null ? area : null, at: Date.now() };
       await redis(['SET', `weather:${who}`, JSON.stringify(sky), 'EX', WEATHER_SECONDS]);
       return reply(res, 200, { ok: true });
