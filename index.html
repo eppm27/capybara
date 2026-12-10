@@ -141,6 +141,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 #wear{width:min(380px,calc(100vw - 24px));max-height:calc(100dvh - 24px);margin:auto;padding:18px 14px 14px;border:0;border-radius:26px;
   background:var(--card);color:var(--ink);box-shadow:0 18px 50px rgba(60,30,50,.28);text-align:center;overflow:auto;overscroll-behavior:contain}
 #wear::backdrop{background:rgba(45,25,40,.2)}
+#wear:focus{outline:none}
 #wear h2{margin:0 0 4px;font:600 21px/1.2 Fredoka,Figtree,sans-serif}
 #wear h3{margin:12px 0 6px;padding-left:4px;font:600 13px/1.2 Figtree,sans-serif;color:var(--soft);text-align:left}
 #wear .items{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:8px}
@@ -196,7 +197,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   </form>
 </dialog>
 
-<dialog id="wear" aria-labelledby="wear-title">
+<dialog id="wear" aria-labelledby="wear-title" tabindex="-1">
   <h2 id="wear-title">Wardrobe</h2>
   <div id="wear-rows"></div>
   <div class="row"><button type="button" class="go" id="wear-done">Done</button></div>
@@ -2931,6 +2932,9 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     markWorn();
     forgetButton.hidden = !paired();
     wearDialog.showModal();
+    // Focus goes to the panel itself, not the first piece, so nothing looks picked when it opens.
+    // Tab still moves through the pieces from there.
+    wearDialog.focus({ preventScroll: true });
     wearRows.scrollTop = 0;
     // The end of the tap that opened it mustn't land on a piece.
     wearDialog.style.pointerEvents = 'none';
