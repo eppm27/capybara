@@ -4999,17 +4999,17 @@ dialog:focus{outline:none}
   let trip = (() => { try { return JSON.parse(saved.get('trip') || 'null'); } catch { return null; } })();
   const sidesOk = (t) => t && (t.back ? HOME_SIDE.includes(t.from) && CITY_SIDE.includes(t.to) : CITY_SIDE.includes(t.from) && HOME_SIDE.includes(t.to));
   if (!sidesOk(trip)) trip = { from: 'central', to: 'rhodes', back: false };
-  // The last trips for each pair of stations are kept on the phone, so they show straight away, and
-  // only asked for again once they're a few minutes old or running out.
+  // Trips kept one pair at a time by the version before are tidied away.
+  try { for (const k of Object.keys(localStorage)) if (/^spring\.trips\.\w+:\w+$/.test(k)) localStorage.removeItem(k); } catch {}
+  // Trains for every pair of stations, both ways, come in one go and are kept on the phone, so
+  // picking another station shows its trains straight away. They're asked for again once they're a
+  // few minutes old, or sooner when the ones showing are running out.
   const TRIPS_STALE = 3 * 60e3;
   const tripKey = () => `${trip.from}:${trip.to}`;
-  const keptTrips = (key) => { try { return JSON.parse(saved.get(`trips.${key}`) || 'null'); } catch { return null; } };
-  let trips = null, tripsAt = 0, tripsWhy = '', tripsAsked = 0, tripsFor = '', tripsBusy = false;
-  const useKept = () => {
-    const kept = keptTrips(tripKey());
-    trips = kept ? kept.journeys : null; tripsAt = kept ? kept.at : 0; tripsWhy = ''; tripsFor = tripKey();
-  };
-  const upcoming = () => (trips || []).filter((j) => j.leaves > Date.now() - 30e3);
+  let allTrips = (() => { try { return JSON.parse(saved.get('trips.all') || 'null'); } catch { return null; } })();
+  let tripsWhy = '', tripsAsked = 0, tripsBusy = false;
+  const routeTrips = () => (allTrips && allTrips.routes[tripKey()]) || null;
+  const upcoming = () => (routeTrips() || []).filter((j) => j.leaves > Date.now() - 30e3);
   const clock = (ms) => new Date(ms).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }).replace(/\s?[ap]m$/i, '');
   const minsUntil = (ms) => Math.round((ms - Date.now()) / 60e3);
   const leavingIn = (ms) => { const m = minsUntil(ms); return m <= 0 ? 'now' : m < 60 ? `in ${m} min` : `at ${clock(ms)}`; };
@@ -5027,7 +5027,7 @@ dialog:focus{outline:none}
     if (!paired()) list = '<p class="quiet">Join the spring to see trains</p>';
     else if (tripsWhy === 'no-key') list = '<p class="quiet">Trains need setting up in Vercel first</p>';
     else if (tripsWhy && !soon.length) list = `<p class="quiet">${tripsWhy === 'offline' ? 'No signal right now' : 'Can\u2019t reach Transport NSW right now'}</p>`;
-    else if (!trips) list = '<p class="quiet">Looking up trains\u2026</p>';
+    else if (!routeTrips()) list = `<p class="quiet">${!allTrips || tripsBusy ? 'Looking up trains\u2026' : 'No trains found right now'}</p>`;
     else if (!soon.length) list = '<p class="quiet">Nothing leaving soon</p>';
     else list = `<ul>${soon.map((j) => {
       const first = j.rides[0], changes = j.rides.length - 1;
@@ -5047,26 +5047,24 @@ dialog:focus{outline:none}
       <div class="pick"><span>To</span><div>${chips(tos, trip.to, 'to')}</div></div>${list}`;
   };
   const loadTrips = async () => {
-    if (tripsFor !== tripKey()) useKept();
-    const stale = !trips || upcoming().length < 3 || Date.now() - tripsAt > TRIPS_STALE;
+    const age = allTrips ? Date.now() - allTrips.at : Infinity;
+    const stale = age > TRIPS_STALE || (upcoming().length < 3 && age > 60e3);
     // Not more than twice a minute, even when something goes wrong.
     if (!tripsBox || !paired() || document.visibilityState !== 'visible' || !stale || tripsBusy || Date.now() - tripsAsked < 30e3) { renderTrips(); return; }
-    const key = tripKey();
     tripsAsked = Date.now(); tripsBusy = true;
-    renderTrips();
     try {
-      const data = await api('trips', { from: trip.from, to: trip.to });
-      saved.set(`trips.${key}`, JSON.stringify({ journeys: data.journeys || [], at: Date.now() }));
-      if (key === tripKey()) { trips = data.journeys || []; tripsAt = Date.now(); tripsWhy = ''; }
+      const data = await api('trips');
+      allTrips = { routes: data.routes || {}, at: Date.now() };
+      saved.set('trips.all', JSON.stringify(allTrips));
+      tripsWhy = '';
     } catch (e) {
-      if (key === tripKey()) tripsWhy = e.reason || 'transport';
+      tripsWhy = e.reason || 'transport';
     } finally { tripsBusy = false; }
     renderTrips();
   };
   const chooseTrip = (next) => {
     trip = next;
     saved.set('trip', JSON.stringify(trip));
-    tripsAsked = 0;
     loadTrips();
   };
   tripsBox?.addEventListener('click', (e) => {

@@ -114,6 +114,12 @@ const STATIONS = {
   burwood: 'Burwood Station', rhodes: 'Rhodes Station', sefton: 'Sefton Station',
 };
 const TRIPS_SECONDS = 60;
+// Every pair of a city station and a home station, both ways, all asked for together.
+const CITY_SIDE = ['townhall', 'central', 'redfern', 'burwood'], HOME_SIDE = ['rhodes', 'sefton'];
+const ROUTES = CITY_SIDE.flatMap((c) => HOME_SIDE.flatMap((h) => [[c, h], [h, c]]));
+// Trains and the Metro only: no buses, coaches, ferries or light rail.
+const RAIL = { 1: 'train', 2: 'metro' };
+const NOT_RAIL = { excludedMeans: 'checkbox', exclMOT_4: '1', exclMOT_5: '1', exclMOT_7: '1', exclMOT_9: '1', exclMOT_11: '1' };
 const tfnsw = async (route, params) => {
   const url = `${TFNSW}/${route}?${new URLSearchParams({ outputFormat: 'rapidJSON', coordOutputFormat: 'EPSG:4326', ...params })}`;
   const res = await fetch(url, { headers: { Authorization: `apikey ${env.TFNSW_API_KEY}` }, signal: AbortSignal.timeout(8000) });
@@ -143,12 +149,20 @@ const platformOf = (stop) => {
   const m = /(?:Platform|Stand)\s*([A-Z0-9]+)/i.exec(`${stop?.disassembledName || ''} ${stop?.name || ''}`);
   return m ? m[1] : null;
 };
+const tripsBetween = async (origin, destination) => {
+  const plan = await tfnsw('trip', {
+    depArrMacro: 'dep', ...sydneyNow(), type_origin: 'any', name_origin: origin, type_destination: 'any', name_destination: destination,
+    calcNumberOfTrips: '6', TfNSWTR: 'true', version: '10.2.1.42', ...NOT_RAIL,
+  });
+  return (plan.journeys || []).map(journeyOf).filter(Boolean)
+    .filter((j) => j.leaves > Date.now() - 60e3).sort((a, b) => a.leaves - b.leaves).slice(0, 4);
+};
 const plainName = (stop) => String(stop?.parent?.disassembledName || stop?.parent?.name || stop?.name || '').split(',')[0].replace(/ Station$/, '').slice(0, 40);
 // Each journey, made small: when it leaves and arrives (live times where there are some), and each
-// ride in it, without the walking between them.
+// ride in it, without the walking between them. A journey with any ride that isn't a train is left out.
 const journeyOf = (j) => {
   const rides = (j.legs || []).filter((l) => MODES[l.transportation?.product?.class]);
-  if (!rides.length) return null;
+  if (!rides.length || rides.some((l) => !RAIL[l.transportation.product.class])) return null;
   const first = rides[0], last = rides[rides.length - 1];
   const leaves = when(first.origin?.departureTimeEstimated) ?? when(first.origin?.departureTimePlanned);
   const planned = when(first.origin?.departureTimePlanned);
@@ -358,26 +372,35 @@ export default async function handler(req, res) {
 
     // The next few trains or buses from one of your stations to another.
     if (action === 'trips') {
-      const { from, to } = body;
-      if (!STATIONS[from] || !STATIONS[to] || from === to) return reply(res, 400, { error: 'stations' });
       if (!env.TFNSW_API_KEY) return reply(res, 503, { error: 'no-key' });
-      const [kept] = await redis(['GET', `trips2:${from}:${to}`]);
-      if (kept) return reply(res, 200, JSON.parse(kept));
-      try {
-        const [origin, destination] = await Promise.all([stopId(from), stopId(to)]);
-        const plan = await tfnsw('trip', {
-          depArrMacro: 'dep', ...sydneyNow(), type_origin: 'any', name_origin: origin, type_destination: 'any', name_destination: destination,
-          calcNumberOfTrips: '6', TfNSWTR: 'true', version: '10.2.1.42',
-        });
-        const journeys = (plan.journeys || []).map(journeyOf).filter(Boolean)
-          .filter((j) => j.leaves > Date.now() - 60e3).sort((a, b) => a.leaves - b.leaves).slice(0, 4);
-        const out = { journeys, at: Date.now() };
-        await redis(['SET', `trips2:${from}:${to}`, JSON.stringify(out), 'EX', TRIPS_SECONDS]);
-        return reply(res, 200, out);
-      } catch (e) {
-        console.error('trips', e.message);
-        return reply(res, 502, { error: 'transport' });
+      const keys = ROUTES.map(([from, to]) => `trips3:${from}:${to}`);
+      const kept = await redis(['MGET', ...keys]);
+      const routes = {};
+      ROUTES.forEach(([from, to], i) => { if (kept[0]?.[i]) routes[`${from}:${to}`] = JSON.parse(kept[0][i]); });
+      const missing = ROUTES.filter(([from, to]) => !routes[`${from}:${to}`]);
+      if (missing.length) {
+        try {
+          const ids = Object.fromEntries(await Promise.all(Object.keys(STATIONS).map(async (k) => [k, await stopId(k)])));
+          // A few at a time, so as to stay inside the trip planner's limit of five asks a second.
+          for (let i = 0; i < missing.length; i += 4) {
+            const started = Date.now();
+            const found = await Promise.all(missing.slice(i, i + 4).map(async ([from, to]) => {
+              try { return [from, to, await tripsBetween(ids[from], ids[to])]; } catch (e) { console.error('trips', from, to, e.message); return null; }
+            }));
+            const saving = [];
+            for (const f of found.filter(Boolean)) {
+              routes[`${f[0]}:${f[1]}`] = f[2];
+              saving.push(['SET', `trips3:${f[0]}:${f[1]}`, JSON.stringify(f[2]), 'EX', TRIPS_SECONDS]);
+            }
+            if (saving.length) await redis(...saving);
+            if (i + 4 < missing.length) await new Promise((r) => setTimeout(r, Math.max(0, 1000 - (Date.now() - started))));
+          }
+        } catch (e) {
+          console.error('trips', e.message);
+        }
       }
+      if (!Object.keys(routes).length) return reply(res, 502, { error: 'transport' });
+      return reply(res, 200, { routes, at: Date.now() });
     }
 
     // Your capybara's mood, which the other phone shows; an empty mood clears it.
