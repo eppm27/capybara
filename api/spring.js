@@ -1,7 +1,7 @@
 // The spring's little server, shared by Jonny's and Ellis's phones. It lets a phone join once with the
 // 4-digit code, remembers where to send each of them a notification, passes on "thinking of you",
-// spins the lucky mandarin that decides between the two, keeps each one's mood, carries paper boat
-// notes, and knows when both have the spring open at once.
+// spins the lucky mandarin that decides between the two, keeps each one's mood and outfit, carries
+// paper boat notes, and knows when both have the spring open at once.
 //
 // It needs these set in Vercel (Project → Settings → Environment Variables):
 //   SPRING_PIN                           the 4-digit code each phone is asked for once
@@ -24,6 +24,9 @@ const SPIN_COOL_SECONDS = 3;
 // A mood lasts half a day unless it's changed or cleared.
 const MOOD_SECONDS = 60 * 60 * 12;
 const MOODS = ['sleepy', 'happy', 'missing', 'hungry', 'gym'];
+// What each one can wear from the wardrobe: one thing on the head, and a scarf.
+const HEADWEAR = ['beanie', 'sunhat', 'flower', 'bow'];
+const NECKWEAR = ['scarf'];
 // An open spring checks in every half minute; a phone counts as here for a little longer than that.
 const HERE_SECONDS = 75;
 // A spin made with no signal is sent later with the pick already made; it must be recent.
@@ -132,10 +135,10 @@ export default async function handler(req, res) {
     // Called when the app opens and every half minute while it's on screen: it also marks this one as
     // here, and says whether the other one is too.
     if (action === 'inbox') {
-      const [, last, spin, jonny, ellis, otherHere, waiting] = await redis(
+      const [, last, spin, jonny, ellis, otherHere, waiting, jonnyWears, ellisWears] = await redis(
         ['SET', `here:${who}`, Date.now(), 'EX', HERE_SECONDS],
         ['GET', `last:${who}`], ['GET', 'spin:last'], ['GET', 'mood:Jonny'], ['GET', 'mood:Ellis'],
-        ['GET', `here:${otherOf(who)}`], ['HGETALL', `notes:${who}`],
+        ['GET', `here:${otherOf(who)}`], ['HGETALL', `notes:${who}`], ['GET', 'outfit:Jonny'], ['GET', 'outfit:Ellis'],
       );
       const notes = [];
       for (let i = 1; i < (waiting || []).length; i += 2) notes.push(JSON.parse(waiting[i]));
@@ -147,6 +150,7 @@ export default async function handler(req, res) {
         moods: { Jonny: jonny ? JSON.parse(jonny) : null, Ellis: ellis ? JSON.parse(ellis) : null },
         together: Boolean(otherHere),
         notes,
+        outfits: { Jonny: jonnyWears ? JSON.parse(jonnyWears) : {}, Ellis: ellisWears ? JSON.parse(ellisWears) : {} },
       });
     }
 
@@ -178,6 +182,14 @@ export default async function handler(req, res) {
       if (typeof body.id !== 'string' || body.id.length > 40) return reply(res, 400, { error: 'note' });
       await redis(['HDEL', `notes:${who}`, body.id]);
       return reply(res, 200, { ok: true });
+    }
+
+    // What your capybara is wearing, which the other phone shows too.
+    if (action === 'outfit') {
+      const head = body.head == null ? null : body.head, neck = body.neck == null ? null : body.neck;
+      if ((head !== null && !HEADWEAR.includes(head)) || (neck !== null && !NECKWEAR.includes(neck))) return reply(res, 400, { error: 'outfit' });
+      await redis(['SET', `outfit:${who}`, JSON.stringify({ head, neck })]);
+      return reply(res, 200, { ok: true, head, neck });
     }
 
     // Your capybara's mood, which the other phone shows; an empty mood clears it.
