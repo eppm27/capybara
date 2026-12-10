@@ -813,6 +813,16 @@ dialog:focus{outline:none}
       x = at ? at.x : clamp((a.x + b.x) / 2, BOUNDS.x0 + 80, BOUNDS.x1 - 80);
       y = at ? at.y : clamp((a.y + b.y) / 2, BOUNDS.y0 + 40, BOUNDS.y1 - 40);
       face = Math.PI / 2; gap = CUDDLE_GAP; tilt = CUDDLE_TILT;
+      // Cuddling out in the water, they settle clear of the lily pads.
+      if (!at) {
+        for (let i = 0; i < 3; i++) {
+          for (const f of floaters(now())) {
+            const ox = x - f.x, oy = y - f.y, od = Math.hypot(ox, oy) || 1, need = f.r + 115;
+            if (od < need) { x = f.x + (ox / od) * need; y = f.y + (oy / od) * need; }
+          }
+          x = clamp(x, BOUNDS.x0 + 80, BOUNDS.x1 - 80); y = clamp(y, BOUNDS.y0 + 40, BOUNDS.y1 - 40);
+        }
+      }
     }
     // "Left" is the one on the left as they face their way.
     const across = { x: Math.cos(face - Math.PI / 2), y: Math.sin(face - Math.PI / 2) };
@@ -1201,16 +1211,11 @@ dialog:focus{outline:none}
       ctx.restore();
     }
     // Something on their head, seen from above like the rest of them, so it turns with the head. On a
-    // birthday or the anniversary it's a party hat instead, standing up. It all comes off for the gym,
-    // where the dumbbell goes overhead.
+    // birthday or the anniversary it's a party hat instead. It all comes off for the gym, where the
+    // dumbbell goes overhead.
     if (worn.face) wornOnFace(worn.face, c.tag);
     const wear = activity === 'gym' && c.snug ? null : party ? 'party' : worn.head;
-    if (wear === 'party') {
-      ctx.save();
-      ctx.translate(-4, 0); ctx.rotate(-c.a); ctx.translate(0, -5);
-      hatItem(wear, c.tag, t);
-      ctx.restore();
-    } else if (wear) {
+    if (wear) {
       // Which way is up the screen, in the head's own frame, for the tall hats to lean.
       hatUp = { x: -Math.sin(c.a), y: -Math.cos(c.a) };
       wornOnHead(wear, c.tag);
@@ -1808,8 +1813,21 @@ dialog:focus{outline:none}
     return d;
   };
 
+  // Lily pads floating in the spring, which the capybaras swim round rather than through, and which
+  // mandarins bump off: the lucky mandarin's, the letter's, and the cake's on a party day.
+  const floaters = (t) => {
+    const list = [{ x: LUCKY.x, y: LUCKY.y, r: 40 }, { ...letterAt(t), r: 38 }];
+    if (party) { const c = cakeSpot(t); list.push({ x: c.x, y: c.y, r: 38 }); }
+    return list;
+  };
+  const clearOf = (list, x, y, room) => list.every((f) => Math.hypot(x - f.x, y - f.y) > f.r + room);
+  // A capybara, for keeping clear: its head, the middle of its body and its back end, as circles
+  // along its length (each [how far forward, how wide], scaled by its size).
+  const BODY = [[10, 22], [-30, 30], [-66, 24]];
+
   let spoutTimer = 0, potPuffAt = 0, potHeartAt = 0;
   const update = (t, dt) => {
+    const pads = floaters(t);
     const nap = activity === 'nap';
     for (const c of capys) {
       if (activity || (c.goal && (c.goal.leaving || c.goal.flying || !mandarins.includes(c.goal)))) c.goal = null;
@@ -1823,7 +1841,11 @@ dialog:focus{outline:none}
     for (const c of capys) {
       const spot = pair && pairSpot(c);
       if (!c.wander || (!c.goal && !spot && t > c.nextWander)) {
-        c.wander = { x: rand(BOUNDS.x0 + 40, BOUNDS.x1 - 40), y: rand(BOUNDS.y0 + 30, BOUNDS.y1 - 30) };
+        // Somewhere to swim to that isn't on top of a lily pad.
+        for (let i = 0; i < 12; i++) {
+          c.wander = { x: rand(BOUNDS.x0 + 40, BOUNDS.x1 - 40), y: rand(BOUNDS.y0 + 30, BOUNDS.y1 - 30) };
+          if (clearOf(pads, c.wander.x, c.wander.y, 60 * c.k)) break;
+        }
         c.nextWander = t + rand(6, 11);
       }
       const target = c.goal && c.goal.drop >= 1 ? c.goal : spot || c.wander;
@@ -1837,10 +1859,21 @@ dialog:focus{outline:none}
         const room = pair ? pair.gap - 8 : 210;
         if (od < room) { wx += (ox / od) * (room - od) * 0.5; wy += (oy / od) * (room - od) * 0.5; }
       }
+      // Round the lily pads: any part of the body that's over one is steered off it, and eased off
+      // straight away too, so it slides round the pad's edge.
+      let ex = 0, ey = 0;
+      for (const f of pads) {
+        for (const [along, wide] of BODY) {
+          const bx = c.x + Math.cos(c.a) * along * c.k, by = c.y + Math.sin(c.a) * along * c.k;
+          const ox = bx - f.x, oy = by - f.y, od = Math.hypot(ox, oy) || 1, over = f.r + wide * c.k - od;
+          if (over > 0) { wx += (ox / od) * over * 1.5; wy += (oy / od) * over * 1.5; ex += (ox / od) * over; ey += (oy / od) * over; }
+        }
+      }
       c.vx += (wx - c.vx) * Math.min(1, dt * 0.9);
       c.vy += (wy - c.vy) * Math.min(1, dt * 0.9);
-      c.x = clamp(c.x + c.vx * dt, BOUNDS.x0, BOUNDS.x1);
-      c.y = clamp(c.y + c.vy * dt, BOUNDS.y0, BOUNDS.y1);
+      const ease = Math.min(1, dt * 3);
+      c.x = clamp(c.x + c.vx * dt + ex * ease, BOUNDS.x0, BOUNDS.x1);
+      c.y = clamp(c.y + c.vy * dt + ey * ease, BOUNDS.y0, BOUNDS.y1);
       const moving = Math.hypot(c.vx, c.vy);
       // Settled in their spot once close, and only unsettled once properly away again, so hovering right
       // at the edge doesn't flick between the two every frame.
@@ -1971,6 +2004,10 @@ dialog:focus{outline:none}
       for (const c of capys) {
         const ox = m.x - c.x, oy = m.y - c.y, od = Math.hypot(ox, oy) || 1, min = 46 * c.k;
         if (od < min) { m.x = c.x + (ox / od) * min; m.y = c.y + (oy / od) * min; }
+      }
+      for (const f of pads) {
+        const ox = m.x - f.x, oy = m.y - f.y, od = Math.hypot(ox, oy) || 1, min = f.r + 16;
+        if (od < min) { m.x = f.x + (ox / od) * min; m.y = f.y + (oy / od) * min; }
       }
       if (m.leaving) m.alpha -= dt;
     }
@@ -3595,6 +3632,52 @@ dialog:focus{outline:none}
       ctx.fillStyle = g; ellipse(ctx, top.x, top.y, 10.5, 10.5); ctx.fill();
       ctx.strokeStyle = 'rgba(255,255,255,.2)'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.arc(top.x, top.y, 8, Math.PI * 1.05, Math.PI * 1.5); ctx.stroke();
+    } else if (kind === 'party') {
+      // A party hat on the crown between the ears: a striped cone in their colour rising from a frilly
+      // white rim, leaning up the screen like the other tall hats, with a gold pom-pom on top. The half
+      // of the rim nearer us is drawn over the cone's foot, the far half behind it.
+      const x = -8, r = 8.5, h = 27, px = -hatUp.y, py = hatUp.x;
+      ctx.fillStyle = 'rgba(60,40,30,.2)'; ellipse(ctx, x + 2.5, 3.5, r + 3, r + 3); ctx.fill();
+      const tip = { x: x + hatUp.x * h, y: hatUp.y * h };
+      const frill = (near) => {
+        for (const [col, d] of [['#e9dfe9', 0.7], ['#ffffff', 0]]) {
+          ctx.fillStyle = col;
+          for (let i = 0; i < 12; i++) {
+            const a = (i / 12) * TAU, cx = Math.cos(a), cy = Math.sin(a);
+            if ((cx * hatUp.x + cy * hatUp.y < 0) !== near) continue;
+            ellipse(ctx, x + cx * r + d, cy * r + d, 2.6, 2.6); ctx.fill();
+          }
+        }
+      };
+      const cone = () => {
+        ctx.beginPath();
+        ctx.moveTo(x + px * r, py * r);
+        ctx.lineTo(tip.x, tip.y);
+        ctx.lineTo(x - px * r, -py * r);
+        // Round the near side of the base, away from the tip.
+        ctx.arc(x, 0, r, Math.atan2(-py, -px), Math.atan2(py, px), true);
+        ctx.closePath();
+      };
+      frill(false);
+      ctx.fillStyle = wc.main; cone(); ctx.fill();
+      ctx.save(); cone(); ctx.clip();
+      // Bands round the cone, each bowed a little toward the base, and a shaded side.
+      ctx.fillStyle = 'rgba(255,255,255,.85)';
+      for (const f of [0.2, 0.5, 0.78]) {
+        const band = (g) => ({ x: x + hatUp.x * h * g, y: hatUp.y * h * g, w: r * (1 - g) + 1.5 });
+        const a = band(f), b = band(f + 0.12);
+        ctx.beginPath();
+        ctx.moveTo(a.x + px * a.w, a.y + py * a.w);
+        ctx.quadraticCurveTo(a.x - hatUp.x * a.w * 0.6, a.y - hatUp.y * a.w * 0.6, a.x - px * a.w, a.y - py * a.w);
+        ctx.lineTo(b.x - px * b.w, b.y - py * b.w);
+        ctx.quadraticCurveTo(b.x - hatUp.x * b.w * 0.6, b.y - hatUp.y * b.w * 0.6, b.x + px * b.w, b.y + py * b.w);
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(70,40,90,.14)';
+      ctx.beginPath(); ctx.moveTo(x + px * (r + 2), py * (r + 2)); ctx.lineTo(tip.x, tip.y); ctx.lineTo(x + px * r * 0.25, py * r * 0.25); ctx.closePath(); ctx.fill();
+      ctx.restore();
+      frill(true);
+      fluff(tip.x, tip.y, 4.4, '#ffe27a', '#f2c64a');
     } else if (kind === 'santa') {
       // A Christmas hat: a white fur rim round the crown and a red cone rising to a fluffy pom-pom.
       const x = -7;
@@ -4665,27 +4748,58 @@ dialog:focus{outline:none}
     g.addColorStop(0, '#bfe6a4'); g.addColorStop(1, '#86c470');
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 38, 2.2, 2.2 + TAU - 0.56); ctx.closePath(); ctx.fill();
-    // The cake: two tiers with dripping icing.
-    ctx.fillStyle = 'rgba(80,40,70,.16)'; ellipse(ctx, 2, 16, 27, 7); ctx.fill();
-    ctx.fillStyle = '#ffffff'; ellipse(ctx, 0, 14, 27, 7); ctx.fill();
-    ctx.fillStyle = '#ffe2c4'; rrect(ctx, -21, -6, 42, 20, 6); ctx.fill();
-    ctx.fillStyle = '#ffb3c9';
-    ctx.beginPath(); ctx.moveTo(-21, -6); ctx.lineTo(21, -6); ctx.lineTo(21, 1);
-    for (let i = 6; i >= 0; i--) { const xx = -21 + i * 7; ctx.quadraticCurveTo(xx + 3.5, i % 2 ? 6 : 3, xx, 1); }
-    ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#fff4e8'; rrect(ctx, -14, -20, 28, 16, 5); ctx.fill();
-    ctx.fillStyle = '#ffd36e';
-    ctx.beginPath(); ctx.moveTo(-14, -20); ctx.lineTo(14, -20); ctx.lineTo(14, -15);
-    for (let i = 4; i >= 0; i--) { const xx = -14 + i * 7; ctx.quadraticCurveTo(xx + 3.5, i % 2 ? -11 : -13, xx, -15); }
-    ctx.closePath(); ctx.fill();
-    for (const xx of [-15, -5, 5, 15]) { ctx.fillStyle = '#ff8fb1'; ellipse(ctx, xx, 9, 1.6, 1.6); ctx.fill(); }
+    // The cake, seen from a little above like everything else: a plate, a vanilla tier with icing
+    // dripping down its side and a string of sugar pearls, then a strawberry tier with cream drips,
+    // whipped cream round its top, strawberries and sprinkles. A birthday ices it in their colour.
+    const icing = party.kind === 'birthday' ? capyNamed(party.who).tag : '#ffb7cc';
+    const tier = (top, h, rx, ry, side, edge) => {
+      const g = ctx.createLinearGradient(-rx, 0, rx, 0);
+      g.addColorStop(0, edge); g.addColorStop(0.35, side); g.addColorStop(1, edge);
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.ellipse(0, top + h, rx, ry, 0, 0, Math.PI); ctx.lineTo(-rx, top); ctx.lineTo(rx, top); ctx.closePath(); ctx.fill();
+    };
+    // Icing over a tier's top, a lip over its front edge, and drips of different lengths.
+    const iced = (top, rx, ry, colour, shine, drips) => {
+      ctx.fillStyle = colour;
+      ctx.beginPath(); ctx.ellipse(0, top + 2.2, rx + 0.4, ry, 0, 0, Math.PI); ctx.lineTo(-rx - 0.4, top); ctx.lineTo(rx + 0.4, top); ctx.closePath(); ctx.fill();
+      drips.forEach((len, i) => {
+        const a = 0.25 + (i / (drips.length - 1)) * (Math.PI - 0.5), dx = Math.cos(a) * rx, dy = top + 2 + Math.sin(a) * ry;
+        rrect(ctx, dx - 2.1, dy - 2, 4.2, len + 2, 2.1); ctx.fill();
+      });
+      ellipse(ctx, 0, top, rx, ry); ctx.fill();
+      ctx.fillStyle = shine; ellipse(ctx, -rx * 0.3, top - ry * 0.3, rx * 0.45, ry * 0.35); ctx.fill();
+    };
+    ctx.fillStyle = 'rgba(80,40,70,.18)'; ellipse(ctx, 2.5, 17, 29, 8.5); ctx.fill();
+    ctx.fillStyle = '#f3eef4'; ellipse(ctx, 0, 15.5, 28, 8.5); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ellipse(ctx, 0, 14.5, 26.5, 7.5); ctx.fill();
+    tier(-1, 13, 21, 6.5, '#fff1e0', '#f1cfaa');
+    iced(-1, 21, 6.5, icing, 'rgba(255,255,255,.35)', [3, 6, 2.5, 5, 3.5, 7, 3]);
+    ctx.fillStyle = '#ffffff';
+    for (let i = 0; i <= 10; i++) { const a = 0.12 + (i / 10) * (Math.PI - 0.24); ellipse(ctx, Math.cos(a) * 21, 12 + Math.sin(a) * 6.5, 1.5, 1.5); ctx.fill(); }
+    tier(-17, 14, 13.5, 4.4, '#ffdce6', '#f3b6c8');
+    iced(-17, 13.5, 4.4, '#fffaf4', 'rgba(255,255,255,.6)', [2.5, 5, 3, 4.5, 2]);
+    ctx.fillStyle = '#ffffff';
+    for (let i = 0; i < 9; i++) {
+      const a = Math.PI + 0.1 + (i / 8) * (Math.PI - 0.2), dx = Math.cos(a) * 11.5, dy = -17 + Math.sin(a) * 3.6;
+      ctx.fillStyle = '#efe6e9'; ellipse(ctx, dx + 0.5, dy + 0.8, 2.6, 2.1); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ellipse(ctx, dx, dy, 2.6, 2.1); ctx.fill();
+    }
+    for (const [sx, sy, r, c] of [[-4, -16, 0.4, '#7cc4b4'], [5, -18.2, 1.2, '#ffd36e'], [-7, -18.5, 2, '#c9b2f5'], [8, -15.5, 0.8, '#ff8fb1'], [2, -15, 2.4, '#7cc4b4']]) {
+      ctx.fillStyle = c; ctx.save(); ctx.translate(sx, sy); ctx.rotate(r); rrect(ctx, -1.4, -0.5, 2.8, 1, 0.5); ctx.fill(); ctx.restore();
+    }
+    for (const [sx, sy] of [[-9.5, -14.5], [10, -14.5]]) {
+      ctx.fillStyle = '#e8485f';
+      ctx.beginPath(); ctx.moveTo(sx - 3, sy - 1.2); ctx.quadraticCurveTo(sx, sy - 3.4, sx + 3, sy - 1.2); ctx.quadraticCurveTo(sx + 2, sy + 3.2, sx, sy + 3.8); ctx.quadraticCurveTo(sx - 2, sy + 3.2, sx - 3, sy - 1.2); ctx.fill();
+      ctx.fillStyle = '#ffd36e'; for (const [ox, oy] of [[-1, 0.5], [1, 0.8], [0, 2.2]]) { ellipse(ctx, sx + ox, sy + oy, 0.4, 0.5); ctx.fill(); }
+      ctx.fillStyle = '#6dbb5a'; ellipse(ctx, sx, sy - 2.2, 2.2, 1); ctx.fill();
+    }
     // The number as candles, and their flames (or, just blown out, wisps of smoke).
     const out = t < candlesOutUntil;
     const label = String(party.number);
     ctx.font = '700 15px Fredoka, Figtree, sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-    ctx.lineWidth = 3; ctx.strokeStyle = '#ffffff'; ctx.strokeText(label, 0, -21);
-    ctx.fillStyle = party.kind === 'birthday' ? capyNamed(party.who).tagInk : '#c2416d'; ctx.fillText(label, 0, -21);
+    ctx.lineWidth = 3; ctx.strokeStyle = '#ffffff'; ctx.strokeText(label, 0, -20);
+    ctx.fillStyle = party.kind === 'birthday' ? capyNamed(party.who).tagInk : '#c2416d'; ctx.fillText(label, 0, -20);
     const w = ctx.measureText(label).width;
     const wicks = label.length === 1 ? [0] : [-w / 4, w / 4];
     for (const wx of wicks) {
