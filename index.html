@@ -4987,11 +4987,13 @@ dialog:focus{outline:none}
   // Trains and buses between your places: pick where from and where to (each phone remembers its
   // own), and the next few trips show with live times, from Transport for NSW through the server.
   const STATION_NAMES = { townhall: 'Town Hall', central: 'Central', redfern: 'Redfern', burwood: 'Burwood', rhodes: 'Rhodes', sefton: 'Sefton' };
-  const CITY_SIDE = ['townhall', 'central', 'redfern', 'burwood'], HOME_SIDE = ['burwood', 'rhodes', 'sefton'];
+  // Two sides, one station picked from each: the city side and the home side.
+  const CITY_SIDE = ['townhall', 'central', 'redfern', 'burwood'], HOME_SIDE = ['rhodes', 'sefton'];
   // The lines' own colours, so a T1 looks like a T1.
   const LINE_COLOURS = { T1: '#f99d1c', T2: '#0098cd', T3: '#f37021', T4: '#005aa3', T5: '#c4258f', T6: '#7c3e21', T7: '#6f818e', T8: '#00954c', T9: '#d11f2f', M1: '#168388' };
   let trip = (() => { try { return JSON.parse(saved.get('trip') || 'null'); } catch { return null; } })();
-  if (!trip || !STATION_NAMES[trip.from] || !STATION_NAMES[trip.to]) trip = { from: 'central', to: 'burwood', back: false };
+  const sidesOk = (t) => t && (t.back ? HOME_SIDE.includes(t.from) && CITY_SIDE.includes(t.to) : CITY_SIDE.includes(t.from) && HOME_SIDE.includes(t.to));
+  if (!sidesOk(trip)) trip = { from: 'central', to: 'rhodes', back: false };
   let trips = null, tripsWhy = '', tripsAsked = 0, tripsFor = '';
   const clock = (ms) => new Date(ms).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }).replace(/\s?[ap]m$/i, '');
   const minsUntil = (ms) => Math.round((ms - Date.now()) / 60e3);
@@ -5001,9 +5003,7 @@ dialog:focus{outline:none}
     const bg = LINE_COLOURS[name] || (r.mode === 'bus' ? '#00b5ef' : r.mode === 'metro' ? '#168388' : '#8b7fa8');
     return `<b class="line" style="background:${bg}">${esc(name)}</b>`;
   };
-  // Burwood is on both sides; it's left out of one side while it's picked on the other.
-  const chips = (list, chosen, side, other) => list.filter((k) => k !== other)
-    .map((k) => `<button type="button" class="chip" data-${side}="${k}" aria-pressed="${k === chosen}">${STATION_NAMES[k]}</button>`).join('');
+  const chips = (list, chosen, side) => list.map((k) => `<button type="button" class="chip" data-${side}="${k}" aria-pressed="${k === chosen}">${STATION_NAMES[k]}</button>`).join('');
   const renderTrips = () => {
     if (!tripsBox) return;
     const froms = trip.back ? HOME_SIDE : CITY_SIDE, tos = trip.back ? CITY_SIDE : HOME_SIDE;
@@ -5022,11 +5022,11 @@ dialog:focus{outline:none}
         <p class="where">${where}${j.late ? ` · <span class="late">${j.late} min late</span>` : ''}</p></div></li>`;
     }).join('')}</ul>`;
     tripsBox.innerHTML = `<div class="top"><h2>Trains</h2><button type="button" class="swap" data-swap aria-label="Switch direction">\u21c4 Other way</button></div>
-      <div class="pick"><span>From</span><div>${chips(froms, trip.from, 'from', trip.to)}</div></div>
-      <div class="pick"><span>To</span><div>${chips(tos, trip.to, 'to', trip.from)}</div></div>${list}`;
+      <div class="pick"><span>From</span><div>${chips(froms, trip.from, 'from')}</div></div>
+      <div class="pick"><span>To</span><div>${chips(tos, trip.to, 'to')}</div></div>${list}`;
   };
   const loadTrips = async (force = false) => {
-    if (!tripsBox || !paired() || document.visibilityState !== 'visible' || trip.from === trip.to) { renderTrips(); return; }
+    if (!tripsBox || !paired() || document.visibilityState !== 'visible') { renderTrips(); return; }
     const key = `${trip.from}:${trip.to}`;
     if (!force && key === tripsFor && Date.now() - tripsAsked < 55e3) { renderTrips(); return; }
     tripsAsked = Date.now();
@@ -5051,10 +5051,7 @@ dialog:focus{outline:none}
     if (!b || b.disabled) return;
     if (b.dataset.swap !== undefined) {
       // Going back the way you came: where you were going is where you're leaving from now.
-      const back = !trip.back, froms = back ? HOME_SIDE : CITY_SIDE, tos = back ? CITY_SIDE : HOME_SIDE;
-      const from = froms.includes(trip.to) ? trip.to : froms[0];
-      const to = tos.includes(trip.from) && trip.from !== from ? trip.from : tos.find((k) => k !== from);
-      chooseTrip({ from, to, back });
+      chooseTrip({ from: trip.to, to: trip.from, back: !trip.back });
     } else if (b.dataset.from) chooseTrip({ ...trip, from: b.dataset.from });
     else if (b.dataset.to) chooseTrip({ ...trip, to: b.dataset.to });
   });
