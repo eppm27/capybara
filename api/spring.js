@@ -24,9 +24,11 @@ const SPIN_COOL_SECONDS = 3;
 // A mood lasts half a day unless it's changed or cleared.
 const MOOD_SECONDS = 60 * 60 * 12;
 const MOODS = ['sleepy', 'happy', 'missing', 'hungry', 'gym'];
-// What each one can wear from the wardrobe: one thing on the head, and a scarf.
-const HEADWEAR = ['beanie', 'sunhat', 'flower', 'bow'];
-const NECKWEAR = ['scarf'];
+// What each one can wear from their own wardrobe: one thing on the head, one on the face, one at the neck.
+const WARDROBES = {
+  Jonny: { head: ['beanie', 'cap', 'headphones', 'kiwi'], face: ['sunglasses'], neck: ['bowtie'] },
+  Ellis: { head: ['bow', 'flower', 'sunhat', 'crown', 'strawberry'], face: ['hearts'], neck: ['pearls'] },
+};
 // An open spring checks in every half minute; a phone counts as here for a little longer than that.
 const HERE_SECONDS = 75;
 // A spin made with no signal is sent later with the pick already made; it must be recent.
@@ -186,10 +188,14 @@ export default async function handler(req, res) {
 
     // What your capybara is wearing, which the other phone shows too.
     if (action === 'outfit') {
-      const head = body.head == null ? null : body.head, neck = body.neck == null ? null : body.neck;
-      if ((head !== null && !HEADWEAR.includes(head)) || (neck !== null && !NECKWEAR.includes(neck))) return reply(res, 400, { error: 'outfit' });
-      await redis(['SET', `outfit:${who}`, JSON.stringify({ head, neck })]);
-      return reply(res, 200, { ok: true, head, neck });
+      const wearing = {};
+      for (const slot of ['head', 'face', 'neck']) {
+        const item = body[slot] == null ? null : body[slot];
+        if (item !== null && !WARDROBES[who][slot].includes(item)) return reply(res, 400, { error: 'outfit' });
+        wearing[slot] = item;
+      }
+      await redis(['SET', `outfit:${who}`, JSON.stringify(wearing)]);
+      return reply(res, 200, { ok: true, ...wearing });
     }
 
     // Your capybara's mood, which the other phone shows; an empty mood clears it.
