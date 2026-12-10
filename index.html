@@ -86,7 +86,7 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
 .sky .ask{margin-top:10px;min-height:36px;padding:0 14px;font-size:13px;background:var(--pink);color:var(--pink-ink)}
 .trips .top{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .trips h2{font:600 15px/1.2 Fredoka,Figtree,sans-serif}
-.trips .swap{min-height:30px;padding:0 12px;background:var(--line);color:var(--ink);font-size:12px}
+.trips .swap{min-height:34px;width:40px;padding:0;background:var(--line);color:var(--ink);font-size:17px}
 .trips .pick{display:grid;grid-template-columns:34px 1fr;align-items:center;margin-top:9px}
 .trips .pick > span{font-size:12px;color:var(--soft)}
 .trips .pick > div{display:flex;flex-wrap:wrap;gap:5px}
@@ -103,6 +103,11 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
 .trips .arr{margin-left:3px}
 .trips .where{margin-top:2px;color:var(--soft);font-size:12px}
 .trips .late{color:light-dark(#c2416d,#ff9cbc);font-weight:600}
+.trips .legs{grid-column:1 / -1;list-style:none;margin:2px 0 0;padding:8px 0 0;border-top:1px dashed var(--line);display:grid;gap:5px;font-size:12px}
+.trips .legs li{display:flex;align-items:baseline;gap:6px}
+.trips .legs .line{flex:none}
+.trips .legs em{font-style:normal;color:var(--soft)}
+.trips .legs .change{padding-left:8px;margin-left:12px;border-left:2px dotted var(--line);color:var(--soft);font-size:11.5px}
 button{font:600 16px/1 Figtree,sans-serif;border:0;border-radius:999px;min-height:44px;padding:0 20px;cursor:pointer}
 button:active{transform:translateY(1px)}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
@@ -4994,7 +4999,17 @@ dialog:focus{outline:none}
   let trip = (() => { try { return JSON.parse(saved.get('trip') || 'null'); } catch { return null; } })();
   const sidesOk = (t) => t && (t.back ? HOME_SIDE.includes(t.from) && CITY_SIDE.includes(t.to) : CITY_SIDE.includes(t.from) && HOME_SIDE.includes(t.to));
   if (!sidesOk(trip)) trip = { from: 'central', to: 'rhodes', back: false };
-  let trips = null, tripsWhy = '', tripsAsked = 0, tripsFor = '';
+  // The last trips for each pair of stations are kept on the phone, so they show straight away, and
+  // only asked for again once they're a few minutes old or running out.
+  const TRIPS_STALE = 3 * 60e3;
+  const tripKey = () => `${trip.from}:${trip.to}`;
+  const keptTrips = (key) => { try { return JSON.parse(saved.get(`trips.${key}`) || 'null'); } catch { return null; } };
+  let trips = null, tripsAt = 0, tripsWhy = '', tripsAsked = 0, tripsFor = '', tripsBusy = false;
+  const useKept = () => {
+    const kept = keptTrips(tripKey());
+    trips = kept ? kept.journeys : null; tripsAt = kept ? kept.at : 0; tripsWhy = ''; tripsFor = tripKey();
+  };
+  const upcoming = () => (trips || []).filter((j) => j.leaves > Date.now() - 30e3);
   const clock = (ms) => new Date(ms).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }).replace(/\s?[ap]m$/i, '');
   const minsUntil = (ms) => Math.round((ms - Date.now()) / 60e3);
   const leavingIn = (ms) => { const m = minsUntil(ms); return m <= 0 ? 'now' : m < 60 ? `in ${m} min` : `at ${clock(ms)}`; };
@@ -5008,43 +5023,51 @@ dialog:focus{outline:none}
     if (!tripsBox) return;
     const froms = trip.back ? HOME_SIDE : CITY_SIDE, tos = trip.back ? CITY_SIDE : HOME_SIDE;
     let list = '';
-    const soon = (trips || []).filter((j) => j.leaves > Date.now() - 30e3).slice(0, 3);
+    const soon = upcoming().slice(0, 3);
     if (!paired()) list = '<p class="quiet">Join the spring to see trains</p>';
     else if (tripsWhy === 'no-key') list = '<p class="quiet">Trains need setting up in Vercel first</p>';
     else if (tripsWhy && !soon.length) list = `<p class="quiet">${tripsWhy === 'offline' ? 'No signal right now' : 'Can\u2019t reach Transport NSW right now'}</p>`;
     else if (!trips) list = '<p class="quiet">Looking up trains\u2026</p>';
     else if (!soon.length) list = '<p class="quiet">Nothing leaving soon</p>';
     else list = `<ul>${soon.map((j) => {
-      const first = j.rides[0], changes = j.rides.slice(1).map((r) => r.from).filter(Boolean);
-      const where = [first.platform ? `Platform ${esc(first.platform)}` : '', changes.length ? `change at ${changes.map(esc).join(', ')}` : 'no changes'].filter(Boolean).join(' · ');
+      const first = j.rides[0], changes = j.rides.length - 1;
+      const where = changes ? `${changes} change${changes > 1 ? 's' : ''}` : [first.platform ? `Platform ${esc(first.platform)}` : '', 'no changes'].filter(Boolean).join(' · ');
+      // With a change, each ride in turn: when and where to get on, where to get off, and the wait between.
+      const legs = changes ? `<ol class="legs">${j.rides.map((r, i) => {
+        const wait = i && r.leaves && j.rides[i - 1].arrives ? Math.max(0, Math.round((r.leaves - j.rides[i - 1].arrives) / 60e3)) : null;
+        return `${i ? `<li class="change">Change at ${esc(r.from)}${wait !== null ? ` · ${wait} min wait` : ''}</li>` : ''}
+          <li>${lineBadge(r)}<span>${r.leaves ? clock(r.leaves) : ''} ${esc(r.from)}${r.platform ? ` <em>P${esc(r.platform)}</em>` : ''} → ${r.arrives ? clock(r.arrives) : ''} ${esc(r.to || '')}</span></li>`;
+      }).join('')}</ol>` : '';
       return `<li><div class="go"><span class="time">${clock(j.leaves)}</span><span class="in${minsUntil(j.leaves) <= 3 ? ' hurry' : ''}">${leavingIn(j.leaves)}</span></div>
         <div class="how"><p>${j.rides.map(lineBadge).join('')}<span class="arr">arrive ${clock(j.arrives)} · ${Math.max(1, Math.round((j.arrives - j.leaves) / 60e3))} min</span></p>
-        <p class="where">${where}${j.late ? ` · <span class="late">${j.late} min late</span>` : ''}</p></div></li>`;
+        <p class="where">${where}${j.late ? ` · <span class="late">${j.late} min late</span>` : ''}</p></div>${legs}</li>`;
     }).join('')}</ul>`;
-    tripsBox.innerHTML = `<div class="top"><h2>Trains</h2><button type="button" class="swap" data-swap aria-label="Switch direction">\u21c4 Other way</button></div>
+    tripsBox.innerHTML = `<div class="top"><h2>Trains</h2><button type="button" class="swap" data-swap aria-label="Switch direction" title="Switch direction">⇄</button></div>
       <div class="pick"><span>From</span><div>${chips(froms, trip.from, 'from')}</div></div>
       <div class="pick"><span>To</span><div>${chips(tos, trip.to, 'to')}</div></div>${list}`;
   };
-  const loadTrips = async (force = false) => {
-    if (!tripsBox || !paired() || document.visibilityState !== 'visible') { renderTrips(); return; }
-    const key = `${trip.from}:${trip.to}`;
-    if (!force && key === tripsFor && Date.now() - tripsAsked < 55e3) { renderTrips(); return; }
-    tripsAsked = Date.now();
-    if (key !== tripsFor) { trips = null; tripsWhy = ''; tripsFor = key; renderTrips(); }
+  const loadTrips = async () => {
+    if (tripsFor !== tripKey()) useKept();
+    const stale = !trips || upcoming().length < 3 || Date.now() - tripsAt > TRIPS_STALE;
+    // Not more than twice a minute, even when something goes wrong.
+    if (!tripsBox || !paired() || document.visibilityState !== 'visible' || !stale || tripsBusy || Date.now() - tripsAsked < 30e3) { renderTrips(); return; }
+    const key = tripKey();
+    tripsAsked = Date.now(); tripsBusy = true;
+    renderTrips();
     try {
       const data = await api('trips', { from: trip.from, to: trip.to });
-      if (`${trip.from}:${trip.to}` !== key) return;
-      trips = data.journeys || []; tripsWhy = '';
+      saved.set(`trips.${key}`, JSON.stringify({ journeys: data.journeys || [], at: Date.now() }));
+      if (key === tripKey()) { trips = data.journeys || []; tripsAt = Date.now(); tripsWhy = ''; }
     } catch (e) {
-      if (`${trip.from}:${trip.to}` !== key) return;
-      tripsWhy = e.reason || 'transport';
-    }
+      if (key === tripKey()) tripsWhy = e.reason || 'transport';
+    } finally { tripsBusy = false; }
     renderTrips();
   };
   const chooseTrip = (next) => {
     trip = next;
     saved.set('trip', JSON.stringify(trip));
-    loadTrips(true);
+    tripsAsked = 0;
+    loadTrips();
   };
   tripsBox?.addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -5057,7 +5080,7 @@ dialog:focus{outline:none}
   });
   renderSkies();
   loadTrips();
-  // "In 4 min" counts down on its own; the trips themselves are asked for again each minute.
+  // "In 4 min" counts down on its own; each minute the trips are asked for again only if they're stale.
   setInterval(() => { if (document.visibilityState === 'visible') renderTrips(); }, 20e3);
   setInterval(() => loadTrips(), 60e3);
   // Midnight moves "today" along, so the weather is drawn afresh every so often.
@@ -5240,7 +5263,7 @@ dialog:focus{outline:none}
       for (let i = 0; i < 8; i++) hearts.push({ ...viewAt(h, rand(-18, 18), -(6)), vx: rand(-16, 16), age: -i * 0.12, big: i % 2 === 0 });
       c.tagFrom = t; c.tagUntil = t + TAG_SECONDS;
       checkInbox();
-      loadTrips(true);
+      loadTrips();
       if (push === 'granted') { pairDialog.close(); return; }
       // Joined, but this phone can't be sent hearts yet; say why, once.
       pairNote.textContent = push === 'denied' ? 'Notifications are off for this app'

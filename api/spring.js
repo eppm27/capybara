@@ -113,7 +113,7 @@ const STATIONS = {
   townhall: 'Town Hall Station', central: 'Central Station', redfern: 'Redfern Station',
   burwood: 'Burwood Station', rhodes: 'Rhodes Station', sefton: 'Sefton Station',
 };
-const TRIPS_SECONDS = 30;
+const TRIPS_SECONDS = 60;
 const tfnsw = async (route, params) => {
   const url = `${TFNSW}/${route}?${new URLSearchParams({ outputFormat: 'rapidJSON', coordOutputFormat: 'EPSG:4326', ...params })}`;
   const res = await fetch(url, { headers: { Authorization: `apikey ${env.TFNSW_API_KEY}` }, signal: AbortSignal.timeout(8000) });
@@ -162,6 +162,9 @@ const journeyOf = (j) => {
       line: String(l.transportation.disassembledName || l.transportation.number || '').slice(0, 12),
       platform: platformOf(l.origin),
       from: plainName(l.origin),
+      to: plainName(l.destination),
+      leaves: when(l.origin?.departureTimeEstimated) ?? when(l.origin?.departureTimePlanned),
+      arrives: when(l.destination?.arrivalTimeEstimated) ?? when(l.destination?.arrivalTimePlanned),
     })),
   };
 };
@@ -358,7 +361,7 @@ export default async function handler(req, res) {
       const { from, to } = body;
       if (!STATIONS[from] || !STATIONS[to] || from === to) return reply(res, 400, { error: 'stations' });
       if (!env.TFNSW_API_KEY) return reply(res, 503, { error: 'no-key' });
-      const [kept] = await redis(['GET', `trips:${from}:${to}`]);
+      const [kept] = await redis(['GET', `trips2:${from}:${to}`]);
       if (kept) return reply(res, 200, JSON.parse(kept));
       try {
         const [origin, destination] = await Promise.all([stopId(from), stopId(to)]);
@@ -369,7 +372,7 @@ export default async function handler(req, res) {
         const journeys = (plan.journeys || []).map(journeyOf).filter(Boolean)
           .filter((j) => j.leaves > Date.now() - 60e3).sort((a, b) => a.leaves - b.leaves).slice(0, 4);
         const out = { journeys, at: Date.now() };
-        await redis(['SET', `trips:${from}:${to}`, JSON.stringify(out), 'EX', TRIPS_SECONDS]);
+        await redis(['SET', `trips2:${from}:${to}`, JSON.stringify(out), 'EX', TRIPS_SECONDS]);
         return reply(res, 200, out);
       } catch (e) {
         console.error('trips', e.message);
