@@ -51,15 +51,18 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
 /* The spring is the whole page: as big as the screen allows at 3:2, clear of notches and rounded corners. */
 .wrap{--gap:max(10px,env(safe-area-inset-top),env(safe-area-inset-bottom),env(safe-area-inset-left),env(safe-area-inset-right));
   width:min(calc(100vw - var(--gap) * 2),calc((100dvh - var(--gap) * 2) * 1.5))}
-/* An upright phone: the spring sits at the top, as wide as the screen, with cards below it. The page
-   scrolls if they don't fit, though not from the spring itself, so holding a capybara stays a hold. */
+/* An upright phone: the spring stays put at the top, as wide as the screen, and the cards below it
+   scroll in the room that's left, fading out as they slide under its edge. */
 .below{display:none}
 @media (orientation:portrait){
-  body{place-items:start center;align-content:start;overflow-x:hidden;overflow-y:auto}
+  body{height:100dvh;min-height:0;grid-template-rows:auto minmax(0,1fr);place-items:start center;overflow:hidden}
   .wrap{--gap:max(10px,env(safe-area-inset-left),env(safe-area-inset-right));margin-top:max(16px,calc(env(safe-area-inset-top) + 10px))}
   .wrap .pond{touch-action:pinch-zoom}
-  .below{display:grid;gap:12px;width:calc(100vw - max(10px,env(safe-area-inset-left),env(safe-area-inset-right)) * 2);max-width:640px;
-    margin:14px 0 max(24px,calc(env(safe-area-inset-bottom) + 16px))}
+  .below{--side:max(10px,env(safe-area-inset-left),env(safe-area-inset-right));
+    display:grid;align-content:start;gap:12px;align-self:stretch;width:min(100vw,calc(640px + var(--side) * 2));min-height:0;
+    overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;
+    padding:14px var(--side) max(24px,calc(env(safe-area-inset-bottom) + 16px));
+    -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 14px);mask-image:linear-gradient(to bottom,transparent 0,#000 14px)}
 }
 .wrap.full ~ .below{display:none}
 .below .card{background:var(--card);border-radius:22px;padding:14px 15px;box-shadow:0 1px 0 var(--line),0 8px 20px -14px rgba(120,70,100,.4)}
