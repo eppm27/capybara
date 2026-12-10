@@ -1,4 +1,4 @@
-// Brings "thinking of you", and what the lucky mandarin picked, from the other phone, even while the
+// Brings "thinking of you", paper boats, and what the lucky mandarin picked, from the other phone, even while the
 // app is closed. It also keeps a copy of the spring, so it opens with no signal: the network is tried
 // first, so a new version shows straight away, and the copy is used when there's no answer.
 const CACHE = 'spring-v1';
@@ -58,20 +58,25 @@ const named = (name) => (PEOPLE.includes(name) ? name : null);
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { data = {}; }
-  const spin = data.kind === 'spin';
-  const message = spin
-    ? { kind: 'spin', by: named(data.by), winner: named(data.winner), at: data.at }
-    : { kind: 'love', from: named(data.from), at: data.at };
-  const title = spin
+  const kind = ['spin', 'note'].includes(data.kind) ? data.kind : 'love';
+  const message = kind === 'spin'
+    ? { kind, by: named(data.by), winner: named(data.winner), at: data.at }
+    : kind === 'note'
+      ? { kind, from: named(data.from), id: typeof data.id === 'string' ? data.id.slice(0, 40) : null, at: data.at }
+      : { kind, from: named(data.from), at: data.at };
+  // A note's words aren't sent here: they stay folded in the boat until it's tapped in the spring.
+  const title = kind === 'spin'
     ? `The mandarin picked ${message.winner || 'one of you'} 🍊`
-    : `${message.from || 'Someone'} is thinking of you 💕`;
+    : kind === 'note'
+      ? `${message.from || 'Someone'} sent you a paper boat ⛵`
+      : `${message.from || 'Someone'} is thinking of you 💕`;
   event.waitUntil((async () => {
-    // If the spring is open, it plays out there and then: hearts rise, or the mandarin spins.
+    // If the spring is open, it plays out there and then: hearts rise, the mandarin spins, or a boat sails in.
     const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const win of open) win.postMessage(message);
     await self.registration.showNotification(title, {
       icon: 'icon-192.png',
-      tag: spin ? 'spin' : 'love',
+      tag: kind,
       renotify: true,
       data: message,
     });

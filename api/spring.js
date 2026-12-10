@@ -1,7 +1,7 @@
 // The spring's little server, shared by Jonny's and Ellis's phones. It lets a phone join once with the
 // 4-digit code, remembers where to send each of them a notification, passes on "thinking of you",
-// spins the lucky mandarin that decides between the two, keeps each one's mood, and knows when both
-// have the spring open at once.
+// spins the lucky mandarin that decides between the two, keeps each one's mood, carries paper boat
+// notes, and knows when both have the spring open at once.
 //
 // It needs these set in Vercel (Project → Settings → Environment Variables):
 //   SPRING_PIN                           the 4-digit code each phone is asked for once
@@ -28,6 +28,10 @@ const MOODS = ['sleepy', 'happy', 'missing', 'hungry', 'gym'];
 const HERE_SECONDS = 75;
 // A spin made with no signal is sent later with the pick already made; it must be recent.
 const QUEUED_SPIN_MAX_AGE = 1000 * 60 * 60 * 48;
+// Paper boat notes wait, unread, until the other one taps their boat; only so many at once.
+const NOTE_MAX_CHARS = 280;
+const NOTES_WAITING_MAX = 20;
+const NOTE_KEEP_SECONDS = 60 * 60 * 24 * 30;
 // How long an unread "thinking of you" waits to be seen when the app next opens.
 const KEEP_SECONDS = 60 * 60 * 24 * 30;
 // Notifications only go to the browsers' own push services, never to any other address.
@@ -128,23 +132,51 @@ export default async function handler(req, res) {
     // Called when the app opens and every half minute while it's on screen: it also marks this one as
     // here, and says whether the other one is too.
     if (action === 'inbox') {
-      const [, last, spin, jonny, ellis, otherHere] = await redis(
+      const [, last, spin, jonny, ellis, otherHere, waiting] = await redis(
         ['SET', `here:${who}`, Date.now(), 'EX', HERE_SECONDS],
         ['GET', `last:${who}`], ['GET', 'spin:last'], ['GET', 'mood:Jonny'], ['GET', 'mood:Ellis'],
-        ['GET', `here:${otherOf(who)}`],
+        ['GET', `here:${otherOf(who)}`], ['HGETALL', `notes:${who}`],
       );
+      const notes = [];
+      for (let i = 1; i < (waiting || []).length; i += 2) notes.push(JSON.parse(waiting[i]));
+      notes.sort((a, b) => a.at - b.at);
       return reply(res, 200, {
         ok: true, who, key: env.VAPID_PUBLIC_KEY,
         last: last ? JSON.parse(last) : null,
         spin: spin ? JSON.parse(spin) : null,
         moods: { Jonny: jonny ? JSON.parse(jonny) : null, Ellis: ellis ? JSON.parse(ellis) : null },
         together: Boolean(otherHere),
+        notes,
       });
     }
 
     // The spring was closed or put away on this phone, so it no longer counts as here.
     if (action === 'leave') {
       await redis(['DEL', `here:${who}`]);
+      return reply(res, 200, { ok: true });
+    }
+
+    // A paper boat note for the other one. It waits until they tap the boat and read it.
+    if (action === 'note') {
+      const text = typeof body.text === 'string' ? body.text.replace(/\r\n?/g, '\n').trim() : '';
+      if (!text || [...text].length > NOTE_MAX_CHARS) return reply(res, 400, { error: 'note' });
+      // The phone names each note, so one sent again after a lost connection only lands once.
+      const id = typeof body.id === 'string' && /^[A-Za-z0-9_-]{8,40}$/.test(body.id) ? body.id : crypto.randomBytes(12).toString('base64url');
+      const sentAt = Number.isFinite(body.at) && body.at <= Date.now() && Date.now() - body.at < QUEUED_SPIN_MAX_AGE ? Math.round(body.at) : Date.now();
+      const to = otherOf(who);
+      const [count] = await redis(['HLEN', `notes:${to}`]);
+      if (count >= NOTES_WAITING_MAX) return reply(res, 429, { error: 'full' });
+      const note = { id, from: who, text, at: sentAt };
+      const [added] = await redis(['HSETNX', `notes:${to}`, id, JSON.stringify(note)], ['EXPIRE', `notes:${to}`, NOTE_KEEP_SECONDS]);
+      // Only the boat itself is announced; the words stay folded inside until it's opened.
+      if (added) await notify(to, { kind: 'note', id, from: who, at: note.at }, 'note', req.headers.host);
+      return reply(res, 200, { ok: true, id, at: note.at });
+    }
+
+    // A boat was opened and read: it's taken off the water.
+    if (action === 'read') {
+      if (typeof body.id !== 'string' || body.id.length > 40) return reply(res, 400, { error: 'note' });
+      await redis(['HDEL', `notes:${who}`, body.id]);
       return reply(res, 200, { ok: true });
     }
 

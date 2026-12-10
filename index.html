@@ -106,13 +106,39 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 #pair.shake{animation:shake .4s}
 @keyframes shake{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
 @media (prefers-reduced-motion:reduce){#pair.shake{animation:none}}
+
+/* Paper boat notes: writing one, and unfolding one that sailed in. */
+#boat,#read{width:min(340px,calc(100vw - 32px));margin:auto;padding:20px 18px 16px;border:0;border-radius:26px;
+  background:var(--card);color:var(--ink);box-shadow:0 18px 50px rgba(60,30,50,.28);text-align:center}
+#boat::backdrop,#read::backdrop{background:rgba(45,25,40,.45)}
+#boat h2{margin:0 0 12px;font:600 21px/1.2 Fredoka,Figtree,sans-serif}
+#boat textarea{box-sizing:border-box;display:block;width:100%;min-height:132px;padding:12px 14px;border:2px solid var(--line);border-radius:16px;
+  background:var(--bg);color:var(--ink);font:17px/1.45 Figtree,sans-serif;resize:none;-webkit-user-select:text;user-select:text}
+#boat textarea::placeholder{color:var(--soft);opacity:.8}
+#boat textarea:focus{outline:none;border-color:var(--pink)}
+#boat .count{min-height:1.3em;margin:6px 4px 8px;font-size:13px;color:var(--soft);text-align:right}
+#boat .row,#read .row{display:flex;gap:10px;justify-content:center}
+#boat .later{background:transparent;color:var(--soft)}
+#boat .go,#read .go{background:var(--pink);color:var(--pink-ink);min-width:110px}
+#boat.shake{animation:shake .4s}
+#read .paper{margin:0 0 14px;padding:20px 20px 14px;border-radius:18px;text-align:left;background-color:var(--paper,#ffe3ec);
+  background-image:repeating-linear-gradient(transparent 0 29px,rgba(90,55,90,.13) 29px 30px);background-position:0 17px;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.6)}
+#read .text{margin:0;max-height:52vh;overflow:auto;font:500 19px/30px Fredoka,Figtree,sans-serif;color:#4a2f3f;white-space:pre-wrap;overflow-wrap:anywhere}
+#read .from{margin:10px 0 0;text-align:right;font:600 15px/1.3 Fredoka,Figtree,sans-serif;color:#7a5a6e}
+#read[open] .paper{animation:unfold .6s cubic-bezier(.2,.9,.3,1.15)}
+@keyframes unfold{
+  from{transform:scale(.35) rotate(-10deg);opacity:0;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+  to{transform:none;opacity:1;clip-path:polygon(-20% -20%,120% -20%,120% 120%,-20% 120%)}
+}
+@media (prefers-reduced-motion:reduce){#boat.shake,#read[open] .paper{animation:none}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="pond" id="pond">
     <canvas id="water" aria-hidden="true"></canvas>
-    <canvas id="scene" role="img" aria-label="Jonny and Ellis soaking in a hot spring. Tap the water to drop a mandarin, the basket to tidy them away, the nap mat, cooking pot, little gym or game cushion around the edge, the sign counting your days together, or the letter on the lily pad. Hold the other one's capybara to send them a heart on their phone. Tap the mandarin on the lily pad near the bottom and it spins to pick one of you. Hold your own capybara to pick a mood the other phone sees. Late at night with both of you here, they curl up on the nap mat among fireflies"></canvas>
+    <canvas id="scene" role="img" aria-label="Jonny and Ellis soaking in a hot spring. Tap the water to drop a mandarin, the basket to tidy them away, the nap mat, cooking pot, little gym or game cushion around the edge, the sign counting your days together, or the letter on the lily pad. Hold the other one's capybara to send them a heart on their phone. Tap the mandarin on the lily pad near the bottom and it spins to pick one of you. Hold your own capybara to pick a mood the other phone sees. Late at night with both of you here, they curl up on the nap mat among fireflies. Tap the paper boat on the rocks at the top to send a note; notes from the other one float in as paper boats to tap and read"></canvas>
     <svg class="grain" aria-hidden="true"><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" seed="3"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#grain)"/></svg>
   </div>
 </div>
@@ -136,6 +162,23 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       <button type="submit" class="go" id="pair-go">Join</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="boat" aria-labelledby="boat-title">
+  <form id="boat-form" novalidate>
+    <h2 id="boat-title">A paper boat</h2>
+    <textarea id="boat-text" maxlength="280" rows="5" placeholder="Write a little note" aria-label="Your note" enterkeyhint="enter"></textarea>
+    <p class="count" id="boat-count" aria-live="polite"></p>
+    <div class="row">
+      <button type="button" class="later" id="boat-later">Not now</button>
+      <button type="submit" class="go" id="boat-go">Send</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="read" aria-labelledby="read-from">
+  <div class="paper"><p class="text" id="read-text"></p><p class="from" id="read-from"></p></div>
+  <div class="row"><button type="button" class="go" id="read-done">Close</button></div>
 </dialog>
 
 <script>
@@ -1363,6 +1406,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     flights = flights.filter((f) => f.y > -60);
     updateLucky(t, dt);
     updateNight(t, dt);
+    updateBoats(t, dt);
     hearts = hearts.filter((h) => h.age < 1.8);
     for (const z of zs) { z.age += dt; z.y -= dt * 40; z.x += (z.side * 22 + Math.sin(z.age * 3) * 10) * dt; }
     zs = zs.filter((z) => z.age < 2.4);
@@ -1542,6 +1586,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     drawTray(t);
     drawLetter(t);
     drawLucky(t);
+    drawBoats(t);
     for (const b of blossoms) blossom(b);
     for (const m of mandarins) if (!m.flying) mandarin(m, t);
     for (const c of capys) capyHead(c, t);
@@ -1575,6 +1620,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     pot(t);
     basket(t);
     drawSign();
+    drawNotepad(t);
     // Evening and night: a veil over everything already drawn, then lantern light and fireflies on top.
     const [vr, vg, vb, va] = light.veil;
     if (va > 0.005) {
@@ -1713,11 +1759,20 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   let flushing = false;
   const flushOutbox = async () => {
     if (flushing || !paired()) return;
-    const waiting = outbox(), gone = {};
+    const waiting = outbox(), gone = {}, sentNotes = [], sentReads = [];
     if (!Object.keys(waiting).length) return;
     flushing = true;
+    let cut = false;
     try {
-      for (const kind of ['mood', 'spin', 'heart']) {
+      for (const n of waiting.notes || []) {
+        try { await api('note', { id: n.id, text: n.text, at: n.at }); sentNotes.push(n.id); }
+        catch (err) { if (err.reason === 'offline' || err.reason === 'device') { cut = true; break; } sentNotes.push(n.id); }
+      }
+      for (const id of cut ? [] : waiting.reads || []) {
+        try { await api('read', { id }); sentReads.push(id); }
+        catch (err) { if (err.reason === 'offline' || err.reason === 'device') { cut = true; break; } sentReads.push(id); }
+      }
+      for (const kind of cut ? [] : ['mood', 'spin', 'heart']) {
         const item = waiting[kind];
         if (!item) continue;
         if (Date.now() - item.at > OUTBOX_MAX_AGE) { gone[kind] = item.at; continue; }
@@ -1735,6 +1790,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       // Anything newer that was put in meanwhile stays for next time.
       const now_ = outbox();
       for (const kind of Object.keys(gone)) if (now_[kind] && now_[kind].at === gone[kind]) delete now_[kind];
+      if (now_.notes) { now_.notes = now_.notes.filter((n) => !sentNotes.includes(n.id)); if (!now_.notes.length) delete now_.notes; }
+      if (now_.reads) { now_.reads = now_.reads.filter((id) => !sentReads.includes(id)); if (!now_.reads.length) delete now_.reads; }
       keepOutbox(now_);
       flushing = false;
     }
@@ -2037,16 +2094,17 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     if (reduce) draw(t);
   };
   // Opening the app shows a heart that came while it was closed, once.
-  let lastLook = 0;
+  let lastLook = 0, notesSeenOnce = false;
   const checkInbox = async () => {
     if (!paired() || Date.now() - lastLook < 5000) return;
     lastLook = Date.now();
     try {
-      const { last, spin, who, key, moods: fresh, together: both } = await api('inbox');
+      const { last, spin, who, key, moods: fresh, together: both, notes } = await api('inbox');
       // The server has the last word on whose phone this is.
       if (who && who !== me) { me = who; saved.set('me', me); }
       flushOutbox();
       if (fresh) takeMoods(fresh);
+      if (notes) { takeNotes(notes, notesSeenOnce); notesSeenOnce = true; }
       together = Boolean(both);
       checkGoodnight();
       if (key) saved.set('pushKey', key);
@@ -2060,6 +2118,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     navigator.serviceWorker.addEventListener('message', (e) => {
       if (e.data && e.data.kind === 'love' && e.data.from !== me) receiveLove(e.data.from, e.data.at);
       if (e.data && e.data.kind === 'spin' && e.data.by !== me) seeSpin(e.data, document.visibilityState === 'visible');
+      // A boat is on its way: fetch it, and it sails in.
+      if (e.data && e.data.kind === 'note' && e.data.from !== me) { lastLook = 0; checkInbox(); }
     });
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkInbox(); });
@@ -2224,6 +2284,225 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     }
   };
 
+  // ---------- Paper boat notes ----------
+  // A little paper boat and a pencil sit on the rocks at the top. Tap them to write a note: it's
+  // folded into a boat that sails off to the other phone, where it floats in the spring until it's
+  // tapped and unfolded.
+  const NOTEPAD = { x: 604, y: 40, hit: 52 };
+  const PAPER = { Jonny: ['#d6c8ff', '#efe9ff'], Ellis: ['#ffc2d5', '#ffe6ee'] };
+  let boats = [];
+  const readIds = new Set();
+  const noteId = () => {
+    const b = crypto.getRandomValues(new Uint8Array(12));
+    return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  };
+  // Drawn as the classic folded boat: a pointed sail standing up from a deep hull.
+  const paperBoat = (hull, sail) => {
+    ctx.fillStyle = 'rgba(60,40,70,.16)';
+    ctx.beginPath(); ctx.moveTo(-20, 1); ctx.lineTo(20, 1); ctx.lineTo(13, 11); ctx.lineTo(-13, 11); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = sail;
+    ctx.beginPath(); ctx.moveTo(-11, -2); ctx.lineTo(0, -21); ctx.lineTo(11, -2); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.55)';
+    ctx.beginPath(); ctx.moveTo(0, -21); ctx.lineTo(0, -2); ctx.lineTo(-11, -2); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = hull;
+    ctx.beginPath(); ctx.moveTo(-22, -3); ctx.lineTo(22, -3); ctx.lineTo(14, 8); ctx.lineTo(-14, 8); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.4)';
+    ctx.beginPath(); ctx.moveTo(-22, -3); ctx.lineTo(0, -3); ctx.lineTo(-6, 8); ctx.lineTo(-14, 8); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1.3; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(-22, -3); ctx.lineTo(22, -3); ctx.lineTo(14, 8); ctx.lineTo(-14, 8); ctx.closePath(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-11, -3); ctx.lineTo(0, -21); ctx.lineTo(11, -3); ctx.stroke();
+  };
+  const drawNotepad = (t) => {
+    const { x, y } = NOTEPAD;
+    softShadow(x + 6, y + 8, 38, 22, 0.6);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(1.3, 1.3);
+    // A pencil lying beside it.
+    ctx.save();
+    ctx.translate(17, 9); ctx.rotate(-0.5);
+    ctx.fillStyle = 'rgba(60,40,70,.18)'; rrect(ctx, -13, -1, 28, 6, 3); ctx.fill();
+    ctx.fillStyle = '#ffd36e'; rrect(ctx, -14, -3, 24, 6, 2); ctx.fill();
+    ctx.fillStyle = '#f7a8be'; rrect(ctx, -17, -3, 5, 6, 2); ctx.fill();
+    ctx.fillStyle = '#f3dcc2'; ctx.beginPath(); ctx.moveTo(10, -3); ctx.lineTo(16, 0); ctx.lineTo(10, 3); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#5a3a26'; ctx.beginPath(); ctx.moveTo(14, -1); ctx.lineTo(16, 0); ctx.lineTo(14, 1); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    ctx.translate(-6, 2 + Math.sin(t * 1.2) * 0.6);
+    ctx.scale(0.95, 0.95);
+    paperBoat('#ffe58f', '#fff6cf');
+    ctx.restore();
+  };
+  // Of a few spots on the water, the one furthest from the capybaras and the other boats.
+  const openWater = () => {
+    let best = null, room = -1;
+    for (let i = 0; i < 10; i++) {
+      const p = { x: rand(BOUNDS.x0, BOUNDS.x1), y: rand(BOUNDS.y0, BOUNDS.y1) };
+      const d = Math.min(...capys.map((c) => Math.hypot(p.x - c.x, p.y - c.y) - 60 * c.k), ...boats.map((b) => Math.hypot(p.x - b.x, p.y - b.y)), 999);
+      if (d > room) { room = d; best = p; }
+    }
+    return best;
+  };
+  const sailIn = (note, live) => {
+    if (boats.some((b) => b.id === note.id) || readIds.has(note.id) || (outbox().reads || []).includes(note.id)) return;
+    const [hull, sail] = PAPER[note.from] || PAPER.Ellis;
+    const t = now();
+    // One that arrives while the spring is open comes in where the spout pours; others are already afloat.
+    const at = live ? { x: SPOUT.x + 20, y: SPOUT.y + 18 } : openWater();
+    boats.push({ ...note, hull, sail, x: at.x, y: at.y, vx: 0, vy: 0, goal: null, nextGoal: 0, phase: rand(0, TAU), born: t, mode: 'float' });
+    if (live) {
+      addRipple(at.x, at.y, 0.6, t);
+      for (let i = 0; i < 6; i++) sparkles.push({ x: at.x, y: at.y, vx: rand(-60, 60), vy: rand(-60, 30), age: 0 });
+    }
+    if (reduce) draw(t);
+  };
+  const takeNotes = (notes, live) => {
+    const ids = new Set(notes.map((n) => n.id));
+    // A note opened on another of their phones leaves this spring too.
+    boats = boats.filter((b) => b.mode !== 'float' || ids.has(b.id));
+    for (const n of notes) sailIn(n, live);
+  };
+  const boatAt = (p) => boats.find((b) => b.mode === 'float' && Math.hypot(p.x - b.x, p.y - (b.y - 8)) < 42);
+  const updateBoats = (t, dt) => {
+    for (const b of boats) {
+      if (b.mode === 'leave') {
+        // Sent: it sails up and away over the rocks, off to the other phone.
+        b.age = (b.age || 0) + dt;
+        b.vy -= dt * 26; b.x += Math.sin(b.age * 2.2 + b.phase) * dt * 18; b.y += b.vy * dt;
+        continue;
+      }
+      if (!b.goal || t > b.nextGoal || Math.hypot(b.goal.x - b.x, b.goal.y - b.y) < 12) {
+        b.goal = openWater();
+        b.nextGoal = t + rand(8, 14);
+      }
+      const dx = b.goal.x - b.x, dy = b.goal.y - b.y, d = Math.hypot(dx, dy) || 1;
+      let wx = (dx / d) * 9, wy = (dy / d) * 9;
+      // They drift out of the capybaras' way, and out of each other's.
+      for (const o of [...capys, ...boats]) {
+        if (o === b) continue;
+        const room = o.name ? 70 * o.k : 44, ox = b.x - o.x, oy = b.y - o.y, od = Math.hypot(ox, oy) || 1;
+        if (od < room) { wx += (ox / od) * (room - od) * 0.6; wy += (oy / od) * (room - od) * 0.6; }
+      }
+      b.vx += (wx - b.vx) * Math.min(1, dt * 0.8);
+      b.vy += (wy - b.vy) * Math.min(1, dt * 0.8);
+      b.x = clamp(b.x + b.vx * dt, BOUNDS.x0 - 40, BOUNDS.x1 + 40);
+      b.y = clamp(b.y + b.vy * dt, BOUNDS.y0 - 30, BOUNDS.y1 + 30);
+    }
+    boats = boats.filter((b) => b.mode !== 'leave' || b.age < 2.6);
+  };
+  const drawBoats = (t) => {
+    for (const b of boats) {
+      const grow = Math.min(1, (t - b.born) / 0.5);
+      const fade = b.mode === 'leave' ? Math.max(0, 1 - b.age / 2.6) : 1;
+      if (b.mode !== 'leave') softShadow(b.x + 8, b.y + 10, 34, 15, 0.6 * grow);
+      ctx.save();
+      ctx.globalAlpha = fade;
+      ctx.translate(b.x, b.y);
+      const sc = 1.35 * grow * (b.mode === 'leave' ? 1 - b.age * 0.18 : 1);
+      ctx.scale(sc, sc);
+      if (b.mode !== 'leave') { ctx.save(); ctx.translate(0, 6); waterline(0, 24, 9, t, b.phase); ctx.restore(); }
+      ctx.rotate(Math.sin(t * 1.4 + b.phase) * 0.07);
+      ctx.translate(0, Math.sin(t * 1.7 + b.phase) * 1.2);
+      paperBoat(b.hull, b.sail);
+      ctx.restore();
+      // Unread ones twinkle now and then, so they get noticed.
+      const tw = b.mode === 'float' ? Math.max(0, Math.sin(t * 1.9 + b.phase * 3)) : 0;
+      if (tw > 0.05) {
+        ctx.save();
+        ctx.translate(b.x + 26, b.y - 32); ctx.scale(tw, tw);
+        ctx.fillStyle = 'rgba(255,255,255,.95)';
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU, r = i % 2 ? 2 : 6.5; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+        ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+    }
+  };
+
+  // Writing one.
+  const boatDialog = document.getElementById('boat');
+  const boatForm = document.getElementById('boat-form');
+  const boatText = document.getElementById('boat-text');
+  const boatCount = document.getElementById('boat-count');
+  const NOTE_MAX = 280;
+  const charCount = () => [...boatText.value].length;
+  const showCount = () => {
+    const left = NOTE_MAX - charCount();
+    boatCount.textContent = left <= 40 ? String(left) : '';
+  };
+  boatText.addEventListener('input', showCount);
+  const openBoat = () => {
+    if (!paired()) { openPair(); return; }
+    if (boatDialog.open) return;
+    document.getElementById('boat-title').textContent = `A paper boat for ${me === 'Jonny' ? 'Ellis' : 'Jonny'}`;
+    showCount();
+    boatDialog.showModal();
+    setTimeout(() => boatText.focus(), 50);
+  };
+  document.getElementById('boat-later').addEventListener('click', () => boatDialog.close());
+  boatDialog.addEventListener('click', (e) => { if (e.target === boatDialog) boatDialog.close(); });
+  const sendNote = (text) => {
+    const t = now(), id = noteId(), at = Date.now();
+    const [hull, sail] = PAPER[me] || PAPER.Ellis;
+    boats.push({ id, hull, sail, x: NOTEPAD.x - 10, y: NOTEPAD.y + 90, vx: 0, vy: -10, phase: rand(0, TAU), born: t, mode: 'leave', age: 0 });
+    addRipple(NOTEPAD.x - 10, NOTEPAD.y + 90, 0.5, t);
+    for (let i = 0; i < 5; i++) hearts.push({ x: NOTEPAD.x - 10 + rand(-16, 16), y: NOTEPAD.y + 80, vx: rand(-14, 14), age: -i * 0.12 });
+    if (navigator.vibrate) navigator.vibrate(15);
+    api('note', { id, text, at }).catch((err) => {
+      // No signal: the note waits on this phone, and sails once there is.
+      if (err.reason === 'offline') { const o = outbox(); o.notes = [...(o.notes || []), { id, text, at }]; keepOutbox(o); return; }
+      for (let i = 0; i < 3; i++) hearts.push({ x: NOTEPAD.x + rand(-12, 12), y: NOTEPAD.y + 60, vx: rand(-6, 6), age: -i * 0.15, grey: true, sink: true });
+      if (reduce) draw(now());
+    });
+    if (reduce) draw(t);
+  };
+  boatForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = boatText.value.replace(/\r\n?/g, '\n').trim();
+    if (!text || [...text].length > NOTE_MAX) {
+      boatDialog.classList.remove('shake'); void boatDialog.offsetWidth; boatDialog.classList.add('shake');
+      boatText.focus();
+      return;
+    }
+    boatDialog.close();
+    boatText.value = '';
+    sendNote(text);
+  });
+
+  // Unfolding one that sailed in.
+  const readDialog = document.getElementById('read');
+  const readText = document.getElementById('read-text');
+  const readFrom = document.getElementById('read-from');
+  let reading = null;
+  const openRead = (b) => {
+    if (readDialog.open) return;
+    reading = b;
+    b.mode = 'open';
+    readText.textContent = b.text;
+    const when = new Date(b.at).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+    readFrom.textContent = `${b.from}, ${when}`;
+    readDialog.style.setProperty('--paper', b.sail);
+    if (navigator.vibrate) navigator.vibrate(12);
+    readDialog.showModal();
+  };
+  const doneReading = () => {
+    const b = reading;
+    reading = null;
+    if (readDialog.open) readDialog.close();
+    if (!b) return;
+    readIds.add(b.id);
+    boats = boats.filter((x) => x !== b);
+    const t = now();
+    for (let i = 0; i < 6; i++) hearts.push({ x: b.x + rand(-16, 16), y: b.y - 10, vx: rand(-14, 14), age: -i * 0.1 });
+    addRipple(b.x, b.y, 0.4, t);
+    api('read', { id: b.id }).catch((err) => {
+      if (err.reason === 'offline') { const o = outbox(); o.reads = [...(o.reads || []), b.id]; keepOutbox(o); }
+    });
+    if (reduce) draw(t);
+  };
+  document.getElementById('read-done').addEventListener('click', doneReading);
+  readDialog.addEventListener('close', () => { if (reading) doneReading(); });
+  readDialog.addEventListener('click', (e) => { if (e.target === readDialog) doneReading(); });
+
   // Holding the other one: a heart above their head fills up, and once it's full the heart is sent.
   // Holding your own capybara sends nothing; the faces to pick a mood from fan out instead.
   // A quick tap still stacks a mandarin on their head, as it always has.
@@ -2358,7 +2637,11 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     return Math.hypot(p.x - lp.x, p.y - lp.y) < LETTER.r;
   };
   pond.addEventListener('click', (e) => {
-    if (onLetter(toPond(e), now())) openLetter();
+    const p = toPond(e);
+    if (picker) return;
+    if (onLetter(p, now())) openLetter();
+    else if (near(p, NOTEPAD)) openBoat();
+    else { const b = boatAt(p); if (b) openRead(b); }
   });
   pond.addEventListener('pointerdown', (e) => {
     const p = toPond(e), t = now();
@@ -2370,6 +2653,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       return;
     }
     if (onLetter(p, t)) return;
+    if (near(p, NOTEPAD) || boatAt(p)) return;
     if (near(p, SIGN)) {
       signUntil = t + SIGN_SECONDS;
       for (let i = 0; i < 5; i++) hearts.push({ x: SIGN.x + rand(-16, 16), y: SIGN.y - 30, vx: rand(-14, 6), age: -i * 0.12 });
