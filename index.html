@@ -1041,11 +1041,11 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     ctx.save();
     ctx.translate(c.x, c.y); ctx.rotate(c.a); ctx.scale(c.k, c.k);
     // Four feet paddling under the water while they swim, front and back taking turns, and still at rest.
-    const speed = Math.min(1, Math.hypot(c.vx, c.vy) / 18);
-    const paddle = c.snug ? 0 : 0.12 + speed * 0.88;
+    // How hard (c.paddle) and how far through a stroke (c.stroke) are kept up to date as they move.
+    const paddle = c.paddle || 0;
     [-62, -2].forEach((lx, i) => {
       for (const side of [-1, 1]) {
-        const stroke = t * (3 + speed * 3) + c.phase + i * Math.PI + (side > 0 ? Math.PI / 2 : 0);
+        const stroke = (c.stroke || 0) + c.phase + i * Math.PI + (side > 0 ? Math.PI / 2 : 0);
         const swing = Math.sin(stroke) * 7 * paddle;
         ctx.save();
         ctx.translate(lx + swing, side * (i ? 25 : 31));
@@ -1095,7 +1095,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     const lift = activity === 'gym' && c.snug ? repLift(c, t) : 0;
     const boing = Math.sin(c.squish * Math.PI) * 0.08;
     // Asleep, each breathes slowly in and out.
-    const breath = activity === 'nap' && c.snug ? Math.sin(t * 1.4 + c.phase) * 0.025 : 0;
+    const breath = activity === 'nap' ? Math.sin(t * 1.4 + c.phase) * 0.025 * (c.rest || 0) : 0;
     ctx.scale((1 + boing) * (1 + lift * 0.05 + breath), (1 - boing) * (1 + lift * 0.05 + breath));
     const worn = outfitOf(c.name), fur = furOf(c);
     wornAtNeck(worn.neck, c.tag);
@@ -1447,7 +1447,16 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
       c.x = clamp(c.x + c.vx * dt, BOUNDS.x0, BOUNDS.x1);
       c.y = clamp(c.y + c.vy * dt, BOUNDS.y0, BOUNDS.y1);
       const moving = Math.hypot(c.vx, c.vy);
-      c.snug = !!spot && dist < 16;
+      // Settled in their spot once close, and only unsettled once properly away again, so hovering right
+      // at the edge doesn't flick between the two every frame.
+      c.snug = !!spot && dist < (c.snug ? 28 : 16);
+      // The feet: the stroke moves on at a pace that follows their speed, and how hard they paddle eases
+      // in and out rather than switching.
+      const pace = Math.min(1, moving / 18);
+      c.stroke = ((c.stroke || 0) + dt * (3 + pace * 3)) % (TAU * 1000);
+      const kick = c.snug ? 0 : 0.12 + pace * 0.88;
+      c.paddle = (c.paddle ?? kick) + (kick - (c.paddle ?? kick)) * Math.min(1, dt * 4);
+      c.rest = (c.rest || 0) + ((c.snug ? 1 : 0) - (c.rest || 0)) * Math.min(1, dt * 2);
       const face = c.goal ? Math.atan2(dy, dx) : c.snug ? spot.face : moving > 3 ? Math.atan2(c.vy, c.vx) : c.a;
       c.a += angleTo(c.a, face) * Math.min(1, dt * 1.2);
       c.happy = Math.max(0, c.happy - dt * 0.4);
@@ -1666,12 +1675,15 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
   };
 
   // The soup: bubbles swell and pop, much busier while they're cooking, and steam rises from it.
+  let potLast = 0;
   const pot = (t) => {
     const cooking = activity === 'cook';
     ctx.save();
     ctx.translate(POT.x, POT.y + 1);
+    const dt = Math.min(0.1, Math.max(0, t - (potLast || t))); potLast = t;
     for (const b of bubbles) {
-      const k = (t * b.speed * (cooking ? 1.6 : 0.35) + b.phase) % 1;
+      b.k = ((b.k ?? b.phase) + dt * b.speed * (cooking ? 1.6 : 0.35)) % 1;
+      const k = b.k;
       const r = Math.max(0, (cooking ? 4.5 : 2.6) * Math.sin(k * Math.PI));
       ctx.fillStyle = 'rgba(255,240,210,.85)'; ellipse(ctx, b.x, b.y, r, r * 0.9); ctx.fill();
       ctx.strokeStyle = 'rgba(214,130,70,.35)'; ctx.lineWidth = 1; ellipse(ctx, b.x, b.y, r, r * 0.9); ctx.stroke();
