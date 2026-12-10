@@ -2529,7 +2529,7 @@ dialog:focus{outline:none}
     if (!res.ok) {
       // The server no longer knows this phone: the next hold asks to join again.
       if (data.error === 'device') { token = null; saved.set('token', null); }
-      throw Object.assign(new Error(data.error || `status ${res.status}`), { reason: data.error || 'offline' });
+      throw Object.assign(new Error(data.error || `status ${res.status}`), { reason: data.error || 'offline', why: data.why });
     }
     return data;
   };
@@ -5104,7 +5104,12 @@ dialog:focus{outline:none}
     const soon = upcoming().slice(0, 3);
     if (!paired()) list = '<p class="quiet">Join the spring to see trips</p>';
     else if (tripsWhy === 'no-key') list = '<p class="quiet">Trips need setting up in Vercel first</p>';
-    else if (tripsWhy && !soon.length) list = `<p class="quiet">${tripsWhy === 'offline' ? 'No signal right now' : 'Can\u2019t reach Transport NSW right now'}</p>`;
+    else if (tripsWhy && !soon.length) {
+      // What went wrong, in a few words, so it can be put right.
+      const said = { offline: 'No signal right now', key: 'Transport NSW didn\u2019t accept the key', busy: 'Transport NSW is busy, trying again soon',
+        slow: 'Transport NSW is slow to answer', stops: 'Couldn\u2019t find the stations' }[tripsWhy];
+      list = `<p class="quiet">${said || `Can\u2019t reach Transport NSW (${esc(tripsWhy)})`}</p>`;
+    }
     else if (!routeTrips()) list = `<p class="quiet">${!allTrips || tripsBusy ? 'Looking up trips\u2026' : 'No trips found right now'}</p>`;
     else if (!soon.length) list = '<p class="quiet">Nothing leaving soon</p>';
     else list = `<ul>${soon.map((j) => {
@@ -5145,7 +5150,7 @@ dialog:focus{outline:none}
       saved.set('trips.all', JSON.stringify(allTrips));
       tripsWhy = '';
     } catch (e) {
-      tripsWhy = e.reason || 'transport';
+      tripsWhy = e.why || e.reason || 'transport';
     } finally { tripsBusy = false; }
     renderTrips();
   };

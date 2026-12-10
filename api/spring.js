@@ -127,11 +127,20 @@ const ROUTES = CITY_SIDE.flatMap((c) => HOME_SIDE.flatMap((h) => [[c, h], [h, c]
 // Trains, the Metro and buses; no coaches, ferries, light rail or school buses.
 const RAIL = { 1: 'train', 2: 'metro', 5: 'bus' };
 const NOT_RAIL = { excludedMeans: 'checkbox', exclMOT_4: '1', exclMOT_7: '1', exclMOT_9: '1', exclMOT_11: '1' };
-const tfnsw = async (route, params) => {
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// One ask of the trip planner. Asked too often (more than five a second), it says 429: that's tried
+// again once, a second later. A failure keeps its status, so the phone can say what went wrong.
+const tfnsw = async (route, params, again = true) => {
   const url = `${TFNSW}/${route}?${new URLSearchParams({ outputFormat: 'rapidJSON', coordOutputFormat: 'EPSG:4326', ...params })}`;
-  const res = await fetch(url, { headers: { Authorization: `apikey ${env.TFNSW_API_KEY}` }, signal: AbortSignal.timeout(8000) });
-  if (!res.ok) throw new Error(`transport answered ${res.status}`);
-  return res.json();
+  let res;
+  try {
+    res = await fetch(url, { headers: { Authorization: `apikey ${String(env.TFNSW_API_KEY).trim()}` }, signal: AbortSignal.timeout(8000) });
+  } catch (e) {
+    throw Object.assign(new Error(`transport unreachable: ${e.name}`), { why: e.name === 'TimeoutError' ? 'slow' : 'down' });
+  }
+  if (res.status === 429 && again) { await wait(1100); return tfnsw(route, params, false); }
+  if (!res.ok) throw Object.assign(new Error(`transport answered ${res.status}`), { why: [401, 403].includes(res.status) ? 'key' : res.status === 429 ? 'busy' : String(res.status) });
+  try { return await res.json(); } catch { throw Object.assign(new Error('transport sent something unreadable'), { why: 'odd' }); }
 };
 const stopId = async (station) => {
   const [kept] = await redis(['GET', `stop:${station}`]);
@@ -139,7 +148,7 @@ const stopId = async (station) => {
   const found = await tfnsw('stop_finder', { type_sf: 'stop', name_sf: STATIONS[station], TfNSWSF: 'true' });
   const stops = (found.locations || []).filter((l) => l.type === 'stop' && l.id);
   const best = stops.find((l) => l.isBest) || stops.sort((a, b) => (b.matchQuality || 0) - (a.matchQuality || 0))[0];
-  if (!best) throw new Error(`no stop for ${station}`);
+  if (!best) throw Object.assign(new Error(`no stop for ${station}`), { why: 'stops' });
   await redis(['SET', `stop:${station}`, String(best.id), 'EX', 60 * 60 * 24 * 30]);
   return String(best.id);
 };
@@ -402,14 +411,21 @@ export default async function handler(req, res) {
       const routes = {};
       ROUTES.forEach(([from, to], i) => { if (kept[0]?.[i]) routes[`${from}:${to}`] = JSON.parse(kept[0][i]); });
       const missing = ROUTES.filter(([from, to]) => !routes[`${from}:${to}`]);
+      let why = null;
       if (missing.length) {
         try {
-          const ids = Object.fromEntries(await Promise.all(Object.keys(STATIONS).map(async (k) => [k, await stopId(k)])));
+          // The stations are looked up one after another (only the first time; they're kept after).
+          const ids = {};
+          for (const k of Object.keys(STATIONS)) {
+            const known = (await redis(['GET', `stop:${k}`]))[0];
+            ids[k] = known || await stopId(k);
+            if (!known) await wait(250);
+          }
           // A few at a time, so as to stay inside the trip planner's limit of five asks a second.
           for (let i = 0; i < missing.length; i += 4) {
             const started = Date.now();
             const found = await Promise.all(missing.slice(i, i + 4).map(async ([from, to]) => {
-              try { return [from, to, await tripsBetween(ids[from], ids[to])]; } catch (e) { console.error('trips', from, to, e.message); return null; }
+              try { return [from, to, await tripsBetween(ids[from], ids[to])]; } catch (e) { console.error('trips', from, to, e.message); why = why || e.why || 'odd'; return null; }
             }));
             const saving = [];
             for (const f of found.filter(Boolean)) {
@@ -421,9 +437,10 @@ export default async function handler(req, res) {
           }
         } catch (e) {
           console.error('trips', e.message);
+          why = e.why || 'odd';
         }
       }
-      if (!Object.keys(routes).length) return reply(res, 502, { error: 'transport' });
+      if (!Object.keys(routes).length) return reply(res, 502, { error: 'transport', why });
       return reply(res, 200, { routes, at: Date.now() });
     }
 
