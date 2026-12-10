@@ -26,8 +26,16 @@ const MOOD_SECONDS = 60 * 60 * 12;
 const MOODS = ['sleepy', 'happy', 'missing', 'hungry', 'gym'];
 // What each one can wear from their own wardrobe: one thing on the head, one on the face, one at the neck.
 const WARDROBES = {
-  Jonny: { head: ['beanie', 'cap', 'bucket', 'chef', 'bandana', 'headphones'], face: ['sunglasses'], neck: ['bowtie'] },
-  Ellis: { head: ['bow', 'flower', 'clips', 'sunhat', 'beret', 'crown', 'catears'], face: ['hearts'], neck: ['pearls'] },
+  Jonny: {
+    head: ['beanie', 'cap', 'bucket', 'chef', 'bandana', 'headphones', 'souwester', 'umbrella', 'earmuffs', 'trapper', 'santa', 'tophat', 'cowboy', 'mortarboard'],
+    face: ['sunglasses', 'specs', 'goggles', 'moustache', 'snorkel'],
+    neck: ['bowtie', 'scarf', 'cape', 'lei', 'swimring'],
+  },
+  Ellis: {
+    head: ['bow', 'flower', 'clips', 'sunhat', 'beret', 'crown', 'catears', 'earmuffs', 'bunny', 'umbrella', 'bobble', 'antlers', 'headscarf', 'tiara'],
+    face: ['hearts', 'specs', 'goggles', 'butterfly'],
+    neck: ['pearls', 'scarf', 'lei', 'swimring', 'ribbon'],
+  },
 };
 // An open spring checks in every half minute; a phone counts as here for a little longer than that.
 const HERE_SECONDS = 75;
