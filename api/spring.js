@@ -1,5 +1,6 @@
 // The spring's little server, shared by Jonny's and Ellis's phones. It lets a phone join once with the
-// 4-digit code, remembers where to send each of them a notification, and passes on "thinking of you".
+// 4-digit code, remembers where to send each of them a notification, passes on "thinking of you",
+// and spins the lucky mandarin that decides between the two.
 //
 // It needs these set in Vercel (Project → Settings → Environment Variables):
 //   SPRING_PIN                           the 4-digit code each phone is asked for once
@@ -17,6 +18,8 @@ const TRIES_PER_PLACE = 5;
 const TRIES_IN_ALL = 20;
 // One "thinking of you" every few seconds at most, however many times a capybara is held.
 const COOL_SECONDS = 3;
+// One spin of the lucky mandarin at a time, while the last one is still turning.
+const SPIN_COOL_SECONDS = 3;
 // How long an unread "thinking of you" waits to be seen when the app next opens.
 const KEEP_SECONDS = 60 * 60 * 24 * 30;
 // Notifications only go to the browsers' own push services, never to any other address.
@@ -60,6 +63,24 @@ const subscriptionFrom = (s) => {
 
 const reply = (res, status, body) => res.status(status).json(body);
 
+// Sends one notification to every phone of one of them, and forgets phones that have gone.
+const notify = async (to, payload, topic, host) => {
+  const [flat] = await redis(['HGETALL', `subs:${to}`]);
+  const subs = [];
+  for (let i = 1; i < (flat || []).length; i += 2) subs.push(JSON.parse(flat[i]));
+  webpush.setVapidDetails(env.VAPID_SUBJECT || `https://${host}`, env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY);
+  const results = await Promise.allSettled(
+    subs.map((s) => webpush.sendNotification(s, JSON.stringify(payload), { TTL: 60 * 60 * 24, urgency: 'high', topic })),
+  );
+  // A phone that has uninstalled the app, or turned notifications off, is forgotten.
+  const gone = subs.filter((s, i) => results[i].status === 'rejected' && [404, 410].includes(results[i].reason?.statusCode));
+  if (gone.length) await redis(['HDEL', `subs:${to}`, ...gone.map((s) => s.endpoint)]);
+  for (const r of results) {
+    if (r.status === 'rejected' && ![404, 410].includes(r.reason?.statusCode)) console.error('push failed', r.reason?.statusCode, r.reason?.body);
+  }
+  return results.filter((r) => r.status === 'fulfilled').length;
+};
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') return reply(res, 405, { error: 'post only' });
@@ -97,29 +118,32 @@ export default async function handler(req, res) {
     }
 
     if (action === 'inbox') {
-      const [last] = await redis(['GET', `last:${who}`]);
-      return reply(res, 200, { ok: true, who, key: env.VAPID_PUBLIC_KEY, last: last ? JSON.parse(last) : null });
+      const [last, spin] = await redis(['GET', `last:${who}`], ['GET', 'spin:last']);
+      return reply(res, 200, {
+        ok: true, who, key: env.VAPID_PUBLIC_KEY,
+        last: last ? JSON.parse(last) : null,
+        spin: spin ? JSON.parse(spin) : null,
+      });
+    }
+
+    // The lucky mandarin: the server picks, so both phones see the same answer, and the other one
+    // hears about every spin.
+    if (action === 'spin') {
+      const [fresh] = await redis(['SET', 'cool:spin', 1, 'EX', SPIN_COOL_SECONDS, 'NX']);
+      if (fresh !== 'OK') return reply(res, 429, { error: 'spinning' });
+      const spin = { by: who, winner: PEOPLE[crypto.randomInt(PEOPLE.length)], at: Date.now() };
+      await redis(['SET', 'spin:last', JSON.stringify(spin), 'EX', KEEP_SECONDS]);
+      await notify(otherOf(who), { kind: 'spin', ...spin }, 'spin', req.headers.host);
+      return reply(res, 200, { ok: true, ...spin });
     }
 
     if (action === 'send') {
       const [fresh] = await redis(['SET', `cool:${who}`, 1, 'EX', COOL_SECONDS, 'NX']);
       if (fresh !== 'OK') return reply(res, 200, { ok: true, quiet: true });
       const to = otherOf(who), at = Date.now();
-      const [, flat] = await redis(['SET', `last:${to}`, JSON.stringify({ from: who, at }), 'EX', KEEP_SECONDS], ['HGETALL', `subs:${to}`]);
-      const subs = [];
-      for (let i = 1; i < (flat || []).length; i += 2) subs.push(JSON.parse(flat[i]));
-      webpush.setVapidDetails(env.VAPID_SUBJECT || `https://${req.headers.host}`, env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY);
-      const payload = JSON.stringify({ kind: 'love', from: who, at });
-      const results = await Promise.allSettled(
-        subs.map((s) => webpush.sendNotification(s, payload, { TTL: 60 * 60 * 24, urgency: 'high', topic: 'love' })),
-      );
-      // A phone that has uninstalled the app, or turned notifications off, is forgotten.
-      const gone = subs.filter((s, i) => results[i].status === 'rejected' && [404, 410].includes(results[i].reason?.statusCode));
-      if (gone.length) await redis(['HDEL', `subs:${to}`, ...gone.map((s) => s.endpoint)]);
-      for (const r of results) {
-        if (r.status === 'rejected' && ![404, 410].includes(r.reason?.statusCode)) console.error('push failed', r.reason?.statusCode, r.reason?.body);
-      }
-      return reply(res, 200, { ok: true, delivered: results.filter((r) => r.status === 'fulfilled').length });
+      await redis(['SET', `last:${to}`, JSON.stringify({ from: who, at }), 'EX', KEEP_SECONDS]);
+      const delivered = await notify(to, { kind: 'love', from: who, at }, 'love', req.headers.host);
+      return reply(res, 200, { ok: true, delivered });
     }
 
     return reply(res, 400, { error: 'action' });
