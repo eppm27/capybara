@@ -1,14 +1,20 @@
-// The spring's little server, shared by Jonny's and Ellis's phones. It remembers where to send
-// each of them a notification, and passes on "thinking of you".
+// The spring's little server, shared by Jonny's and Ellis's phones. It lets a phone join once with the
+// 4-digit code, remembers where to send each of them a notification, and passes on "thinking of you".
 //
 // It needs these set in Vercel (Project → Settings → Environment Variables):
+//   SPRING_PIN                           the 4-digit code each phone is asked for once
 //   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY  the pair of keys notifications are signed with
 //   KV_REST_API_URL, KV_REST_API_TOKEN   added by connecting an Upstash Redis database to the project
+import crypto from 'node:crypto';
 import webpush from 'web-push';
 
 const PEOPLE = ['Jonny', 'Ellis'];
 const otherOf = (who) => (who === 'Jonny' ? 'Ellis' : 'Jonny');
 
+// Four digits are quick to guess unless guessing is slow: a place gets this many wrong tries an hour,
+// and everyone together gets this many, after which joining waits. Phones that have joined carry on.
+const TRIES_PER_PLACE = 5;
+const TRIES_IN_ALL = 20;
 // One "thinking of you" every few seconds at most, however many times a capybara is held.
 const COOL_SECONDS = 3;
 // How long an unread "thinking of you" waits to be seen when the app next opens.
@@ -20,7 +26,8 @@ const pushHostOk = (host) => PUSH_HOSTS.some((h) => host === h || host.endsWith(
 const env = process.env;
 const REDIS_URL = env.KV_REST_API_URL || env.UPSTASH_REDIS_REST_URL;
 const REDIS_TOKEN = env.KV_REST_API_TOKEN || env.UPSTASH_REDIS_REST_TOKEN;
-const configured = () => REDIS_URL && REDIS_TOKEN && env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY;
+const PIN = String(env.SPRING_PIN || '').trim();
+const configured = () => REDIS_URL && REDIS_TOKEN && env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY && /^\d{4}$/.test(PIN);
 
 // Runs Redis commands in one round trip through Upstash's REST API, and returns their results in order.
 const redis = async (...commands) => {
@@ -35,6 +42,11 @@ const redis = async (...commands) => {
     return r.result;
   });
 };
+
+const sha = (s) => crypto.createHash('sha256').update(String(s)).digest();
+const pinOk = (pin) => typeof pin === 'string' && pin.length <= 20 && crypto.timingSafeEqual(sha(pin.trim()), sha(PIN));
+// Each phone that joins gets a long pass of its own; only its fingerprint is stored.
+const deviceKey = (token) => `device:${sha(token).toString('hex')}`;
 
 const subscriptionFrom = (s) => {
   if (!s || typeof s.endpoint !== 'string' || s.endpoint.length > 1000 || !s.keys) return null;
@@ -53,10 +65,28 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return reply(res, 405, { error: 'post only' });
   if (!configured()) return reply(res, 503, { error: 'setup' });
   const body = req.body && typeof req.body === 'object' ? req.body : {};
-  const { action, who } = body;
+  const { action } = body;
   try {
-    if (action === 'check') return reply(res, 200, { ok: true, key: env.VAPID_PUBLIC_KEY });
-    if (!PEOPLE.includes(who)) return reply(res, 400, { error: 'who' });
+    if (action === 'join') {
+      if (!PEOPLE.includes(body.who)) return reply(res, 400, { error: 'who' });
+      const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
+      const here = `pinfails:${ip}`, all = 'pinfails:all';
+      const [placeTries, allTries] = await redis(['GET', here], ['GET', all]);
+      if (Number(placeTries) >= TRIES_PER_PLACE || Number(allTries) >= TRIES_IN_ALL) return reply(res, 429, { error: 'wait' });
+      if (!pinOk(body.pin)) {
+        // The first wrong try starts the hour; later ones only add to it.
+        await redis(['SET', here, 0, 'EX', 3600, 'NX'], ['INCR', here], ['SET', all, 0, 'EX', 3600, 'NX'], ['INCR', all]);
+        return reply(res, 401, { error: 'pin' });
+      }
+      const token = crypto.randomBytes(32).toString('base64url');
+      await redis(['SET', deviceKey(token), body.who]);
+      return reply(res, 200, { ok: true, token, who: body.who, key: env.VAPID_PUBLIC_KEY });
+    }
+
+    // Everything else comes from a phone that has joined, and the server knows which of the two it is.
+    if (typeof body.token !== 'string' || body.token.length > 100) return reply(res, 401, { error: 'device' });
+    const [who] = await redis(['GET', deviceKey(body.token)]);
+    if (!PEOPLE.includes(who)) return reply(res, 401, { error: 'device' });
 
     if (action === 'subscribe') {
       const sub = subscriptionFrom(body.subscription);
@@ -68,7 +98,7 @@ export default async function handler(req, res) {
 
     if (action === 'inbox') {
       const [last] = await redis(['GET', `last:${who}`]);
-      return reply(res, 200, { ok: true, last: last ? JSON.parse(last) : null });
+      return reply(res, 200, { ok: true, who, key: env.VAPID_PUBLIC_KEY, last: last ? JSON.parse(last) : null });
     }
 
     if (action === 'send') {
