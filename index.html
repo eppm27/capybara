@@ -14,8 +14,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Jonny &amp; Ellis">
-<!-- On an iPhone the home-screen app keeps its status bar: white, with dark text that's easy to read.
-     The top of the page fades from the same white (see the styles), so the two meet without a seam. -->
+<!-- On an iPhone the home-screen app's status bar takes the theme colour below, and picks dark text on
+     the light one and light text on the dark one. The top of the page starts from that same colour
+     (see the styles), so the bar blends into the app. -->
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#fff5f2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#231b29" media="(prefers-color-scheme: dark)">
@@ -65,12 +66,16 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 #letter iframe{width:100%;height:100%;border:0;display:block}
 #letter .close{position:absolute;top:max(14px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));z-index:1;width:44px;padding:0;display:grid;place-items:center;
   color:var(--ink);background:var(--card);box-shadow:0 2px 10px rgba(60,30,50,.15)}
-/* The iPhone home-screen app's status bar is plain white, so in the light look the page starts from
-   that same white and softens into its own colour: the bar blends in instead of standing apart. */
+/* The iPhone home-screen app's status bar is filled with the theme colour, so the page starts from
+   exactly that colour and softens into its glows below: no edge where the bar ends. The colours here
+   must match the two theme-color tags at the top. */
 @supports (-webkit-touch-callout:none){
-  @media (display-mode:standalone) and (prefers-color-scheme:light){
+  @media (display-mode:standalone){
     body::before{content:"";position:fixed;left:0;right:0;top:0;height:30vh;pointer-events:none;z-index:-1;
-      background:linear-gradient(#fff,rgba(255,255,255,.85) 20%,rgba(255,255,255,0))}
+      background:linear-gradient(#fff5f2,rgba(255,245,242,.85) 20%,rgba(255,245,242,0))}
+  }
+  @media (display-mode:standalone) and (prefers-color-scheme:dark){
+    body::before{background:linear-gradient(#231b29,rgba(35,27,41,.85) 20%,rgba(35,27,41,0))}
   }
 }
 /* The letter comes up still: moving the frame that holds the folding card made it flicker on a phone. */
