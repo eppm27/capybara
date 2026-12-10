@@ -108,6 +108,10 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
 .trips .legs .line{flex:none}
 .trips .legs em{font-style:normal;color:var(--soft)}
 .trips .legs .change{padding-left:8px;margin-left:12px;border-left:2px dotted var(--line);color:var(--soft);font-size:11.5px}
+.trips .legs small{display:block;font-size:11px;color:var(--soft)}
+.trips .ontime{color:light-dark(#2f8a5f,#8fe0b5);font-weight:600}
+.trips li.off .time{text-decoration:line-through;opacity:.55}
+.trips .alert{grid-column:1 / -1;margin:0;padding:6px 9px;border-radius:10px;background:light-dark(#fff3d6,#3d3320);color:light-dark(#7a5400,#ffd88a);font-size:11.5px;line-height:1.35}
 button{font:600 16px/1 Figtree,sans-serif;border:0;border-radius:999px;min-height:44px;padding:0 20px;cursor:pointer}
 button:active{transform:translateY(1px)}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
@@ -5031,16 +5035,25 @@ dialog:focus{outline:none}
     else if (!soon.length) list = '<p class="quiet">Nothing leaving soon</p>';
     else list = `<ul>${soon.map((j) => {
       const first = j.rides[0], changes = j.rides.length - 1;
-      const where = changes ? `${changes} change${changes > 1 ? 's' : ''}` : [first.platform ? `Platform ${esc(first.platform)}` : '', 'no changes'].filter(Boolean).join(' · ');
-      // With a change, each ride in turn: when and where to get on, where to get off, and the wait between.
+      // How it's running: cancelled, late, on time (only when it's tracked live), or just the timetable.
+      const status = j.cancelled ? '<span class="late">Cancelled</span>'
+        : j.late ? `<span class="late">${j.late} min late</span>`
+        : j.live ? '<span class="ontime">on time</span>' : '';
+      const where = changes
+        ? [`${changes} change${changes > 1 ? 's' : ''}`, status].filter(Boolean).join(' · ')
+        : [first.platform ? `Platform ${esc(first.platform)}` : '', first.towards ? `towards ${esc(first.towards)}` : '', status].filter(Boolean).join(' · ');
+      // With a change, each ride in turn: which train (and which way it's heading), when and where to
+      // get on, where to get off, and the time to make the change.
       const legs = changes ? `<ol class="legs">${j.rides.map((r, i) => {
-        const wait = i && r.leaves && j.rides[i - 1].arrives ? Math.max(0, Math.round((r.leaves - j.rides[i - 1].arrives) / 60e3)) : null;
-        return `${i ? `<li class="change">Change at ${esc(r.from)}${wait !== null ? ` · ${wait} min wait` : ''}</li>` : ''}
-          <li>${lineBadge(r)}<span>${r.leaves ? clock(r.leaves) : ''} ${esc(r.from)}${r.platform ? ` <em>P${esc(r.platform)}</em>` : ''} → ${r.arrives ? clock(r.arrives) : ''} ${esc(r.to || '')}</span></li>`;
+        const prev = j.rides[i - 1];
+        const gap = i && r.leaves && prev.arrives ? Math.max(0, Math.round((r.leaves - prev.arrives) / 60e3)) : null;
+        const change = i ? `<li class="change">Change at ${esc(r.from)}${prev.arrPlatform && r.platform ? ` · P${esc(prev.arrPlatform)} to P${esc(r.platform)}` : ''}${gap !== null ? ` · ${gap} min` : ''}</li>` : '';
+        return `${change}<li>${lineBadge(r)}<span>${r.leaves ? clock(r.leaves) : ''} ${esc(r.from)}${r.platform ? ` <em>P${esc(r.platform)}</em>` : ''} → ${r.arrives ? clock(r.arrives) : ''} ${esc(r.to || '')}${r.towards ? `<small>towards ${esc(r.towards)}</small>` : ''}</span></li>`;
       }).join('')}</ol>` : '';
-      return `<li><div class="go"><span class="time">${clock(j.leaves)}</span><span class="in${minsUntil(j.leaves) <= 3 ? ' hurry' : ''}">${leavingIn(j.leaves)}</span></div>
+      const alerts = (j.alerts || []).map((t) => `<p class="alert">⚠ ${esc(t)}</p>`).join('');
+      return `<li${j.cancelled ? ' class="off"' : ''}><div class="go"><span class="time">${clock(j.leaves)}</span><span class="in${minsUntil(j.leaves) <= 3 && !j.cancelled ? ' hurry' : ''}">${leavingIn(j.leaves)}</span></div>
         <div class="how"><p>${j.rides.map(lineBadge).join('')}<span class="arr">arrive ${clock(j.arrives)} · ${Math.max(1, Math.round((j.arrives - j.leaves) / 60e3))} min</span></p>
-        <p class="where">${where}${j.late ? ` · <span class="late">${j.late} min late</span>` : ''}</p></div>${legs}</li>`;
+        <p class="where">${where}</p></div>${legs}${alerts}</li>`;
     }).join('')}</ul>`;
     tripsBox.innerHTML = `<div class="top"><h2>Trains</h2><button type="button" class="swap" data-swap aria-label="Switch direction" title="Switch direction">⇄</button></div>
       <div class="pick"><span>From</span><div>${chips(froms, trip.from, 'from')}</div></div>
@@ -5081,6 +5094,8 @@ dialog:focus{outline:none}
   // "In 4 min" counts down on its own; each minute the trips are asked for again only if they're stale.
   setInterval(() => { if (document.visibilityState === 'visible') renderTrips(); }, 20e3);
   setInterval(() => loadTrips(), 60e3);
+  // Coming back to the app: trains that went stale while it was away are asked for straight away.
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') loadTrips(); });
   // Midnight moves "today" along, so the weather is drawn afresh every so often.
   setInterval(() => { if (document.visibilityState === 'visible') renderSkies(); }, 10 * 60 * 1000);
   const checkWeather = async () => {

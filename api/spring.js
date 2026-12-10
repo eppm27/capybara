@@ -157,7 +157,19 @@ const tripsBetween = async (origin, destination) => {
   return (plan.journeys || []).map(journeyOf).filter(Boolean)
     .filter((j) => j.leaves > Date.now() - 60e3).sort((a, b) => a.leaves - b.leaves).slice(0, 4);
 };
-const plainName = (stop) => String(stop?.parent?.disassembledName || stop?.parent?.name || stop?.name || '').split(',')[0].replace(/ Station$/, '').slice(0, 40);
+// A platform's parent is its station; a station's parent is its suburb, so that one isn't used.
+const plainName = (stop) => String((stop?.type === 'platform' && (stop?.parent?.disassembledName || stop?.parent?.name)) || stop?.name || '')
+  .split(',')[0].replace(/ Station$/, '').trim().slice(0, 40);
+const towards = (l) => String(l.transportation?.destination?.name || '').split(',')[0].replace(/ Station$/, '').trim().slice(0, 40) || null;
+// A cancelled service: the planner's live status says so (it isn't fully documented, so several spots are checked).
+const cancelled = (l) => [l.realtimeStatus, l.properties?.realtimeStatus, l.origin?.realtimeStatus, l.isCancelled, l.origin?.isCancelled]
+  .flat().some((v) => v === true || (typeof v === 'string' && /cancel/i.test(v)));
+// Service alerts worth showing: only the important ones, as short plain text.
+const plain = (v) => String(v || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+const alertsOf = (legs) => [...new Set(legs.flatMap((l) => l.infos || [])
+  .filter((i) => /^(high|veryHigh)$/i.test(String(i.priority || '')))
+  .map((i) => plain(i.subtitle || i.title || i.content)).filter(Boolean)
+  .map((t) => (t.length > 140 ? `${t.slice(0, 137)}…` : t)))].slice(0, 2);
 // Each journey, made small: when it leaves and arrives (live times where there are some), and each
 // ride in it, without the walking between them. A journey with any ride that isn't a train is left out.
 const journeyOf = (j) => {
@@ -170,11 +182,16 @@ const journeyOf = (j) => {
   if (!leaves || !arrives) return null;
   return {
     leaves, arrives, late: planned && leaves - planned >= 60e3 ? Math.round((leaves - planned) / 60e3) : 0,
-    live: rides.some((l) => l.isRealtimeControlled || l.origin?.departureTimeEstimated),
+    // Estimated times are just the timetable's when there's no live tracking, so only this flag counts.
+    live: rides.some((l) => l.isRealtimeControlled === true),
+    cancelled: rides.some(cancelled),
+    alerts: alertsOf(rides),
     rides: rides.map((l) => ({
       mode: MODES[l.transportation.product.class],
       line: String(l.transportation.disassembledName || l.transportation.number || '').slice(0, 12),
+      towards: towards(l),
       platform: platformOf(l.origin),
+      arrPlatform: platformOf(l.destination),
       from: plainName(l.origin),
       to: plainName(l.destination),
       leaves: when(l.origin?.departureTimeEstimated) ?? when(l.origin?.departureTimePlanned),
@@ -373,7 +390,7 @@ export default async function handler(req, res) {
     // The next few trains or buses from one of your stations to another.
     if (action === 'trips') {
       if (!env.TFNSW_API_KEY) return reply(res, 503, { error: 'no-key' });
-      const keys = ROUTES.map(([from, to]) => `trips3:${from}:${to}`);
+      const keys = ROUTES.map(([from, to]) => `trips4:${from}:${to}`);
       const kept = await redis(['MGET', ...keys]);
       const routes = {};
       ROUTES.forEach(([from, to], i) => { if (kept[0]?.[i]) routes[`${from}:${to}`] = JSON.parse(kept[0][i]); });
@@ -390,7 +407,7 @@ export default async function handler(req, res) {
             const saving = [];
             for (const f of found.filter(Boolean)) {
               routes[`${f[0]}:${f[1]}`] = f[2];
-              saving.push(['SET', `trips3:${f[0]}:${f[1]}`, JSON.stringify(f[2]), 'EX', TRIPS_SECONDS]);
+              saving.push(['SET', `trips4:${f[0]}:${f[1]}`, JSON.stringify(f[2]), 'EX', TRIPS_SECONDS]);
             }
             if (saving.length) await redis(...saving);
             if (i + 4 < missing.length) await new Promise((r) => setTimeout(r, Math.max(0, 1000 - (Date.now() - started))));
