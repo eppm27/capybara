@@ -104,6 +104,21 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
 .sky .tmrw .tag{margin-left:3px}
 .sky .tmrw svg{width:20px;height:20px}
 .sky .ago{margin-top:6px;font-size:11px;color:var(--soft)}
+/* Folds like the trains: just today, or tomorrow, the next hours, sunset and the weekend too. */
+.sky{position:relative}
+.sky:has(.skyfold){cursor:pointer}
+.sky .skyfold{position:absolute;top:50%;right:3px;transform:translateY(-50%);width:32px;min-height:32px;padding:0;background:none;box-shadow:none;color:var(--soft);font-size:15px}
+.sky.open .skyfold{top:8px;transform:none}
+.sky:has(.skyfold) .range,.sky:has(.skyfold) .tmrw,.sky:has(.skyfold) .who{padding-right:28px}
+.sky .hours{list-style:none;margin:12px 0 0;padding:10px 0 0;border-top:1px dashed var(--line);display:grid;grid-template-columns:repeat(auto-fit,minmax(36px,1fr));text-align:center;font-size:11.5px;color:var(--soft)}
+.sky .hours li{display:grid;justify-items:center;gap:2px}
+.sky .hours svg{width:26px;height:26px}
+.sky .hours b{font:600 14px/1 Fredoka,Figtree,sans-serif;color:var(--ink)}
+.sky .extra{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin-top:10px;font-size:12.5px;color:var(--soft)}
+.sky .extra span{display:inline-flex;align-items:center;gap:3px}
+.sky .extra svg{width:20px;height:20px}
+.sky .extra .gap{width:8px}
+.skies.one .sky .hours,.skies.one .sky .extra{grid-column:1 / -1}
 .sky .ask{margin-top:10px;min-height:36px;padding:0 14px;font-size:13px;background:var(--pink);color:var(--pink-ink)}
 .trips{padding-top:12px;padding-bottom:12px}
 .trips .fold{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:10px;row-gap:3px;width:100%;min-height:0;padding:0;background:none;color:var(--ink);text-align:left;box-shadow:none;border-radius:10px}
@@ -5324,6 +5339,7 @@ dialog:focus{outline:none}
   };
   // The hour now where a forecast is from: this phone's own, or worked out from the other place's offset.
   const hourAt = (w, mine) => (mine || !Number.isFinite(w.off) ? new Date().getHours() : new Date(Date.now() + w.off * 1000).getUTCHours());
+  let skyOpen = saved.get('skyOpen') === '1';
   let myForecast = (() => { try { return JSON.parse(saved.get('forecast') || 'null'); } catch { return null; } })();
   let forecasts = { Jonny: null, Ellis: null }, locationOff = false, sharedSky = '', sharedAt = 0;
   // Whose weather it is: a tiny capybara face for each of you, on a circle in your colour.
@@ -5370,12 +5386,46 @@ dialog:focus{outline:none}
     const evening = hourNow >= 19;
     const low = today.night ?? tomorrow?.min ?? today.min;
     const dayLine = evening ? `Tonight · low ${deg(low)}` : `${skyOf(today.code).word} · ${deg(today.max)} / ${deg(today.min)}`;
-    return `<article class="card sky">${head}
+    // Folded, just today; opened up, tomorrow, the next hours, sunset and the weekend too.
+    const fold = `<button type="button" class="skyfold" data-sky-fold aria-expanded="${skyOpen}" aria-label="${skyOpen ? 'Less weather' : 'More weather'}"><span aria-hidden="true">${skyOpen ? '⌃' : '⌄'}</span></button>`;
+    return `<article class="card sky${skyOpen ? ' open' : ''}">${head}${fold}
       <div class="now">${live ? skyIcon(now.code ?? today.code, now.day === 0) : skyIcon(today.code, evening || hourNow < 6)}${live ? `<span class="temp">${deg(now.temp)}</span>` : ''}${dots}</div>
       <p class="range">${dayLine}${todayTag}</p>
-      ${tomorrow ? `<p class="tmrw">Tomorrow ${skyIcon(tomorrow.code)} ${deg(tomorrow.max)} / ${deg(tomorrow.min)}${tomorrowTag}</p>` : ''}
+      ${skyOpen && tomorrow ? `<p class="tmrw">Tomorrow ${skyIcon(tomorrow.code)} ${deg(tomorrow.max)} / ${deg(tomorrow.min)}${tomorrowTag}</p>` : ''}
+      ${skyOpen ? hourRow(w, alone) + extraRow(w) : ''}
       ${hours >= 2 ? `<p class="ago">${hours} hours ago</p>` : ''}
     </article>`;
+  };
+  // Times where the forecast is from (the other one may be somewhere else).
+  const placeOff = (w) => (Number.isFinite(w.off) ? w.off : -new Date().getTimezoneOffset() * 60) * 1000;
+  const placeTime = (w, ms, minutes = false) => {
+    const d = new Date(ms + placeOff(w)), h = d.getUTCHours(), m = d.getUTCMinutes();
+    return `${h % 12 || 12}${minutes ? `:${String(m).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}`;
+  };
+  // The next hours, every three: now and then on through the day (five across, or three when it's half a card).
+  const hourRow = (w, alone) => {
+    const list = (w.hours || []).filter((x) => Number.isFinite(x.at) && Number.isFinite(x.temp));
+    if (!list.length) return '';
+    const slots = [];
+    for (let k = 0; k < (alone ? 5 : 3); k++) {
+      const want = Date.now() + k * 3 * 3600e3;
+      const best = list.reduce((b, x) => (Math.abs(x.at - want) < Math.abs(b.at - want) ? x : b));
+      if (Math.abs(best.at - want) > 90 * 60e3 || slots.includes(best)) break;
+      slots.push(best);
+    }
+    if (slots.length < 2) return '';
+    return `<ol class="hours">${slots.map((x, k) => `<li><span>${k ? placeTime(w, x.at) : 'Now'}</span>${skyIcon(x.code, x.day === 0)}<b>${deg(x.temp)}</b></li>`).join('')}</ol>`;
+  };
+  const SUNSET = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 14a5.5 5.5 0 0 1 11 0z" fill="#ffc06b"/><path d="M2.5 14.5h15M6.5 17.5h7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
+  // When the sun sets (if it's still to come), and the coming weekend's skies (once it's past tomorrow).
+  const extraRow = (w) => {
+    const bits = [];
+    const set = (w.sunset || []).find((ms) => ms > Date.now());
+    if (set && set - Date.now() < 20 * 3600e3) bits.push(`<span>${SUNSET}Sunset ${placeTime(w, set, true)}</span>`);
+    const dayAhead = (k) => new Date(Date.now() + placeOff(w) + k * 864e5).toISOString().slice(0, 10);
+    const weekend = (w.weekend || []).filter((d) => d.date > dayAhead(1) && d.date <= dayAhead(6)).slice(0, 2);
+    if (weekend.length) bits.push(`<span>${weekend.map((d) => `${d.wd === 6 ? 'Sat' : 'Sun'} ${skyIcon(d.code)}${deg(d.max)}`).join('<i class="gap"></i>')}</span>`);
+    return bits.length ? `<p class="extra">${bits.join('')}</p>` : '';
   };
   const renderSkies = () => {
     if (!skiesBox) return;
@@ -5389,6 +5439,11 @@ dialog:focus{outline:none}
     skiesBox.classList.toggle('one', !apart);
   };
   skiesBox?.addEventListener('click', async (e) => {
+    // The arrow, or anywhere on the card that isn't a button of its own, folds it or opens it up.
+    const card = e.target.closest('.sky');
+    if (card?.querySelector('[data-sky-fold]') && (e.target.closest('[data-sky-fold]') || !e.target.closest('button'))) {
+      skyOpen = !skyOpen; saved.set('skyOpen', skyOpen ? '1' : '0'); renderSkies(); return;
+    }
     const tip = e.target.closest('[data-tip-wear]');
     if (tip) { const item = (WARDROBES[me] || []).find((i) => i.key === tip.dataset.tipWear); if (item) { toggleOutfit(item); renderSkies(); } return; }
     if (!e.target.closest('[data-ask-place]')) return;
@@ -5434,8 +5489,23 @@ dialog:focus{outline:none}
         night: (() => { const n = (hourly.temperature_2m || []).slice(i * 24 + 19, i * 24 + 31).filter(Number.isFinite); return n.length ? Math.min(...n) : null; })(),
       };
     };
+    // For the card opened up: the next day or so hour by hour, when the sun sets, and the weekend.
+    // The forecast's times are local to it ("2026-12-11T15:00"), so they're turned into moments.
+    const off = Number(data.utc_offset_seconds) || 0, momentOf = (local) => Date.parse(`${local}:00Z`) - off * 1000;
+    const hours = [];
+    (hourly.time || []).forEach((tm, i) => {
+      const at = momentOf(tm);
+      if (at >= Date.now() - 3600e3 && hours.length < 26) hours.push({ at, temp: hourly.temperature_2m?.[i] ?? null, code: hourly.weather_code?.[i] ?? null, day: hourly.is_day?.[i] ?? 1 });
+    });
+    const sunset = (data.daily.sunset || []).slice(0, 2).map(momentOf).filter(Number.isFinite);
+    const weekend = [];
+    (data.daily.time || []).forEach((date, i) => {
+      const wd = new Date(`${date}T12:00:00Z`).getUTCDay();
+      if (i && (wd === 6 || wd === 0) && weekend.length < 3) weekend.push({ date, wd, code: data.daily.weather_code[i], max: data.daily.temperature_2m_max[i], min: data.daily.temperature_2m_min[i] });
+    });
     const p = place();
     myForecast = { now: { temp: data.current.temperature_2m, code: data.current.weather_code, day: data.current.is_day }, today: day(0), tomorrow: day(1), off: data.utc_offset_seconds,
+      hours, sunset, weekend,
       area: p ? { lat: Math.round(p.lat * 2) / 2, lon: Math.round(p.lon * 2) / 2 } : null, at: Date.now() };
     saved.set('forecast', JSON.stringify(myForecast));
     renderSkies();
@@ -5725,8 +5795,8 @@ dialog:focus{outline:none}
     try {
       // Now, for the spring's own weather, and today and tomorrow for the card below it.
       const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=weather_code,temperature_2m,is_day,wind_gusts_10m`
-        + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max'
-        + '&hourly=temperature_2m,apparent_temperature,precipitation_probability,uv_index,wind_gusts_10m&timezone=auto&forecast_days=2');
+        + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max,sunset'
+        + '&hourly=temperature_2m,apparent_temperature,precipitation_probability,uv_index,wind_gusts_10m,weather_code,is_day&timezone=auto&forecast_days=8');
       const data = await res.json(), cur = data.current, code = cur.weather_code;
       weatherAt = Date.now();
       if (data.daily) takeForecast(data);

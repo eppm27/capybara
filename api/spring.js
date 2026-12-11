@@ -527,15 +527,25 @@ export default async function handler(req, res) {
       return reply(res, 200, { ok: true, ...wearing });
     }
 
-    // The forecast where this phone is: now, today and tomorrow. Only the weather is kept, not the place.
+    // The forecast where this phone is: now, today and tomorrow, the next hours, sunset and the weekend.
+    // Only the weather is kept, not the place.
     if (action === 'weather') {
       const w = body.weather && typeof body.weather === 'object' ? body.weather : {};
       const today = forecastDay(w.today), tomorrow = forecastDay(w.tomorrow);
       if (!today || today.code === null || today.max === null) return reply(res, 400, { error: 'weather' });
       const half = (v, lim) => { const n = num(v, -lim, lim); return n === null ? null : Math.round(n * 2) / 2; };
       const area = w.area && typeof w.area === 'object' ? { lat: half(w.area.lat, 90), lon: half(w.area.lon, 180) } : null;
+      // For the card opened up: the next day or so hour by hour, sunset, and the weekend.
+      const soon = (v) => num(v, Date.now() - 2 * 864e5, Date.now() + 9 * 864e5);
+      const hours = (Array.isArray(w.hours) ? w.hours.slice(0, 26) : [])
+        .map((h) => ({ at: soon(h?.at), temp: num(h?.temp, -60, 60), code: num(h?.code, 0, 99), day: num(h?.day, 0, 1) }))
+        .filter((h) => h.at !== null && h.temp !== null);
+      const sunset = (Array.isArray(w.sunset) ? w.sunset.slice(0, 2) : []).map(soon).filter((v) => v !== null);
+      const weekend = (Array.isArray(w.weekend) ? w.weekend.slice(0, 3) : [])
+        .map((d) => ({ date: typeof d?.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.date) ? d.date : null, wd: num(d?.wd, 0, 6), code: num(d?.code, 0, 99), max: num(d?.max, -60, 60), min: num(d?.min, -60, 60) }))
+        .filter((d) => d.date && d.wd !== null && d.code !== null && d.max !== null);
       const sky = { now: { temp: num(w.now?.temp, -60, 60), code: num(w.now?.code, 0, 99), day: num(w.now?.day, 0, 1) }, today, tomorrow, off: num(w.off, -50400, 50400),
-        area: area && area.lat !== null && area.lon !== null ? area : null, at: Date.now() };
+        hours, sunset, weekend, area: area && area.lat !== null && area.lon !== null ? area : null, at: Date.now() };
       await redis(['SET', `weather:${who}`, JSON.stringify(sky), 'EX', WEATHER_SECONDS]);
       return reply(res, 200, { ok: true });
     }
