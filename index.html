@@ -32,6 +32,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Figtree:wght@400;600&display=swap">
 <style>
+/* A little drawn heart, for anywhere one shows up in the page's own style (a text heart turns into an emoji on an iPhone). */
+:root{--heart:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 20.5C6.6 16.6 3 13.3 3 9.4 3 6.9 5 5 7.4 5c1.9 0 3.4 1.1 4.6 2.8C13.2 6.1 14.7 5 16.6 5 19 5 21 6.9 21 9.4c0 3.9-3.6 7.2-9 11.1z'/%3E%3C/svg%3E") center / contain no-repeat}
 :root{
   color-scheme:light dark;
   --bg:light-dark(#fff5f2,#231b29);
@@ -92,7 +94,7 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
 /* Your own tips can be tapped to dress for them; once you have, a ring and a little heart. */
 .sky button.tag{min-height:0;cursor:pointer}
 .sky button.tag[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px currentColor}
-.sky button.tag[aria-pressed=true]::after{content:'\2665';margin-left:1px;font-size:9px}
+.sky button.tag[aria-pressed=true]::after{content:'';width:9px;height:9px;margin-left:1px;background:currentColor;-webkit-mask:var(--heart);mask:var(--heart)}
 .sky .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .sky .now{display:flex;align-items:center;gap:6px;margin:6px 0 2px}
 .sky .now svg{width:42px;height:42px;margin-left:-4px}
@@ -164,8 +166,8 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
 .trips .omw[aria-pressed=true]:disabled{opacity:.7}
 /* Just picked: the heart gives a little thump, and two tiny hearts float up out of it. */
 .trips .omw.pop svg{animation:omw-thump .5s cubic-bezier(.3,1.6,.5,1)}
-.trips .omw.pop::before,.trips .omw.pop::after{content:'¶5';position:absolute;left:50%;top:2px;font-size:11px;color:var(--me);pointer-events:none;animation:omw-float .9s ease-out forwards}
-.trips .omw.pop::after{font-size:8px;animation-delay:.12s;--dx:9px}
+.trips .omw.pop::before,.trips .omw.pop::after{content:'';position:absolute;left:50%;top:2px;width:10px;height:10px;background:var(--me);-webkit-mask:var(--heart);mask:var(--heart);pointer-events:none;animation:omw-float .9s ease-out forwards}
+.trips .omw.pop::after{width:7px;height:7px;animation-delay:.12s;--dx:9px}
 @keyframes omw-thump{0%{transform:scale(.6)}60%{transform:scale(1.3)}100%{transform:scale(1)}}
 @keyframes omw-float{from{opacity:1;transform:translate(-50%,0)}to{opacity:0;transform:translate(calc(-50% + var(--dx,-9px)),-22px)}}
 @media (prefers-reduced-motion:reduce){.trips .omw.pop svg,.trips .omw.pop::before,.trips .omw.pop::after{animation:none;display:none}.trips .omw.pop svg{display:block}}
