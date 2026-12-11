@@ -2,7 +2,7 @@
 // app is closed. It also keeps a copy of the spring, so it opens with no signal: the network is tried
 // first, so a new version shows straight away, and the copy is used when there's no answer.
 const CACHE = 'spring-v1';
-const SHELL = ['./', 'index.html', 'card.html', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const SHELL = ['./', 'index.html', 'card.html', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'favicon.ico'];
 const FONTS = ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 // On a weak signal, give up on the network after this long and use the copy instead.
 const WAIT_MS = 4000;
