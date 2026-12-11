@@ -69,19 +69,41 @@ const named = (name) => (PEOPLE.includes(name) ? name : null);
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { data = {}; }
-  const kind = ['spin', 'note', 'onway'].includes(data.kind) ? data.kind : 'love';
+  const kind = ['spin', 'note', 'onway', 'flight'].includes(data.kind) ? data.kind : 'love';
   const short = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
   const message = kind === 'spin'
     ? { kind, by: named(data.by), winner: named(data.winner), at: data.at }
     : kind === 'onway'
       ? { kind, from: named(data.from), to: short(data.to, 20), line: short(data.line, 40), arrives: Number(data.arrives) || null }
+    : kind === 'flight'
+      ? { kind, from: named(data.from), event: ['added', 'off', 'late', 'landed', 'cancelled', 'diverted'].includes(data.event) ? data.event : 'added',
+        number: short(data.number, 10), to: short(data.to, 30), at: Number(data.at) || null, late: Math.max(0, Math.min(1440, Number(data.late) || 0)) }
     : kind === 'note'
       ? { kind, from: named(data.from), id: typeof data.id === 'string' ? data.id.slice(0, 40) : null, at: data.at }
       : { kind, from: named(data.from), at: data.at };
   // A note's words aren't sent here: they stay folded in the boat until it's tapped in the spring.
   // When they'll get in, in Sydney time (where the trains are).
   const clock = (ms) => new Date(ms).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', timeZone: 'Australia/Sydney' });
-  const title = kind === 'spin'
+  // A flight's times are in this phone's own time, with the day when it isn't today.
+  const flightClock = (ms) => {
+    const d = new Date(ms), time = d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }).replace(/\s+/g, '').toLowerCase();
+    return d.toDateString() === new Date().toDateString() ? time : `${d.toLocaleDateString('en-AU', { weekday: 'short' })} ${time}`;
+  };
+  const who = message.from || 'Someone';
+  const flightTitle = kind !== 'flight' ? '' : {
+    added: `${who} is flying${message.to ? ` to ${message.to}` : ''} ✈️`,
+    off: `${who} took off ✈️`,
+    late: `${who}'s flight is running late`,
+    landed: `${who} landed${message.to ? ` in ${message.to}` : ''} 🛬`,
+    cancelled: `${who}'s flight was cancelled`,
+    diverted: `${who}'s flight was diverted`,
+  }[message.event];
+  const flightBody = kind !== 'flight' ? '' : [message.number, message.at && {
+    added: `leaves ${flightClock(message.at)}`,
+    off: `lands${message.to ? ` in ${message.to}` : ''} ${flightClock(message.at)}${message.late >= 30 ? ` (${message.late} min late)` : ''}`,
+    late: `now lands ${flightClock(message.at)}${message.late ? ` (${message.late} min late)` : ''}`,
+  }[message.event]].filter(Boolean).join(' · ');
+  const title = kind === 'flight' ? flightTitle : kind === 'spin'
     ? `The mandarin picked ${message.winner || 'one of you'} 🍊`
     : kind === 'onway'
       ? `${message.from || 'Someone'} is on the way 🚆`
@@ -94,7 +116,7 @@ self.addEventListener('push', (event) => {
     // an app left in the background is frozen there, so waiting on it first could take too long.
     const body = kind === 'onway' && message.arrives
       ? [message.line, `at ${message.to || 'the station'} ${clock(message.arrives)}`].filter(Boolean).join(' · ')
-      : undefined;
+      : kind === 'flight' ? flightBody || undefined : undefined;
     const shown = self.registration.showNotification(title, {
       body,
       icon: 'icon-192.png',

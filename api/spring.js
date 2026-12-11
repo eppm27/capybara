@@ -138,6 +138,118 @@ const onwayFrom = (t) => {
   }));
   return { from: t.from, to: t.to, leaves: Math.round(leaves), arrives: Math.round(arrives), lines };
 };
+// ---------- Flights ----------
+// A flight one of you is on, looked up by its number and day (AeroDataBox, through RapidAPI). Both
+// phones see it, with a little plane in the spring, and the other one hears when it's added, takes
+// off, runs late and lands. It's only looked up again when it's due (often near takeoff and landing,
+// rarely in between), by the scheduler that keeps the trips fresh or by a phone that's open, and the
+// lookups stop for the month before the free allowance runs out.
+const FLIGHT_HOST = 'aerodatabox.p.rapidapi.com';
+const FLIGHT_MONTH_MOST = 180, FLIGHT_ADD_MOST = 195;
+const FLIGHT_KEEP_AFTER_MS = 3 * 3600e3;
+const clip = (v, n) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : null);
+const flightNumberOf = (v) => {
+  const n = String(v || '').toUpperCase().replace(/[\s-]+/g, '');
+  return /^[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(n) ? n : null;
+};
+// "2026-12-12 06:40Z" and the like.
+const momentOf = (t) => { const v = Date.parse(String(t?.utc || '').trim().replace(' ', 'T')); return Number.isFinite(v) ? v : null; };
+const bestMoment = (m) => momentOf(m?.runwayTime) ?? momentOf(m?.revisedTime) ?? momentOf(m?.predictedTime) ?? momentOf(m?.scheduledTime);
+const placeOf = (a) => ({ iata: clip(a?.iata, 4), city: clip(a?.municipalityName || a?.shortName || a?.name || a?.fullName, 30), tz: clip(a?.timeZone, 40) });
+const FLIGHT_PHASES = {
+  Unknown: 'soon', Expected: 'soon', Delayed: 'soon', CheckIn: 'soon', Boarding: 'boarding', GateClosed: 'boarding',
+  Departed: 'flying', EnRoute: 'flying', Approaching: 'flying', Arrived: 'landed',
+  Canceled: 'cancelled', CanceledUncertain: 'cancelled', Diverted: 'diverted',
+};
+const degreesOf = (v) => (typeof v === 'number' ? v : typeof v?.deg === 'number' ? v.deg : null);
+const flightFrom = (l, now = Date.now()) => {
+  const d = l?.departure || {}, a = l?.arrival || {};
+  const depAt = bestMoment(d), arrAt = bestMoment(a);
+  if (!depAt || !arrAt || arrAt <= depAt) return null;
+  let phase = FLIGHT_PHASES[l.status] || 'soon';
+  // When the status lags: off the runway is flying, and down on the other runway is landed.
+  const off = momentOf(d.runwayTime), down = momentOf(a.runwayTime);
+  if ((phase === 'soon' || phase === 'boarding') && off && off < now) phase = 'flying';
+  if (phase === 'flying' && down && down < now) phase = 'landed';
+  const lat = num(l.location?.lat, -90, 90), lon = num(l.location?.lon, -180, 180);
+  return {
+    number: clip(String(l.number || ''), 10), airline: clip(l.airline?.name, 40),
+    from: placeOf(d.airport), to: placeOf(a.airport),
+    dep: { sched: momentOf(d.scheduledTime) ?? depAt, at: depAt, terminal: clip(d.terminal, 6), gate: clip(d.gate, 6) },
+    arr: { sched: momentOf(a.scheduledTime) ?? arrAt, at: arrAt, terminal: clip(a.terminal, 6), gate: clip(a.gate, 6), belt: clip(a.baggageBelt, 6) },
+    status: clip(l.status, 20), phase,
+    loc: lat !== null && lon !== null ? { lat, lon, track: num(degreesOf(l.location?.trueTrack), 0, 360) } : null,
+  };
+};
+const monthKey = () => `flightcalls:${new Date().toISOString().slice(0, 7)}`;
+// One lookup: every leg flying under that number that day (most flights have just the one).
+const lookUpFlights = async (number, date) => {
+  const [calls] = await redis(['INCR', monthKey()], ['EXPIRE', monthKey(), 60 * 60 * 24 * 40]);
+  const url = `https://${FLIGHT_HOST}/flights/Number/${encodeURIComponent(number)}/${date}?withLocation=true&withAircraftImage=false`;
+  const res = await fetch(url, {
+    headers: { 'X-RapidAPI-Key': String(env.AERODATABOX_KEY).trim(), 'X-RapidAPI-Host': FLIGHT_HOST },
+    signal: AbortSignal.timeout(10000),
+  });
+  if (res.status === 204 || res.status === 404) return { legs: [], calls };
+  if (!res.ok) throw Object.assign(new Error(`flights ${res.status}`), { status: res.status });
+  const list = await res.json().catch(() => []);
+  return { legs: (Array.isArray(list) ? list : []).map((l) => flightFrom(l)).filter(Boolean), calls };
+};
+// When to look again: halfway to takeoff (from every ten minutes to every six hours), every
+// three quarters of an hour or so while it's flying, and every ten minutes once it's nearly in.
+const flightGap = (f, now) => {
+  if (['landed', 'cancelled', 'diverted'].includes(f.phase)) return Infinity;
+  if (f.phase === 'flying') return f.arr.at - now > 50 * 60e3 ? Math.min(45 * 60e3, (f.arr.at - now) / 2) : 10 * 60e3;
+  return Math.max(10 * 60e3, Math.min(6 * 3600e3, (f.dep.at - now) / 2));
+};
+const flightKeep = (f) => Math.max(600, Math.ceil((Math.max(f.arr.at, f.arr.sched) + FLIGHT_KEEP_AFTER_MS - Date.now()) / 1000));
+const sameLeg = (a, b) => a.from.iata === b.from.iata && a.to.iata === b.to.iata;
+// What the other one hears about: takeoff, running half an hour late (and later again), landing,
+// and a cancelled or diverted flight. Each once.
+const flightNews = (old, f) => {
+  const told = { ...(old.told || {}) }, news = [];
+  const late = Math.round((f.arr.at - f.arr.sched) / 60e3);
+  if (f.phase === 'cancelled' && !told.cancelled) { told.cancelled = true; news.push('cancelled'); }
+  else if (f.phase === 'diverted' && !told.diverted) { told.diverted = true; news.push('diverted'); }
+  else if (f.phase === 'landed' && !told.landed) { told.landed = true; news.push('landed'); }
+  else if (f.phase === 'flying' && !told.off) { told.off = true; news.push('off'); }
+  if (['soon', 'boarding', 'flying'].includes(f.phase) && late >= 30 && late - (told.late || 0) >= 30) {
+    told.late = late;
+    // Taking off late says so itself, in one notification.
+    if (!news.includes('off')) news.push('late');
+  }
+  return { told, news };
+};
+const flightNote = (who, f, event) => ({
+  kind: 'flight', from: who, event, number: f.number, to: f.to.city || f.to.iata, at: event === 'added' ? f.dep.at : f.arr.at,
+  late: Math.max(0, Math.round((f.arr.at - f.arr.sched) / 60e3)),
+});
+// Looks a flight up again if it's due (or `now` is asked for), keeps it, and tells the other one
+// what's happened. A lookup already running for it, or the month's lookups used up, waits.
+const refreshFlight = async (who, host, force = false) => {
+  const [raw] = await redis(['GET', `flight:${who}`]);
+  if (!raw) return null;
+  const f = JSON.parse(raw), now = Date.now();
+  if (!env.AERODATABOX_KEY || (!force && now < (f.next || 0))) return f;
+  if (now > Math.max(f.arr.at, f.arr.sched) + FLIGHT_KEEP_AFTER_MS) return f;
+  const [lock, calls] = await redis(['SET', `flightlock:${who}`, 1, 'EX', 30, 'NX'], ['GET', monthKey()]);
+  if (lock !== 'OK') return f;
+  if (Number(calls) >= FLIGHT_MONTH_MOST) {
+    await redis(['SET', `flight:${who}`, JSON.stringify({ ...f, next: now + 3600e3 }), 'EX', flightKeep(f)]);
+    return f;
+  }
+  let legs = [];
+  try { ({ legs } = await lookUpFlights(f.number.replace(/\s+/g, ''), f.date)); } catch (e) { console.error('flight', e.message); }
+  const leg = legs.find((l) => sameLeg(l, f));
+  const fresh = leg ? { ...f, ...leg, number: f.number } : f;
+  const { told, news } = flightNews(f, fresh);
+  const next = { ...fresh, told, checked: now, next: now + (leg ? flightGap(fresh, now) : 20 * 60e3) };
+  await redis(['SET', `flight:${who}`, JSON.stringify(next), 'EX', flightKeep(next)], ['DEL', `flightlock:${who}`]);
+  for (const event of news) await notify(otherOf(who), flightNote(who, next, event), 'flight', host);
+  if (!news.length) await redis(['INCR', `news:${otherOf(who)}`]);
+  return next;
+};
+
 // Every pair of a city station and a home station, both ways, all asked for together.
 const CITY_SIDE = ['townhall', 'central', 'redfern', 'burwood'], HOME_SIDE = ['rhodes', 'sefton'];
 const ROUTES = CITY_SIDE.flatMap((c) => HOME_SIDE.flatMap((h) => [[c, h], [h, c]]));
@@ -370,6 +482,10 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   // The scheduler's link: /api/spring?refresh keeps the trips fresh, and says only how it went.
   if (req.method === 'GET' && req.query && 'refresh' in req.query) {
+    // Flights first (each is only looked up when it's due, night or day), then the trips.
+    if (configured() && env.AERODATABOX_KEY) {
+      for (const who of PEOPLE) { try { await refreshFlight(who, req.headers.host); } catch (e) { console.error('flight', e.message); } }
+    }
     if (!configured() || !env.TFNSW_API_KEY) return reply(res, 503, { error: 'setup' });
     // Overnight, from half past one to four, there's hardly anything running: the scheduler's calls
     // rest, and a phone that's open then asks for its own refresh.
@@ -440,6 +556,12 @@ export default async function handler(req, res) {
         ['GET', `news:${who}`], ['GET', 'weather:Jonny'], ['GET', 'weather:Ellis'],
         ['GET', 'onway:Jonny'], ['GET', 'onway:Ellis'],
       );
+      // Flights: one that's due a look gets it now (the scheduler usually has already).
+      const flights = {};
+      for (const name of PEOPLE) {
+        try { flights[name] = await refreshFlight(name, req.headers.host); } catch (e) { console.error('flight', e.message); flights[name] = null; }
+        if (flights[name]) { const { told, ...shown } = flights[name]; flights[name] = shown; }
+      }
       // Boats wait a month each to be read; older ones have sunk.
       const notes = [], sunk = [];
       for (let i = 1; i < (waiting || []).length; i += 2) {
@@ -457,6 +579,7 @@ export default async function handler(req, res) {
         news: Number(news) || 0,
         weathers: { Jonny: jonnySky ? JSON.parse(jonnySky) : null, Ellis: ellisSky ? JSON.parse(ellisSky) : null },
         onways: { Jonny: jonnyWay ? JSON.parse(jonnyWay) : null, Ellis: ellisWay ? JSON.parse(ellisWay) : null },
+        flights,
         notes,
         outfits: { Jonny: jonnyWears ? JSON.parse(jonnyWears) : {}, Ellis: ellisWears ? JSON.parse(ellisWears) : {} },
       });
@@ -580,6 +703,43 @@ export default async function handler(req, res) {
       const line = onway.lines.map((l) => l.line || (l.mode === 'bus' ? 'Bus' : '')).filter(Boolean).join(' → ');
       await notify(to, { kind: 'onway', from: who, to: stationName(onway.to), line, arrives: onway.arrives }, 'onway', req.headers.host);
       return reply(res, 200, { ok: true, onway });
+    }
+
+    // A flight you're on, by its number and the day it leaves (where it leaves from). Sent with no
+    // number, it's taken off. The other one hears about it.
+    if (action === 'flight') {
+      const to = otherOf(who);
+      if (body.number == null) {
+        await redis(['DEL', `flight:${who}`], ['INCR', `news:${to}`]);
+        return reply(res, 200, { ok: true, flight: null });
+      }
+      if (!env.AERODATABOX_KEY) return reply(res, 503, { error: 'no-key' });
+      const number = flightNumberOf(body.number);
+      const date = typeof body.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.date) ? body.date : null;
+      const day = date ? Date.parse(`${date}T12:00:00Z`) : NaN;
+      if (!number) return reply(res, 400, { error: 'number' });
+      if (!date || !(Math.abs(day - Date.now()) < 330 * 864e5)) return reply(res, 400, { error: 'date' });
+      const [fresh, calls] = await redis(['SET', `cool:flight:${who}`, 1, 'EX', 4, 'NX'], ['GET', monthKey()]);
+      if (fresh !== 'OK') return reply(res, 429, { error: 'wait' });
+      if (Number(calls) >= FLIGHT_ADD_MOST) return reply(res, 429, { error: 'month' });
+      let legs;
+      try { ({ legs } = await lookUpFlights(number, date)); } catch (e) {
+        console.error('flight', e.message);
+        return reply(res, 502, { error: e.status === 401 || e.status === 403 ? 'key' : 'flights' });
+      }
+      // Several legs under one number: the one that hasn't landed yet, soonest first.
+      const open = legs.filter((l) => !['landed', 'cancelled'].includes(l.phase)).sort((a, b) => a.dep.at - b.dep.at);
+      const leg = open[0] || legs[0];
+      if (!leg) return reply(res, 404, { error: 'not-found' });
+      const now = Date.now();
+      const flight = { ...leg, number: leg.number || number, date, added: now, checked: now, next: now + flightGap(leg, now), told: {} };
+      // Already in the air (or down) when added: that's not news to be told again.
+      if (leg.phase === 'flying') flight.told.off = true;
+      if (['landed', 'cancelled', 'diverted'].includes(leg.phase)) flight.told[leg.phase === 'landed' ? 'landed' : leg.phase] = true;
+      await redis(['SET', `flight:${who}`, JSON.stringify(flight), 'EX', flightKeep(flight)]);
+      await notify(to, flightNote(who, flight, 'added'), 'flight', req.headers.host);
+      const { told, ...shown } = flight;
+      return reply(res, 200, { ok: true, flight: shown });
     }
 
     // Your capybara's mood, which the other phone shows; an empty mood clears it.

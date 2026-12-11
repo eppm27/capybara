@@ -141,7 +141,8 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
 /* The fold arrow stays at the far right, open or folded; switching direction sits just inside it. */
 .trips .top{display:grid;grid-template-columns:1fr auto;align-items:center}
 .trips .top .fold{grid-area:1 / 1 / 2 / 3}
-.trips .top .swap{grid-area:1 / 2;position:relative;z-index:1;margin-right:28px}
+.trips .top .tools{grid-area:1 / 2;position:relative;z-index:1;margin-right:28px;display:flex;gap:6px}
+.trips .swap.fly svg{width:17px;height:17px;transform:rotate(-45deg)}
 .trips .more{min-height:0;padding:0;background:none;box-shadow:none;color:inherit;font:inherit;text-decoration:underline dotted;text-underline-offset:3px}
 .trips .swap{min-height:32px;width:36px;padding:0;background:var(--line);color:var(--ink);font-size:16px}
 .trips .pick{display:grid;grid-template-columns:34px 1fr;align-items:center;margin-top:9px}
@@ -216,6 +217,17 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
 .onway .sub .more{margin-left:auto}
 .onway .line{padding:1px 6px;border-radius:6px;color:#fff;font:700 11px/1.5 Figtree,sans-serif}
 .onway .late{color:light-dark(#c2416d,#ff9cbc);font-weight:600}
+.onway.flying .line{white-space:nowrap}
+.onway .bar.plane{position:relative;overflow:visible}
+.onway .bar.plane span{position:absolute;top:50%;width:16px;height:16px;transform:translate(-50%,-50%);transition:left .6s ease}
+.onway .bar.plane svg{display:block;width:100%;height:100%;filter:drop-shadow(0 1px 1.5px rgba(60,40,70,.25))}
+.onway .bar.plane svg path{fill:#fff;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
+.onway .sub.fly{display:grid;gap:3px}
+.onway .sub.fly p{margin:0}
+.onway .sub.fly b{font-weight:600;color:var(--ink)}
+.onway .sub.fly .end{display:flex;align-items:baseline;gap:4px;min-height:1.2em}
+.onway .sub.fly .end small{font-size:10.5px;opacity:.8}
+.onway .ontime{color:light-dark(#2e8a5a,#8fe0b0);font-weight:600}
 .onway .more{min-height:0;padding:0;background:none;box-shadow:none;color:inherit;font:inherit;text-decoration:underline dotted;text-underline-offset:3px}
 .trips .alert{grid-column:1 / -1;margin:0;padding:6px 9px;border-radius:10px;background:light-dark(#fff3d6,#3d3320);color:light-dark(#7a5400,#ffd88a);font-size:11.5px;line-height:1.35}
 button{font:600 16px/1 Figtree,sans-serif;border:0;border-radius:999px;min-height:44px;padding:0 20px;cursor:pointer}
@@ -313,6 +325,26 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 #boat textarea:focus{outline:none;border-color:var(--pink)}
 #boat .count{min-height:1.3em;margin:6px 4px 8px;font-size:13px;color:var(--soft);text-align:right}
 #boat .row,#read .row{display:flex;gap:10px;justify-content:center}
+/* Adding a flight: its number, the day it leaves, and a little line saying how the lookup went. */
+#fly{width:min(340px,calc(100vw - 32px));margin:auto;padding:20px 18px 16px;border:0;border-radius:26px;
+  background:var(--card);color:var(--ink);box-shadow:0 18px 50px rgba(60,30,50,.28);text-align:center}
+#fly::backdrop{background:rgba(45,25,40,.45)}
+#fly h2{margin:0 0 14px;font:600 21px/1.2 Fredoka,Figtree,sans-serif}
+#fly .num{box-sizing:border-box;width:100%;min-height:50px;padding:0 14px;border:2px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);
+  font:600 19px/1 Figtree,sans-serif;text-align:center;text-transform:uppercase;letter-spacing:.04em;-webkit-user-select:text;user-select:text}
+#fly .num::placeholder{font-weight:500;font-size:15px;letter-spacing:normal;text-transform:none;color:var(--soft);opacity:.8}
+#fly .num:focus{outline:none;border-color:var(--pink)}
+#fly .days{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:12px 0 0}
+#fly .days button,#fly .days .other{min-height:34px;padding:0 13px;border-radius:999px;background:var(--line);color:var(--ink);box-shadow:none;font:500 14px/34px Figtree,sans-serif}
+#fly .days [aria-checked=true],#fly .days .other.on{background:var(--pink);color:var(--pink-ink);font-weight:600}
+#fly .days .other{position:relative;display:inline-block;overflow:hidden;cursor:pointer}
+#fly .days .other input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#fly .note{min-height:1.4em;margin:10px 0 12px;font-size:14px;color:var(--soft)}
+#fly .row{display:flex;gap:10px;justify-content:center}
+#fly .later{background:transparent;color:var(--soft)}
+#fly .go{background:var(--pink);color:var(--pink-ink);min-width:110px}
+#fly .go[disabled]{opacity:.6}
+#fly.shake{animation:shake .4s}
 #boat .later{background:transparent;color:var(--soft)}
 #boat .go,#read .go{background:var(--pink);color:var(--pink-ink);min-width:110px}
 #boat.shake{animation:shake .4s}
@@ -391,6 +423,23 @@ dialog:focus{outline:none}
     <div class="row">
       <button type="button" class="later" id="boat-later">Not now</button>
       <button type="submit" class="go" id="boat-go">Send</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="fly" aria-labelledby="fly-title">
+  <form id="fly-form" novalidate>
+    <h2 id="fly-title">Flying somewhere?</h2>
+    <input class="num" id="fly-number" type="text" maxlength="9" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="Flight, like QF 431" aria-label="Flight number" enterkeyhint="go">
+    <div class="days" role="radiogroup" aria-label="Which day it leaves">
+      <button type="button" role="radio" data-day="0">Today</button>
+      <button type="button" role="radio" data-day="1">Tomorrow</button>
+      <label class="other"><span>Another day</span><input type="date" id="fly-date" aria-label="Another day"></label>
+    </div>
+    <p class="note" id="fly-note" role="status"></p>
+    <div class="row">
+      <button type="button" class="later" id="fly-later">Not now</button>
+      <button type="submit" class="go" id="fly-go">Add</button>
     </div>
   </form>
 </dialog>
@@ -1413,7 +1462,9 @@ dialog:focus{outline:none}
     // Something on their head, seen from above like the rest of them, so it turns with the head. On a
     // birthday or the anniversary it's a party hat instead. It all comes off for the gym, where the
     // dumbbell goes overhead.
-    if (worn.face) wornOnFace(worn.face, c.tag);
+    // Up in the air: flying goggles, whatever else is on.
+    const face = airborne(c.name) ? 'goggles' : worn.face;
+    if (face) wornOnFace(face, c.tag);
     const wear = activity === 'gym' && c.snug ? null : party ? 'party' : worn.head;
     if (wear) {
       // Which way is up the screen, in the head's own frame, for the tall hats to lean.
@@ -1473,16 +1524,71 @@ dialog:focus{outline:none}
     ctx.lineTo(x0 + r, y1); ctx.arcTo(x0, y1, x0, y1 - r, r); ctx.lineTo(x0, y0 + r); ctx.arcTo(x0, y0, x0 + r, y0, r);
     ctx.closePath();
   };
+  // A flight's ticket: when it leaves (or "boarding"), how long is left in the air, then "landed!".
+  const airTicket = (name) => {
+    const f = airways[name];
+    if (!f || f.phase === 'cancelled' || f.phase === 'diverted') return null;
+    const now = Date.now();
+    if (f.phase === 'landed') return now - f.arr.at < 20 * 60e3 ? { key: `${f.number}:${f.date}`, done: true, text: 'landed!' } : null;
+    if (f.phase === 'flying') return { key: `${f.number}:${f.date}`, done: false, text: stayLeft(f.arr.at - now) };
+    if (f.dep.at - now > 6 * 3600e3) return null;
+    return { key: `${f.number}:${f.date}`, done: false, text: f.phase === 'boarding' ? 'boarding' : f.dep.at - now < 60 * 60e3 ? `in ${Math.max(1, minsUntil(f.dep.at))} min` : flyClock(f.dep.at) };
+  };
+  // A little plane, nose to the right, r from the middle to the nose.
+  const planePath = (g, r) => {
+    g.beginPath();
+    g.moveTo(r, 0);
+    g.quadraticCurveTo(r * 0.9, -r * 0.16, r * 0.55, -r * 0.16);
+    g.lineTo(r * 0.12, -r * 0.16); g.lineTo(-r * 0.32, -r * 0.92); g.lineTo(-r * 0.56, -r * 0.92); g.lineTo(-r * 0.3, -r * 0.16);
+    g.lineTo(-r * 0.7, -r * 0.16); g.lineTo(-r * 0.9, -r * 0.5); g.lineTo(-r * 1.04, -r * 0.5); g.lineTo(-r * 0.92, 0);
+    g.lineTo(-r * 1.04, r * 0.5); g.lineTo(-r * 0.9, r * 0.5); g.lineTo(-r * 0.7, r * 0.16);
+    g.lineTo(-r * 0.3, r * 0.16); g.lineTo(-r * 0.56, r * 0.92); g.lineTo(-r * 0.32, r * 0.92); g.lineTo(r * 0.12, r * 0.16);
+    g.lineTo(r * 0.55, r * 0.16); g.quadraticCurveTo(r * 0.9, r * 0.16, r, 0);
+    g.closePath();
+  };
+  // While one of you is in the air, a little plane drifts across the top of the spring on a dotted
+  // arc, as far along it as the flight is (the way gone dotted in their colour). Two flying: two arcs.
+  const skyPlanes = (t) => {
+    const up = ['Jonny', 'Ellis'].filter((n) => airborne(n));
+    up.forEach((name, i) => {
+      const f = airways[name], c = capyNamed(name);
+      if (!f || !c) return;
+      const done = clamp((Date.now() - f.dep.at) / Math.max(1, f.arr.at - f.dep.at), 0, 1);
+      const x0 = VW * 0.16, x1 = VW * 0.84, base = VH * (0.34 + i * 0.1), rise = VH * 0.1;
+      const at = (p) => ({ x: x0 + (x1 - x0) * p, y: base - Math.sin(p * Math.PI) * rise });
+      ctx.save();
+      ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1.2, 1.6 * pondPerPx);
+      ctx.setLineDash([2, 5]);
+      ctx.strokeStyle = 'rgba(255,255,255,.55)';
+      ctx.beginPath(); for (let k = 0; k <= 40; k++) { const q = at(k / 40); k ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); } ctx.stroke();
+      ctx.strokeStyle = c.tag; ctx.lineWidth = Math.max(1.6, 2.2 * pondPerPx);
+      ctx.beginPath(); for (let k = 0; k <= 40; k++) { const q = at((k / 40) * done); k ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); } ctx.stroke();
+      ctx.setLineDash([]);
+      // The plane, nosed along the arc, with a gentle bob.
+      const p = at(done), ahead = at(Math.min(1, done + 0.01)), behind = at(Math.max(0, done - 0.01));
+      const ang = Math.atan2(ahead.y - behind.y, ahead.x - behind.x), r = Math.min(28, 13 * pondPerPx);
+      ctx.translate(p.x, p.y + Math.sin(t * 1.6 + i) * 2); ctx.rotate(ang + Math.sin(t * 1.1 + i) * 0.05);
+      ctx.shadowColor = 'rgba(60,40,70,.22)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 3;
+      ctx.fillStyle = c.tag; planePath(ctx, r); ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.strokeStyle = c.tagInk; ctx.lineWidth = Math.max(1, r * 0.08); ctx.lineJoin = 'round'; planePath(ctx, r); ctx.stroke();
+      // Little round windows.
+      ctx.fillStyle = '#fff';
+      for (const wx of [0.5, 0.25, 0]) { ellipse(ctx, r * wx, 0, r * 0.07, r * 0.07); ctx.fill(); }
+      ctx.restore();
+    });
+  };
   const travelTicket = (c, t) => {
     const w = onways[c.name], st = tickets[c.name] || (tickets[c.name] = {});
-    if (!w || !STATION_NAMES[w.from]) { st.key = null; return; }
-    const live = liveWay(w);
-    if (live.cancelled) return;
-    const key = `${w.from}:${w.to}:${w.leaves}`, m = minsUntil(live.arrives);
+    const air = airTicket(c.name);
+    if (!air && (!w || !STATION_NAMES[w.from])) { st.key = null; return; }
+    const live = air ? null : liveWay(w);
+    if (live?.cancelled) return;
+    const key = air ? air.key : `${w.from}:${w.to}:${w.leaves}`, m = air ? (air.done ? 0 : 1) : minsUntil(live.arrives);
     // Already in when it's first seen (the app was opened after): nothing to pop.
     if (st.key !== key) Object.assign(st, { key, from: t, popAt: m <= 0 ? -1 : 0, burst: false });
     if (st.popAt === -1 || (st.popAt && t - st.popAt > 0.6)) return;
-    const fs = Math.min(26, 11 * pondPerPx), text = m >= 60 ? clock(live.arrives) : m > 0 ? `${m} min` : 'here!';
+    const fs = Math.min(26, 11 * pondPerPx), text = air ? air.text : m >= 60 ? clock(live.arrives) : m > 0 ? `${m} min` : 'here!';
     ctx.font = `600 ${fs.toFixed(1)}px Fredoka, Figtree, sans-serif`;
     const stub = fs * 1.55, tw = stub + ctx.measureText(text).width + fs * 1.05, th = fs * 1.75;
     // Floating just over her back on a little string, whichever way she's facing (or just under,
@@ -1523,6 +1629,16 @@ dialog:focus{outline:none}
     ctx.beginPath(); ctx.moveTo(-tw / 2 + stub, -th / 2 + th * 0.2); ctx.lineTo(-tw / 2 + stub, th / 2 - th * 0.2); ctx.stroke();
     ctx.setLineDash([]);
     const u = fs / 13;
+    if (air) {
+      // A little plane on the stub instead of the train.
+      ctx.save(); ctx.translate(-tw / 2 + stub / 2, 0); ctx.rotate(-Math.PI / 4); ctx.fillStyle = c.tagInk;
+      planePath(ctx, 5.4 * u); ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = c.tagInk; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(text, -tw / 2 + stub + (tw - stub) / 2, fs * 0.05);
+      ctx.restore();
+      return;
+    }
     ctx.save(); ctx.translate(-tw / 2 + stub / 2, -u * 0.6);
     ctx.fillStyle = c.tagInk; rrect(ctx, -4.6 * u, -4.4 * u, 9.2 * u, 8 * u, 2.4 * u); ctx.fill();
     ctx.fillStyle = c.tag; rrect(ctx, -3.1 * u, -3 * u, 6.2 * u, 2.8 * u, 0.9 * u); ctx.fill();
@@ -2661,6 +2777,7 @@ dialog:focus{outline:none}
     drawRain(t);
     drawConfetti(t);
     for (const c of capys) moodBubble(c, t);
+    skyPlanes(t);
     for (const c of capys) travelTicket(c, t);
     for (const c of capys) nameTag(c, t);
     signBubble(t);
@@ -3225,6 +3342,25 @@ dialog:focus{outline:none}
   let lastLook = 0, notesSeenOnce = false, news = null;
   // Whichever trip each of you said you're on (see "On my way" with the trains).
   let onways = { Jonny: null, Ellis: null };
+  // And any flight either of you is on (see "Flights" with the trains).
+  let airways = { Jonny: null, Ellis: null };
+  const PLANE_ICON = '<svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M10 0Q9 -1.6 5.5 -1.6L1.2 -1.6L-3.2 -9.2L-5.6 -9.2L-3 -1.6L-7 -1.6L-9 -5L-10.4 -5L-9.2 0L-10.4 5L-9 5L-7 1.6L-3 1.6L-5.6 9.2L-3.2 9.2L1.2 1.6L5.5 1.6Q9 1.6 10 0Z" fill="currentColor"/></svg>';
+  // Up in the air right now (by the clock too, between one look at the flight and the next).
+  const airborne = (name) => {
+    const f = airways[name];
+    if (!f || !['soon', 'boarding', 'flying'].includes(f.phase)) return false;
+    const now = Date.now();
+    return f.phase === 'flying' ? now < f.arr.at + 30 * 60e3 : now > f.dep.at + 15 * 60e3 && now < f.arr.at;
+  };
+  // Flight times are in this phone's own time, with am/pm (and the day, when it isn't today).
+  const flyClock = (ms, withDay = true) => {
+    const d = new Date(ms), time = d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }).replace(/\s+/g, '').toLowerCase();
+    return withDay && d.toDateString() !== new Date().toDateString() ? `${d.toLocaleDateString('en-AU', { weekday: 'short' })} ${time}` : time;
+  };
+  const stayLeft = (ms) => {
+    const m = Math.max(1, Math.round(ms / 60e3));
+    return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
+  };
   const checkInbox = async () => {
     if (!paired() || Date.now() - lastLook < 5000) return;
     lastLook = Date.now();
@@ -3234,6 +3370,7 @@ dialog:focus{outline:none}
       if (Number.isFinite(count)) news = count;
       if (data.weathers) { forecasts = data.weathers; renderSkies(); }
       if (data.onways) { onways = data.onways; renderTrips(); }
+      if (data.flights) { airways = data.flights; renderTrips(); }
       // The server has the last word on whose phone this is.
       if (who && who !== me) { me = who; saved.set('me', me); }
       flushOutbox();
@@ -3271,6 +3408,7 @@ dialog:focus{outline:none}
       if (e.data && e.data.kind === 'note' && e.data.from !== me) { lastLook = 0; checkInbox(); }
       // They're on their way: the inbox says which trip.
       if (e.data && e.data.kind === 'onway' && e.data.from !== me) { lastLook = 0; checkInbox(); }
+      if (e.data && e.data.kind === 'flight' && e.data.from !== me) { lastLook = 0; checkInbox(); }
     });
   }
   // Where to send notifications is checked on opening, and again on coming back to the app if it's
@@ -5651,7 +5789,7 @@ dialog:focus{outline:none}
       <span class="route">${esc(STATION_NAMES[trip.from])} → ${esc(STATION_NAMES[trip.to])}</span>
       ${tripsOpen ? '' : `<span class="next">${nextLine}</span>`}<span class="chev" aria-hidden="true">${tripsOpen ? '\u2303' : '\u2304'}</span></button>`;
     tripsBox.classList.toggle('open', tripsOpen);
-    const html = tripsOpen ? `<div class="top">${head}<button type="button" class="swap" data-swap aria-label="Switch direction" title="Switch direction">⇄</button></div>
+    const html = tripsOpen ? `<div class="top">${head}<span class="tools"><button type="button" class="swap fly" data-fly aria-label="Add a flight" title="Add a flight">${PLANE_ICON}</button><button type="button" class="swap" data-swap aria-label="Switch direction" title="Switch direction">⇄</button></span></div>
       <div class="pick"><span>From</span><div>${chips(froms, trip.from, 'from')}</div></div>
       <div class="pick"><span>To</span><div>${chips(tos, trip.to, 'to')}</div></div>${list}${updated}` : head;
     // Only rebuilt when something on it has changed, so a finger or a screen reader keeps its place
@@ -5730,11 +5868,103 @@ dialog:focus{outline:none}
       ${open ? `<p class="sub">from ${esc(STATION_NAMES[w.from])} · ${went}${live.late ? ` · <span class="late">${live.late} min late</span>` : ''}${mine ? '<button type="button" class="more" data-omw-cancel>Cancel</button>' : ''}</p>` : ''}
     </article>`;
   };
+  // ---------- Flights ----------
+  // Adding one: its number and the day it leaves. The server looks it up, both phones show it, and
+  // the other one hears.
+  const flyDialog = document.getElementById('fly'), flyForm = document.getElementById('fly-form');
+  const flyNumber = document.getElementById('fly-number'), flyDate = document.getElementById('fly-date');
+  const flyNote = document.getElementById('fly-note'), flyGo = document.getElementById('fly-go');
+  const localDay = (k = 0) => { const d = new Date(Date.now() + k * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  let flyDay = localDay();
+  const showFlyDay = () => {
+    for (const b of flyForm.querySelectorAll('[data-day]')) b.setAttribute('aria-checked', String(localDay(Number(b.dataset.day)) === flyDay));
+    const other = ![localDay(), localDay(1)].includes(flyDay), label = flyForm.querySelector('.other');
+    label.classList.toggle('on', other);
+    label.querySelector('span').textContent = other ? new Date(`${flyDay}T12:00`).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }) : 'Another day';
+  };
+  const openFly = () => {
+    if (!paired()) { openPair(); return; }
+    if (flyDialog.open) return;
+    flyDay = localDay(); flyNote.textContent = ''; flyGo.disabled = false;
+    flyDate.min = localDay(-1); flyDate.max = localDay(320);
+    showFlyDay();
+    flyDialog.showModal();
+    setTimeout(() => flyNumber.focus(), 50);
+  };
+  flyForm.addEventListener('click', (e) => { const b = e.target.closest('[data-day]'); if (b) { flyDay = localDay(Number(b.dataset.day)); showFlyDay(); } });
+  flyDate.addEventListener('change', () => { if (flyDate.value) { flyDay = flyDate.value; showFlyDay(); } });
+  document.getElementById('fly-later').addEventListener('click', () => flyDialog.close());
+  flyDialog.addEventListener('click', (e) => { if (e.target === flyDialog) flyDialog.close(); });
+  flyForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const number = flyNumber.value.toUpperCase().replace(/[\s-]+/g, '');
+    if (!/^[A-Z0-9]{2}\d{1,4}[A-Z]?$/.test(number)) {
+      flyNote.textContent = 'A flight number looks like QF 431';
+      flyDialog.classList.remove('shake'); void flyDialog.offsetWidth; flyDialog.classList.add('shake');
+      flyNumber.focus();
+      return;
+    }
+    flyGo.disabled = true; flyNote.textContent = 'Looking it up\u2026';
+    try {
+      const data = await api('flight', { number, date: flyDay });
+      airways = { ...airways, [me]: data.flight };
+      flyDialog.close(); flyNumber.value = '';
+      renderTrips();
+      // A little cheer from your capybara.
+      const c = capyNamed(me);
+      if (c) for (let i = 0; i < 8; i++) hearts.push({ ...viewAt(c, rand(-16, 16), -6), vx: rand(-16, 16), age: -i * 0.12 });
+    } catch (err) {
+      flyNote.textContent = {
+        'not-found': 'Couldn\u2019t find that flight on that day', number: 'A flight number looks like QF 431', date: 'Pick a day within the year',
+        'no-key': 'Flights need setting up in Vercel first', key: 'The flight service didn\u2019t take the key', month: 'That\u2019s all the flight lookups for this month',
+        offline: 'No signal right now', wait: 'One moment\u2026',
+      }[err.reason] || 'Couldn\u2019t look that up, try again';
+    } finally { flyGo.disabled = false; }
+  });
+  const takeFlightOff = async () => {
+    try { await api('flight', { number: null }); airways = { ...airways, [me]: null }; flyOpen[me] = false; renderTrips(); }
+    catch { /* stays as it was; the next look at the inbox says how it is */ }
+  };
+  // A card like the trips': who, the flight, where to and when it lands, how far along (a little plane
+  // riding the bar), and, opened up, the terminals, gates and baggage belt. Yours can be taken off.
+  const flyOpen = {};
+  const flyCard = (name, f, mine) => {
+    const now = Date.now(), c = capyNamed(name), colour = c ? c.tag : 'var(--pink)', ink = c ? c.tagInk : 'var(--pink-ink)';
+    const late = Math.round((f.arr.at - f.arr.sched) / 60e3), depLate = Math.round((f.dep.at - f.dep.sched) / 60e3);
+    const done = f.phase === 'landed' ? 100 : f.phase === 'flying' ? clamp(((now - f.dep.at) / Math.max(1, f.arr.at - f.dep.at)) * 100, 2, 98) : 0;
+    const right = f.phase === 'cancelled' ? '<span class="late">Cancelled</span>'
+      : f.phase === 'diverted' ? '<span class="late">Diverted</span>'
+      : f.phase === 'landed' ? `landed<i class="here" style="background:${colour}"></i>`
+      : f.phase === 'flying' ? `${stayLeft(f.arr.at - now)} left`
+      : f.phase === 'boarding' ? 'boarding'
+      : f.dep.at - now < 60 * 60e3 ? `in ${Math.max(1, minsUntil(f.dep.at))} min` : flyClock(f.dep.at);
+    const open = !!flyOpen[name];
+    const place = (p) => esc(p.city || p.iata || '?');
+    const where = (m) => [m.terminal ? `T${esc(m.terminal.replace(/^T/i, ''))}` : '', m.gate ? `gate ${esc(m.gate)}` : ''].filter(Boolean).join(' · ');
+    const sub = open ? `<div class="sub fly">
+        <p><b>${place(f.from)}</b> ${f.phase === 'soon' || f.phase === 'boarding' ? 'leaves' : 'left'} ${flyClock(f.dep.at)}${depLate >= 10 ? ` <span class="late">${depLate} min late</span>` : ''}${where(f.dep) ? ` · ${where(f.dep)}` : ''}</p>
+        <p><b>${place(f.to)}</b> ${f.phase === 'landed' ? 'landed' : 'lands'} ${flyClock(f.arr.at)}${late >= 10 ? ` <span class="late">${late} min late</span>` : late <= -10 ? ` <span class="ontime">${-late} min early</span>` : ''}${where(f.arr) ? ` · ${where(f.arr)}` : ''}${f.arr.belt ? ` · belt ${esc(f.arr.belt)}` : ''}</p>
+        <p class="end">${f.airline ? `${esc(f.airline)} · ` : ''}<small>via AeroDataBox</small>${mine ? '<button type="button" class="more" data-fly-off>Remove</button>' : ''}</p>
+      </div>` : '';
+    return `<article class="card onway flying">
+      <button type="button" class="strip" data-fly-card="${esc(name)}" aria-expanded="${open}">
+        <i class="dot" style="background:${colour}"></i><span class="who">${mine ? 'You' : esc(name)}</span>
+        <span class="line" style="background:${colour};color:${ink}">${esc(f.number)}</span>
+        <span class="to">→ ${place(f.to)}</span><span class="in">${right}</span>
+      </button>
+      <div class="bar plane"><i style="width:${done.toFixed(1)}%;background:${colour}"></i><span style="left:${done.toFixed(1)}%;color:${ink}">${PLANE_ICON}</span></div>
+      ${sub}
+    </article>`;
+  };
+  // Shown from when it's added until an hour after it lands (or two after a cancelled one would have left).
+  const flyShowing = (f) => f && f.dep && f.arr && Date.now() < (f.phase === 'cancelled' ? f.dep.sched + 2 * 3600e3 : Math.max(f.arr.at, f.arr.sched) + 60 * 60e3);
   const renderOnway = () => {
     if (!onwayBox) return;
     const other = me === 'Jonny' ? 'Ellis' : me === 'Ellis' ? 'Jonny' : null;
     const showing = (w) => w && STATION_NAMES[w.from] && STATION_NAMES[w.to] && liveWay(w).arrives + ONWAY_AFTER > Date.now();
     const html = !paired() ? '' : [
+      other && flyShowing(airways[other]) ? flyCard(other, airways[other], false) : '',
+      me && flyShowing(airways[me]) ? flyCard(me, airways[me], true) : '',
       other && showing(onways[other]) ? wayCard(other, onways[other], false) : '',
       showing(onways[me]) ? wayCard(me, onways[me], true) : '',
       omwSaid ? `<p class="quiet">${omwSaid}</p>` : '',
@@ -5767,6 +5997,9 @@ dialog:focus{outline:none}
     finally { omwBusy = false; renderTrips(); }
   };
   onwayBox?.addEventListener('click', (e) => {
+    if (e.target.closest('[data-fly-off]')) { takeFlightOff(); return; }
+    const fc = e.target.closest('[data-fly-card]');
+    if (fc) { flyOpen[fc.dataset.flyCard] = !flyOpen[fc.dataset.flyCard]; renderOnway(); return; }
     if (e.target.closest('[data-omw-cancel]')) { stopOnWay(); return; }
     const b = e.target.closest('[data-way]');
     if (b) { wayOpen[b.dataset.way] = !wayOpen[b.dataset.way]; renderOnway(); }
@@ -5810,6 +6043,7 @@ dialog:focus{outline:none}
     if (b.dataset.fold !== undefined) { tripsOpen = !tripsOpen; legsOpen = null; renderTrips(); if (tripsOpen) loadTrips(); return; }
     if (b.dataset.legs) { legsOpen = legsOpen === Number(b.dataset.legs) ? null : Number(b.dataset.legs); renderTrips(); return; }
     if (b.dataset.omw) { const j = (routeTrips() || []).find((x) => x.leaves === Number(b.dataset.omw)); if (j) goOnWay(j); return; }
+    if (b.dataset.fly !== undefined) { openFly(); return; }
     if (b.dataset.swap !== undefined) {
       // Going back the way you came: where you were going is where you're leaving from now.
       chooseTrip({ from: trip.to, to: trip.from, back: !trip.back });
