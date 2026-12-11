@@ -2631,7 +2631,26 @@ dialog:focus{outline:none}
   // - the app is left reaching up under the status bar, which then says it takes no room: the room it
   //   took before is remembered, and kept clear above the spring.
   let barRoom = (() => { try { return Number(localStorage.getItem('spring.barRoom')) || 0; } catch { return 0; } })();
+  // Typing in one of the boxes (a paper boat note, the code): the keyboard's up, and the phone may
+  // scroll to keep what's being typed in view, so it's left be.
+  const typingInBox = () => { const a = document.activeElement; return !!a?.closest?.('dialog[open]') && a.matches('textarea, input:not([type=radio]):not([type=checkbox])'); };
+  // With the keyboard up, the box sits in the middle of the room left above it (an iPhone puts the
+  // keyboard over the page without making the page any shorter, so the middle of the screen is behind it).
+  const aboveKeyboard = () => {
+    const vv = window.visualViewport, typing = vv && typingInBox();
+    for (const d of document.querySelectorAll('dialog')) {
+      if (!typing || !d.contains(document.activeElement)) {
+        if (d.style.top) Object.assign(d.style, { top: '', bottom: '', margin: '', maxHeight: '' });
+        continue;
+      }
+      const room = vv.height - 24;
+      Object.assign(d.style, { margin: '0 auto', bottom: 'auto', maxHeight: `${room}px` });
+      d.style.top = `${Math.round(vv.offsetTop + Math.max(12, (vv.height - Math.min(d.offsetHeight, room)) / 2))}px`;
+    }
+  };
   const settle = () => {
+    aboveKeyboard();
+    if (typingInBox()) return;
     if ((window.visualViewport?.scale ?? 1) < 1.01 && (window.scrollX || window.scrollY)) window.scrollTo(0, 0);
     if (!navigator.standalone) return;
     const upright = window.matchMedia('(orientation:portrait)').matches;
@@ -2667,7 +2686,12 @@ dialog:focus{outline:none}
   addEventListener('resize', fitSoon);
   addEventListener('orientationchange', fitSoon);
   window.visualViewport?.addEventListener('resize', fitSoon);
+  window.visualViewport?.addEventListener('scroll', aboveKeyboard);
   addEventListener('scroll', settle, { passive: true });
+  // Leaving the box (sending, or tapping away) puts the page back as it was once the keyboard's gone.
+  addEventListener('focusin', () => requestAnimationFrame(aboveKeyboard));
+  addEventListener('focusout', () => setTimeout(settle, 60));
+  for (const d of document.querySelectorAll('dialog')) d.addEventListener('close', () => setTimeout(aboveKeyboard));
   ro.observe(pond);
   // The name tags use Fredoka; redraw once it has loaded.
   document.fonts.ready.then(() => { if (reduce) draw(now()); });
