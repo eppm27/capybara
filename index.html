@@ -104,25 +104,33 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
 .sky .who .their{margin-left:auto;font:500 11.5px/1 Figtree,sans-serif;color:var(--soft)}
 .sky .hours .wet{min-height:1.2em;font-size:10.5px;font-weight:600;color:light-dark(#3b82b8,#9fd0f5)}
 .sky .range{display:flex;flex-wrap:wrap;align-items:center;row-gap:3px;font-size:13px;line-height:1.35;color:var(--soft)}
-.sky .tmrw{display:flex;flex-wrap:wrap;align-items:center;gap:3px;row-gap:3px;margin-top:4px;font-size:13px;color:var(--soft)}
-.sky .tmrw .tag{margin-left:3px}
-.sky .tmrw svg{width:20px;height:20px}
 .sky .ago{margin-top:6px;font-size:11px;color:var(--soft)}
 /* Folds like the trains: just today, or tomorrow, the next hours, sunset and the weekend too. */
 .sky{position:relative}
 .sky:has(.skyfold){cursor:pointer}
 .sky .skyfold{position:absolute;top:50%;right:3px;transform:translateY(-50%);width:32px;min-height:32px;padding:0;background:none;box-shadow:none;color:var(--soft);font-size:15px}
 .sky.open .skyfold{top:8px;transform:none}
-.sky:has(.skyfold) .range,.sky:has(.skyfold) .tmrw,.sky:has(.skyfold) .who{padding-right:28px}
-.sky .hours{list-style:none;margin:12px 0 0;padding:10px 0 0;border-top:1px dashed var(--line);display:grid;grid-template-columns:repeat(auto-fit,minmax(36px,1fr));text-align:center;font-size:11.5px;color:var(--soft)}
+.sky:has(.skyfold) .range,.sky:has(.skyfold) .who{padding-right:28px}
+.sky .hours{list-style:none;margin:12px 0 0;padding:10px 0 0;border-top:1px dashed var(--line);display:grid;grid-template-columns:repeat(var(--cols,auto-fit),minmax(36px,1fr));text-align:center;font-size:11.5px;color:var(--soft)}
 .sky .hours li{display:grid;justify-items:center;gap:2px}
 .sky .hours svg{width:26px;height:26px}
 .sky .hours b{font:600 14px/1 Fredoka,Figtree,sans-serif;color:var(--ink)}
+.sky .days{list-style:none;margin:10px 0 0;padding:10px 0 0;border-top:1px dashed var(--line);display:grid;grid-template-columns:repeat(var(--cols,3),1fr);text-align:center;font-size:11.5px;color:var(--soft)}
+.sky .days li{display:grid;justify-items:center;gap:2px}
+.sky .days svg{width:26px;height:26px}
+.sky .days b{font:600 14px/1 Fredoka,Figtree,sans-serif;color:var(--ink)}
+.sky .days small{margin-left:4px;font-weight:500;font-size:12px;color:var(--soft)}
+.sky .more{display:grid;grid-template-rows:1fr}
+.sky .more > div{min-height:0;overflow:hidden}
+.sky .more.grow{animation:skyGrow .34s cubic-bezier(.2,.8,.3,1)}
+.sky .more.shrink{animation:skyShrink .2s ease-in forwards}
+@keyframes skyGrow{from{grid-template-rows:0fr;opacity:0;transform:translateY(-6px)}to{grid-template-rows:1fr;opacity:1;transform:none}}
+@keyframes skyShrink{to{grid-template-rows:0fr;opacity:0;transform:translateY(-4px)}}
+@media (prefers-reduced-motion:reduce){.sky .more.grow,.sky .more.shrink{animation:none}}
 .sky .extra{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin-top:10px;font-size:12.5px;color:var(--soft)}
 .sky .extra span{display:inline-flex;align-items:center;gap:3px}
 .sky .extra svg{width:20px;height:20px}
-.sky .extra .gap{width:8px}
-.skies.one .sky .hours,.skies.one .sky .extra{grid-column:1 / -1}
+.skies.one .sky .more{grid-column:1 / -1}
 .sky .ask{margin-top:10px;min-height:36px;padding:0 14px;font-size:13px;background:var(--pink);color:var(--pink-ink)}
 .trips{padding-top:12px;padding-bottom:12px}
 .trips .fold{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:10px;row-gap:3px;width:100%;min-height:0;padding:0;background:none;color:var(--ink);text-align:left;box-shadow:none;border-radius:10px}
@@ -5343,7 +5351,7 @@ dialog:focus{outline:none}
   };
   // The hour now where a forecast is from: this phone's own, or worked out from the other place's offset.
   const hourAt = (w, mine) => (mine || !Number.isFinite(w.off) ? new Date().getHours() : new Date(Date.now() + w.off * 1000).getUTCHours());
-  let skyOpen = saved.get('skyOpen') === '1', skiesShown = '';
+  let skyOpen = saved.get('skyOpen') === '1', skiesShown = '', skyGrow = false, skyShrinking = false;
   let myForecast = (() => { try { return JSON.parse(saved.get('forecast') || 'null'); } catch { return null; } })();
   let forecasts = { Jonny: null, Ellis: null }, locationOff = false, sharedSky = '', sharedAt = 0;
   // Whose weather it is: a tiny capybara face for each of you, on a circle in your colour.
@@ -5392,13 +5400,13 @@ dialog:focus{outline:none}
     const evening = hourNow >= 19;
     const low = today.night ?? tomorrow?.min ?? today.min;
     const dayLine = evening ? `Tonight · low ${deg(low)}` : `${skyOf(today.code).word} · ${deg(today.max)} / ${deg(today.min)}`;
-    // Folded, just today; opened up, tomorrow, the next hours, sunset and the weekend too.
+    // Folded, just today. Opened up, under the line: the next hours, the next days, and sunset. The
+    // top stays just as it was, so nothing jumps.
     const fold = `<button type="button" class="skyfold" data-sky-fold aria-expanded="${skyOpen}" aria-label="${skyOpen ? 'Less weather' : 'More weather'}"><span aria-hidden="true">${skyOpen ? '⌃' : '⌄'}</span></button>`;
     return `<article class="card sky${skyOpen ? ' open' : ''}">${head}${fold}
       <div class="now">${live ? skyIcon(now.code ?? today.code, now.day === 0) : skyIcon(today.code, evening || hourNow < 6)}${live ? `<span class="nowbox"><span class="temp">${deg(now.temp)}</span><span class="is">${nowWord(now)}</span>${feelsLike(now)}</span>` : ''}${dots}</div>
       <p class="range">${dayLine}${todayTag}</p>
-      ${skyOpen && tomorrow ? `<p class="tmrw">Tomorrow ${skyIcon(tomorrow.code)} ${deg(tomorrow.max)} / ${deg(tomorrow.min)}${tomorrowTag}</p>` : ''}
-      ${skyOpen ? hourRow(w, alone) + extraRow(w) : ''}
+      ${skyOpen ? `<div class="more${skyGrow ? ' grow' : ''}"><div>${hourRow(w, alone)}${dayRow(w, tomorrow, alone)}${sunLine(w, tomorrowTag)}</div></div>` : ''}
       ${hours >= 2 ? `<p class="ago">${hours} hours ago</p>` : ''}
     </article>`;
   };
@@ -5430,17 +5438,26 @@ dialog:focus{outline:none}
     // A chance of rain worth knowing (30% or more) sits under that hour, in blue.
     const wet = (x) => Number.isFinite(x.rain) && x.rain >= 30;
     const anyWet = slots.some(wet);
-    return `<ol class="hours">${slots.map((x, k) => `<li><span>${k ? placeTime(w, x.at) : 'Now'}</span>${skyIcon(x.code, x.day === 0)}<b>${deg(x.temp)}</b>${anyWet ? `<small class="wet">${wet(x) ? `${Math.round(x.rain / 10) * 10}%` : ''}</small>` : ''}</li>`).join('')}</ol>`;
+    return `<ol class="hours" style="--cols:${alone ? 5 : 3}">${slots.map((x, k) => `<li><span>${k ? placeTime(w, x.at) : 'Now'}</span>${skyIcon(x.code, x.day === 0)}<b>${deg(x.temp)}</b>${anyWet ? `<small class="wet">${wet(x) ? `${Math.round(x.rain / 10) * 10}%` : ''}</small>` : ''}</li>`).join('')}</ol>`;
   };
   const SUNSET = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 14a5.5 5.5 0 0 1 11 0z" fill="#ffc06b"/><path d="M2.5 14.5h15M6.5 17.5h7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
-  // When the sun sets (if it's still to come), and the coming weekend's skies (once it's past tomorrow).
-  const extraRow = (w) => {
+  // The next days, built like the hours: tomorrow, then the coming weekend (once it's past tomorrow,
+  // so a Friday has just Sunday after it).
+  const dayRow = (w, tomorrow, alone) => {
+    const dayAhead = (k) => new Date(Date.now() + placeOff(w) + k * 864e5).toISOString().slice(0, 10);
+    const days = tomorrow ? [{ label: 'Tmrw', ...tomorrow }] : [];
+    (w.weekend || []).filter((d) => d.date > dayAhead(1) && d.date <= dayAhead(6)).slice(0, 2)
+      .forEach((d) => days.push({ label: d.wd === 6 ? 'Sat' : 'Sun', ...d }));
+    if (!days.length) return '';
+    // Same columns as the hours above, so each day sits under an hour.
+    return `<ol class="days" style="--cols:${alone ? 5 : 3}">${days.map((d) => `<li><span>${d.label}</span>${skyIcon(d.code)}<b>${deg(d.max)}${Number.isFinite(d.min) ? `<small>${deg(d.min)}</small>` : ''}</b></li>`).join('')}</ol>`;
+  };
+  // When the sun sets (if it's still to come), and tomorrow's tip when it's something new.
+  const sunLine = (w, tomorrowTag) => {
     const bits = [];
     const set = (w.sunset || []).find((ms) => ms > Date.now());
     if (set && set - Date.now() < 20 * 3600e3) bits.push(`<span>${SUNSET}Sunset ${placeTime(w, set, true)}</span>`);
-    const dayAhead = (k) => new Date(Date.now() + placeOff(w) + k * 864e5).toISOString().slice(0, 10);
-    const weekend = (w.weekend || []).filter((d) => d.date > dayAhead(1) && d.date <= dayAhead(6)).slice(0, 2);
-    if (weekend.length) bits.push(`<span>${weekend.map((d) => `${d.wd === 6 ? 'Sat' : 'Sun'} ${skyIcon(d.code)}${deg(d.max)}`).join('<i class="gap"></i>')}</span>`);
+    if (tomorrowTag) bits.push(`<span>Tmrw${tomorrowTag}</span>`);
     return bits.length ? `<p class="extra">${bits.join('')}</p>` : '';
   };
   const renderSkies = () => {
@@ -5460,7 +5477,16 @@ dialog:focus{outline:none}
     // The arrow, or anywhere on the card that isn't a button of its own, folds it or opens it up.
     const card = e.target.closest('.sky');
     if (card?.querySelector('[data-sky-fold]') && (e.target.closest('[data-sky-fold]') || !e.target.closest('button'))) {
-      skyOpen = !skyOpen; saved.set('skyOpen', skyOpen ? '1' : '0'); renderSkies(); return;
+      if (skyShrinking) return;
+      if (!skyOpen) {
+        // Opening: the new part slides down and fades in, once (not again on the next redraw).
+        skyOpen = true; saved.set('skyOpen', '1'); skyGrow = true; renderSkies(); skyGrow = false; return;
+      }
+      // Folding: it slides back up first, then the card is drawn folded.
+      skyShrinking = true;
+      skiesBox.querySelectorAll('.sky .more').forEach((m) => m.classList.add('shrink'));
+      setTimeout(() => { skyShrinking = false; skyOpen = false; saved.set('skyOpen', '0'); renderSkies(); }, 200);
+      return;
     }
     const tip = e.target.closest('[data-tip-wear]');
     if (tip) { const item = (WARDROBES[me] || []).find((i) => i.key === tip.dataset.tipWear); if (item) { toggleOutfit(item); renderSkies(); } return; }
