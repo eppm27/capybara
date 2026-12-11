@@ -186,10 +186,12 @@ const flightFrom = (l, now = Date.now()) => {
   };
 };
 const monthKey = () => `flightcalls:${new Date().toISOString().slice(0, 7)}`;
-// One lookup: every leg flying under that number that day (most flights have just the one).
+// One lookup: every leg flying under that number that day (most flights have just the one). Only the
+// ones leaving that day, where they leave from: left as it is, the day before's flight comes back too
+// when it lands that day, and a nightly flight looks like two legs at the same time.
 const lookUpFlights = async (number, date) => {
   const [calls] = await redis(['INCR', monthKey()], ['EXPIRE', monthKey(), 60 * 60 * 24 * 40]);
-  const url = `https://${FLIGHT_HOST}/flights/Number/${encodeURIComponent(number)}/${date}?withLocation=true&withAircraftImage=false`;
+  const url = `https://${FLIGHT_HOST}/flights/Number/${encodeURIComponent(number)}/${date}?withLocation=true&withAircraftImage=false&dateLocalRole=Departure`;
   const res = await fetch(url, {
     headers: { 'X-RapidAPI-Key': String(env.AERODATABOX_KEY).trim(), 'X-RapidAPI-Host': FLIGHT_HOST },
     signal: AbortSignal.timeout(10000),

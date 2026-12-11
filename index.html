@@ -6056,16 +6056,21 @@ dialog:focus{outline:none}
   const flyLegs = document.getElementById('fly-legs');
   // While choosing, the Add button steps aside: pressing it would only look the number up again.
   const hideLegs = () => { flyLegs.hidden = true; flyLegs.replaceChildren(); flyGo.hidden = false; };
-  const legClock = (ms, tz) => {
-    try { return new Date(ms).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', timeZone: tz || undefined }).replace(/\s+/g, '').toLowerCase(); }
-    catch { return flyClock(ms, false); }
+  const legClock = (ms, tz, withDay) => {
+    try {
+      const time = new Date(ms).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', timeZone: tz || undefined }).replace(/\s+/g, '').toLowerCase();
+      return withDay ? `${new Date(ms).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', timeZone: tz || undefined })}, ${time}` : time;
+    } catch { return flyClock(ms, withDay); }
   };
+  const legDay = (l) => { try { return new Date(l.dep).toLocaleDateString('en-AU', { timeZone: l.from.tz || undefined }); } catch { return ''; } };
   const showLegs = (number, legs) => {
+    // When they don't all leave the same day, each says which day.
+    const days = new Set(legs.map(legDay)).size > 1;
     flyNote.classList.remove('bad');
     flyNote.textContent = `${number.replace(/^([A-Z0-9]{2})/, '$1 ')} flies ${legs.length === 2 ? 'two' : legs.length} legs that day. Which one?`;
     flyLegs.innerHTML = legs.map((l) => `<button type="button" data-leg="${esc(l.key)}">
         <span>${esc(l.from.city || l.from.iata || '?')} \u2192 ${esc(l.to.city || l.to.iata || '?')}
-        <small>leaves ${legClock(l.dep, l.from.tz)}${l.from.city ? ` ${esc(l.from.city)} time` : ''}${l.phase === 'landed' ? ' \u00b7 landed' : l.phase === 'cancelled' ? ' \u00b7 cancelled' : ''}</small></span><i aria-hidden="true">\u203a</i>
+        <small>leaves ${legClock(l.dep, l.from.tz, days)}${l.from.city ? ` ${esc(l.from.city)} time` : ''}${l.phase === 'landed' ? ' \u00b7 landed' : l.phase === 'cancelled' ? ' \u00b7 cancelled' : ''}</small></span><i aria-hidden="true">\u203a</i>
       </button>`).join('');
     flyLegs.hidden = false; flyGo.hidden = true;
   };
