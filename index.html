@@ -70,16 +70,15 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
 .skies{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .skies.one{grid-template-columns:1fr}
 .sky .who{display:flex;align-items:center;gap:7px;font:600 14px/1.2 Fredoka,Figtree,sans-serif}
-.sky .who i{width:10px;height:10px;border-radius:50%}
-.sky .who i + i{margin-left:-11px;box-shadow:0 0 0 2px var(--card)}
+.sky .who .face{width:16px;height:16px;border-radius:50%;flex:none}
 .skies.one .sky{display:grid;grid-template-columns:auto 1fr;column-gap:16px;align-items:center}
 .skies.one .sky > *{grid-column:2}
 .skies.one .sky .now{grid-column:1;grid-row:1 / span 3;margin:0}
 .skies.one .sky .quiet,.skies.one .sky .ask{grid-column:1 / -1;justify-self:start}
 .skies.one .sky .quiet{margin-top:0}
 .sky .dots{display:flex;align-self:flex-start;margin:3px 0 0 4px}
-.sky .dots i{width:9px;height:9px;border-radius:50%}
-.sky .dots i + i{margin-left:-4px;box-shadow:0 0 0 2px var(--card)}
+.sky .dots .face{width:19px;height:19px;border-radius:50%;flex:none}
+.sky .dots .face + .face{margin-left:-5px;box-shadow:0 0 0 2px var(--card)}
 .sky .quiet .dots{display:inline-flex;margin:0 6px 0 0;vertical-align:1px}
 .sky .tag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--pink);color:var(--pink-ink);font-size:11.5px;font-weight:600;line-height:1.5;white-space:nowrap}
 .sky .now{display:flex;align-items:center;gap:6px;margin:6px 0 2px}
@@ -574,6 +573,7 @@ dialog:focus{outline:none}
   const shadowSprite = sprite(128, [[0, 'rgba(40,40,70,.36)'], [.55, 'rgba(40,40,70,.17)'], [1, 'rgba(40,40,70,0)']]);
   const steamSprite = sprite(128, [[0, 'rgba(255,255,255,.55)'], [.45, 'rgba(255,255,255,.2)'], [1, 'rgba(255,255,255,0)']]);
   const glowSprite = sprite(256, [[0, 'rgba(255,206,150,.8)'], [.3, 'rgba(255,170,140,.32)'], [1, 'rgba(255,150,150,0)']]);
+  const cloudSprite = sprite(128, [[0, 'rgba(52,46,92,.42)'], [.5, 'rgba(52,46,92,.24)'], [1, 'rgba(52,46,92,0)']]);
   const flySprite = sprite(64, [[0, 'rgba(255,252,200,1)'], [.22, 'rgba(236,255,150,.65)'], [1, 'rgba(210,255,120,0)']]);
   const softShadow = (x, y, rx, ry, a = 1) => {
     ctx.globalAlpha = a;
@@ -838,8 +838,15 @@ dialog:focus{outline:none}
   const MAX_FLOATERS = 11;
   // Falling through the air: petals and leaves land and float, snowflakes melt as they touch the water.
   let falling = [], nextFall = 0;
-  // Summer sun glinting off the water.
-  const glints = seasonName === 'summer' ? Array.from({ length: 9 }, () => ({ x: rand(140, VW - 140), y: rand(130, 470), phase: rand(0, 1), speed: rand(0.25, 0.45) })) : [];
+  // Sun glinting off the water: all summer, and on any sunny or hot day.
+  const glints = Array.from({ length: 9 }, () => ({ x: rand(140, VW - 140), y: rand(130, 470), phase: rand(0, 1), speed: rand(0.25, 0.45) }));
+  // Clouds passing over on a cloudy day: their shadows drift slowly across the spring.
+  const clouds = Array.from({ length: 3 }, (_, i) => ({ x: rand(-100, VW + 100), y: 140 + i * 160 + rand(-30, 30), s: rand(0.85, 1.25), v: rand(6, 10),
+    puffs: Array.from({ length: 4 }, (_, j) => ({ x: (j - 1.5) * 70 + rand(-15, 15), y: rand(-28, 28), r: rand(85, 120) })) }));
+  // Mist rolling slowly over the rocks and water on a foggy day.
+  const mist = Array.from({ length: 7 }, () => ({ x: rand(0, VW), y: rand(60, 560), r: rand(170, 260), v: rand(4, 9), phase: rand(0, TAU) }));
+  // A little rubber duck paddling lazy circles round the spring on a hot day.
+  const duck = { a: rand(0, TAU), x: 0, y: 0, heading: 0, wake: 0 };
   const steam = Array.from({ length: 22 }, () => newPuff(true));
   let hearts = [], drops = [], ripples = [], zs = [], sweat = [], potPuffs = [], sparkles = [], pixels = [];
   // Gaming: every few seconds a round ends and one of them wins.
@@ -896,6 +903,10 @@ dialog:focus{outline:none}
   const preview = LIGHTS[new URLSearchParams(location.search).get('light')];
   // Real weather where this phone is (worked out further down): rain or a storm greys the light.
   let weather = { kind: null, strength: 0 };
+  // The rest of the sky, for the spring to show too: how cloudy (0 to 1), fog, wind (0 to 1), sun, and a
+  // hot day (30° or more). ?sky=cloudy (or fog, windy, hot) previews each.
+  const skyAsked = new URLSearchParams(location.search).get('sky');
+  let sky = { cloud: skyAsked === 'cloudy' ? 1 : 0, fog: skyAsked === 'fog', wind: skyAsked === 'windy' ? 1 : 0, sun: skyAsked === 'hot', hot: skyAsked === 'hot' };
   // The temperature outside, for dressing; ?temp=30 previews it.
   const tempAsked = new URLSearchParams(location.search).get('temp');
   let airTemp = tempAsked !== null && Number.isFinite(Number(tempAsked)) ? Number(tempAsked) : null;
@@ -1944,6 +1955,46 @@ dialog:focus{outline:none}
     else { ctx.fillStyle = f.colour; ellipse(ctx, 0, 0, f.size * 0.6, f.size * 0.38); ctx.fill(); }
     ctx.restore();
   };
+  // The sun's out (or it's summer and not grey): glints on the water.
+  const glinting = () => !weather.kind && !sky.fog && (sky.sun || sky.hot || (seasonName === 'summer' && sky.cloud < 1));
+  // A rubber duck, from above: yellow, with a little wing, an orange beak and two dot eyes, bobbing.
+  const drawDuck = (t) => {
+    if (!sky.hot) return;
+    const bob = Math.sin(t * 2.2) * 0.06;
+    softShadow(duck.x + 12, duck.y + 15, 34, 27, 0.6);
+    ctx.save();
+    ctx.translate(duck.x, duck.y); ctx.rotate(duck.heading + bob); ctx.scale(1.6, 1.6);
+    ctx.fillStyle = '#ffd84d';
+    ctx.beginPath(); ctx.moveTo(-20, 0); ctx.lineTo(-13, -6); ctx.lineTo(-13, 6); ctx.closePath(); ctx.fill();
+    ellipse(ctx, -2, 0, 16, 12); ctx.fill();
+    ctx.fillStyle = '#ffe98f'; ellipse(ctx, -4, 0, 9, 7.5); ctx.fill();
+    ctx.fillStyle = '#ffd84d'; ellipse(ctx, 12, 0, 8.5, 8.5); ctx.fill();
+    ctx.fillStyle = '#ff9a3c'; ellipse(ctx, 21, 0, 4.5, 3.4); ctx.fill();
+    ctx.fillStyle = '#3e2818'; ellipse(ctx, 14, -4.2, 1.5, 1.5); ctx.fill(); ellipse(ctx, 14, 4.2, 1.5, 1.5); ctx.fill();
+    ctx.fillStyle = 'rgba(255,150,170,.55)'; ellipse(ctx, 11, -6, 2, 1.4); ctx.fill(); ellipse(ctx, 11, 6, 2, 1.4); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.7)'; ellipse(ctx, 9, -3, 2.2, 1.4); ctx.fill();
+    ctx.restore();
+  };
+  // Cloud shadows on a cloudy day, soft and slow, over the water, the rocks and everything on them.
+  const drawClouds = () => {
+    if (sky.cloud <= 0) return;
+    ctx.globalAlpha = 0.62 * sky.cloud;
+    for (const c of clouds) for (const p of c.puffs) {
+      const r = p.r * c.s;
+      ctx.drawImage(cloudSprite, c.x + p.x * c.s - r, c.y + p.y * c.s - r * 0.7, r * 2, r * 1.4);
+    }
+    ctx.globalAlpha = 1;
+  };
+  // Fog: a soft white haze, and thicker mist drifting through it.
+  const drawMist = (t) => {
+    if (!sky.fog) return;
+    ctx.fillStyle = 'rgba(255,255,255,.14)'; ctx.fillRect(0, 0, VW, VH);
+    for (const m of mist) {
+      ctx.globalAlpha = 0.55 + Math.sin(t * 0.3 + m.phase) * 0.15;
+      ctx.drawImage(steamSprite, m.x - m.r, m.y - m.r * 0.6, m.r * 2, m.r * 1.2);
+    }
+    ctx.globalAlpha = 1;
+  };
   // A summer glint: a small four-pointed twinkle that comes and goes.
   const glint = (g, t) => {
     const k = Math.sin(((t * g.speed + g.phase) % 1) * Math.PI);
@@ -2235,21 +2286,23 @@ dialog:focus{outline:none}
     if (mandarins.some((m) => m.alpha <= 0)) { mandarins = mandarins.filter((m) => m.alpha > 0); }
     for (const b of blossoms) {
       const cur = current(b.x, b.y);
-      b.x = clamp(b.x + cur.x * dt * 1.3, 100, VW - 100); b.y = clamp(b.y + cur.y * dt * 1.3, 100, 500); b.rot += b.vr * dt;
+      b.x = clamp(b.x + (cur.x * 1.3 + sky.wind * 5) * dt, 100, VW - 100); b.y = clamp(b.y + cur.y * dt * 1.3, 100, 500); b.rot += b.vr * dt;
       if (b.leaving) b.alpha -= dt * 0.5;
     }
     if (blossoms.some((b) => b.alpha <= 0)) blossoms = blossoms.filter((b) => b.alpha > 0);
-    const fallKind = weather.kind === 'snow' ? 'snow' : season.falling;
+    // In the wind, petals (or the season's leaves or snow) blow sideways across the spring, even in summer.
+    const windy = sky.wind > 0 && !weather.kind;
+    const fallKind = weather.kind === 'snow' ? 'snow' : season.falling || (windy ? 'petal' : null);
     // Only one frame's worth at a time, so a slow or paused phone doesn't pile them up.
     if (nextFall < t - dt) nextFall = t - dt;
     while (fallKind && t > nextFall && !reduce) {
       const snow = fallKind === 'snow', real = weather.kind === 'snow';
       falling.push({
-        kind: fallKind, x: rand(60, VW - 60), y: rand(40, 520), vx: rand(-14, 8), vy: snow ? rand(6, 16) : rand(4, 12),
+        kind: fallKind, x: windy ? rand(0, VW * 0.6) : rand(60, VW - 60), y: rand(40, 520), vx: rand(-14, 8) + (windy ? rand(50, 80) * sky.wind : 0), vy: snow ? rand(6, 16) : rand(4, 12),
         age: 0, life: snow ? rand(2.5, 4.5) : rand(3, 4.5), size: snow ? (real ? rand(2.6, 4.6) : rand(1.6, 3.2)) : rand(6, 9),
         rot: rand(0, TAU), vr: rand(-1.4, 1.4), colour: season.colours[Math.floor(rand(0, season.colours.length))],
       });
-      nextFall += (real ? 0.06 / weather.strength : season.every) * rand(0.6, 1.4);
+      nextFall += (real ? 0.06 / weather.strength : windy && fallKind !== 'snow' ? Math.min(season.every || 0.6, 0.6) : season.every) * rand(0.6, 1.4);
     }
     for (const f of falling) {
       f.age += dt;
@@ -2268,7 +2321,7 @@ dialog:focus{outline:none}
     falling = falling.filter((f) => f.age < f.life);
     for (let i = 0; i < steam.length; i++) {
       const p = steam[i];
-      p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt;
+      p.age += dt; p.x += (p.vx + sky.wind * 30) * dt; p.y += p.vy * dt;
       if (p.age > p.life) steam[i] = newPuff(false);
     }
     for (const h of hearts) { h.age += dt; if (h.age > 0) { h.y += dt * (h.sink ? 16 : -34); h.x += h.vx * dt; } }
@@ -2482,7 +2535,7 @@ dialog:focus{outline:none}
     for (const c of capys) softShadow(c.x + 18, c.y + 22, 70 * c.k, 46 * c.k, 0.9);
     for (const m of mandarins) if (m.drop >= 1 && !m.flying) softShadow(m.x + 10, m.y + 14, 20, 20, 0.7 * m.alpha);
     for (const b of blossoms) softShadow(b.x + 7, b.y + 9, b.size, b.size, 0.45 * b.alpha);
-    for (const g of glints) glint(g, t);
+    if (glinting()) for (const g of glints) glint(g, t);
     for (const c of capys) capyUnderwater(c, t);
     drawTray(t);
     drawLetter(t);
@@ -2490,6 +2543,7 @@ dialog:focus{outline:none}
     drawBoats(t);
     drawCake(t);
     for (const b of blossoms) blossom(b);
+    drawDuck(t);
     for (const m of mandarins) if (!m.flying) mandarin(m, t);
     for (const c of capys) capyHead(c, t);
     ctx.fillStyle = 'rgba(255,255,255,.8)';
@@ -2510,6 +2564,8 @@ dialog:focus{outline:none}
     drawNotepad(t);
     drawWardrobe(t);
     drawBunting(t);
+    drawClouds();
+    drawMist(t);
     // Evening and night: a veil over everything already drawn, then lantern light and fireflies on top.
     const [vr, vg, vb, va] = light.veil;
     if (va > 0.005) {
@@ -2605,7 +2661,7 @@ dialog:focus{outline:none}
     VW = width; EDGE_L = edgeL; EDGE_R = edgeR;
     for (const [o, keys, was] of laidOut) keys.forEach((k, i) => { o[k] = lx(was[i]); });
     // Everything already in the water spreads out (or closes in) with it.
-    for (const list of [capys, mandarins, blossoms, glints, flies, boats]) for (const o of list) o.x *= stretch;
+    for (const list of [capys, mandarins, blossoms, glints, flies, boats, clouds, mist]) for (const o of list) o.x *= stretch;
     for (const c of capys) { c.wander = null; if (c.goal) c.goal = null; }
     // Anything floating over the spring starts afresh.
     for (const list of [hearts, zs, sweat, sparkles, pixels, falling, flights, rain, splashes, confetti]) list.length = 0;
@@ -5222,7 +5278,15 @@ dialog:focus{outline:none}
   const hourAt = (w, mine) => (mine || !Number.isFinite(w.off) ? new Date().getHours() : new Date(Date.now() + w.off * 1000).getUTCHours());
   let myForecast = (() => { try { return JSON.parse(saved.get('forecast') || 'null'); } catch { return null; } })();
   let forecasts = { Jonny: null, Ellis: null }, locationOff = false, sharedSky = '', sharedAt = 0;
-  const dot = (name) => { const c = capyNamed(name); return `<i style="background:${c ? c.tag : '#ddd'}"></i>`; };
+  // Whose weather it is: a tiny capybara face for each of you, on a circle in your colour.
+  const dot = (name) => {
+    const c = capyNamed(name);
+    return `<svg class="face" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="${c ? c.tag : '#ddd'}"/>`
+      + '<circle cx="5.4" cy="6.2" r="2.1" fill="#8f6142"/><circle cx="14.6" cy="6.2" r="2.1" fill="#8f6142"/>'
+      + '<rect x="3.8" y="5.4" width="12.4" height="11" rx="5" fill="#b98a5e"/><ellipse cx="10" cy="13.3" rx="4.2" ry="2.9" fill="#a0724c"/>'
+      + '<circle cx="7.1" cy="9.7" r="1" fill="#3e2818"/><circle cx="12.9" cy="9.7" r="1" fill="#3e2818"/><ellipse cx="10" cy="12.5" rx="1.4" ry=".8" fill="#3e2818"/>'
+      + '<circle cx="5.6" cy="12.2" r="1.2" fill="#ff9fb8" opacity=".7"/><circle cx="14.4" cy="12.2" r="1.2" fill="#ff9fb8" opacity=".7"/></svg>';
+  };
   const fresh = (w) => w && Date.now() - w.at < 36 * 3600e3;
   const skyCard = (name, w, mine, both, alone) => {
     // Side by side, each card says whose it is; on its own, the colour dots sit by the temperature.
@@ -5608,7 +5672,7 @@ dialog:focus{outline:none}
     if (!p) return;
     try {
       // Now, for the spring's own weather, and today and tomorrow for the card below it.
-      const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=weather_code,temperature_2m,is_day`
+      const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=weather_code,temperature_2m,is_day,wind_gusts_10m`
         + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max'
         + '&hourly=temperature_2m,apparent_temperature,precipitation_probability,uv_index,wind_gusts_10m&timezone=auto&forecast_days=2');
       const data = await res.json(), cur = data.current, code = cur.weather_code;
@@ -5616,6 +5680,11 @@ dialog:focus{outline:none}
       if (data.daily) takeForecast(data);
       if (tempAsked === null && Number.isFinite(cur.temperature_2m)) airTemp = cur.temperature_2m;
       weather = weatherOf(code);
+      if (!skyAsked) {
+        const day = cur.is_day !== 0, gust = Number(cur.wind_gusts_10m) || 0;
+        sky = { cloud: code === 3 ? 1 : code === 2 ? 0.5 : 0, fog: code === 45 || code === 48, wind: gust >= 55 ? 1 : gust >= 38 ? 0.6 : 0,
+          sun: day && code <= 1, hot: day && cur.temperature_2m >= 30 };
+      }
       goalLight = targetLight();
     } catch {}
   };
@@ -5626,6 +5695,16 @@ dialog:focus{outline:none}
   setTimeout(startWeather, 3500);
   setInterval(() => { if (document.visibilityState === 'visible') checkWeather(); }, 15 * 60 * 1000);
   const updateWeather = (t, dt) => {
+    for (const c of clouds) { c.x += c.v * dt; if (c.x > VW + 300) { c.x = -300; c.y = rand(120, 480); } }
+    for (const m of mist) { m.x += m.v * dt; if (m.x - m.r > VW) { m.x = -m.r; m.y = rand(60, 560); } }
+    if (sky.hot) {
+      // Round a wide ring near the rocks, a lap every couple of minutes, leaving little rings behind.
+      const rx = VW / 2 - 175, ry = 150;
+      duck.a += dt * 0.05;
+      duck.x = VW / 2 + Math.cos(duck.a) * rx; duck.y = VH / 2 + 10 + Math.sin(duck.a) * ry;
+      duck.heading = Math.atan2(Math.cos(duck.a) * ry, -Math.sin(duck.a) * rx);
+      if (t > duck.wake && !reduce) { duck.wake = t + 1.4; addRipple(duck.x - Math.cos(duck.heading) * 26, duck.y - Math.sin(duck.heading) * 26, 0.16, t); }
+    }
     const wet = weather.kind === 'rain' || weather.kind === 'storm';
     if (wet && !reduce) {
       const every = 1 / (weather.kind === 'storm' ? 110 : 45 + 55 * weather.strength);
