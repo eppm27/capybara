@@ -1559,35 +1559,40 @@ dialog:focus{outline:none}
     g.lineTo(r * 0.55, r * 0.16); g.quadraticCurveTo(r * 0.9, r * 0.16, r, 0);
     g.closePath();
   };
-  // While one of you is in the air, a little plane drifts across the top of the spring on a dotted
-  // arc, as far along it as the flight is (the way gone dotted in their colour). Two flying: two arcs.
+  // While one of you is in the air, a little plane flies along the rocks at the top of the spring (a
+  // second one, along the bottom), as if up in the sky over it, as far across as the flight is. It
+  // casts a soft shadow on the rocks below and leaves a short trail of fading puffs, and keeps off
+  // the water.
   const skyPlanes = (t) => {
     const up = ['Jonny', 'Ellis'].filter((n) => airborne(n));
     up.forEach((name, i) => {
       const f = airways[name], c = capyNamed(name);
       if (!f || !c) return;
       const done = clamp((Date.now() - f.dep.at) / Math.max(1, f.arr.at - f.dep.at), 0, 1);
-      const x0 = VW * 0.16, x1 = VW * 0.84, base = VH * (0.34 + i * 0.1), rise = VH * 0.1;
-      const at = (p) => ({ x: x0 + (x1 - x0) * p, y: base - Math.sin(p * Math.PI) * rise });
-      ctx.save();
-      ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1.2, 1.6 * pondPerPx);
-      ctx.setLineDash([2, 5]);
-      ctx.strokeStyle = 'rgba(255,255,255,.55)';
-      ctx.beginPath(); for (let k = 0; k <= 40; k++) { const q = at(k / 40); k ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); } ctx.stroke();
-      ctx.strokeStyle = c.tag; ctx.lineWidth = Math.max(1.6, 2.2 * pondPerPx);
-      ctx.beginPath(); for (let k = 0; k <= 40; k++) { const q = at((k / 40) * done); k ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); } ctx.stroke();
-      ctx.setLineDash([]);
-      // The plane, nosed along the arc, with a gentle bob.
+      const x0 = VW * 0.1, x1 = VW * 0.9, edge = i ? VH * 0.955 : VH * 0.05;
+      const at = (p) => ({ x: x0 + (x1 - x0) * p, y: edge + Math.sin(p * Math.PI * 3) * VH * 0.012 });
+      const r = Math.min(20, 9 * pondPerPx), bob = Math.sin(t * 1.6 + i) * 1.5;
       const p = at(done), ahead = at(Math.min(1, done + 0.01)), behind = at(Math.max(0, done - 0.01));
-      const ang = Math.atan2(ahead.y - behind.y, ahead.x - behind.x), r = Math.min(28, 13 * pondPerPx);
-      ctx.translate(p.x, p.y + Math.sin(t * 1.6 + i) * 2); ctx.rotate(ang + Math.sin(t * 1.1 + i) * 0.05);
-      ctx.shadowColor = 'rgba(60,40,70,.22)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 3;
+      const ang = Math.atan2(ahead.y - behind.y, ahead.x - behind.x);
+      ctx.save();
+      // A short trail of little cloud puffs, fading out behind it.
+      for (let k = 1; k <= 6; k++) {
+        const q = at(Math.max(0, done - k * 0.018));
+        if (done - k * 0.018 < 0) break;
+        ctx.fillStyle = `rgba(255,255,255,${(0.75 - k * 0.11).toFixed(2)})`;
+        ellipse(ctx, q.x - r * 0.6, q.y + bob * 0.5, r * (0.34 - k * 0.03), r * (0.34 - k * 0.03)); ctx.fill();
+      }
+      // Its shadow on the rocks, a little way below.
+      ctx.save(); ctx.translate(p.x + r * 0.5, p.y + r * 1.4); ctx.rotate(ang); ctx.scale(0.9, 0.9);
+      ctx.fillStyle = 'rgba(60,40,70,.16)'; planePath(ctx, r); ctx.fill();
+      ctx.restore();
+      // The plane, nosed along its way, with a gentle bob.
+      ctx.translate(p.x, p.y + bob); ctx.rotate(ang + Math.sin(t * 1.1 + i) * 0.05);
       ctx.fillStyle = c.tag; planePath(ctx, r); ctx.fill();
-      ctx.shadowColor = 'transparent';
-      ctx.strokeStyle = c.tagInk; ctx.lineWidth = Math.max(1, r * 0.08); ctx.lineJoin = 'round'; planePath(ctx, r); ctx.stroke();
+      ctx.strokeStyle = c.tagInk; ctx.lineWidth = Math.max(1, r * 0.09); ctx.lineJoin = 'round'; planePath(ctx, r); ctx.stroke();
       // Little round windows.
       ctx.fillStyle = '#fff';
-      for (const wx of [0.5, 0.25, 0]) { ellipse(ctx, r * wx, 0, r * 0.07, r * 0.07); ctx.fill(); }
+      for (const wx of [0.5, 0.25, 0]) { ellipse(ctx, r * wx, 0, r * 0.075, r * 0.075); ctx.fill(); }
       ctx.restore();
     });
   };
