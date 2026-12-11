@@ -197,7 +197,12 @@ const lookUpFlights = async (number, date) => {
   if (res.status === 204 || res.status === 404) return { legs: [], calls };
   if (!res.ok) throw Object.assign(new Error(`flights ${res.status}`), { status: res.status });
   const list = await res.json().catch(() => []);
-  return { legs: (Array.isArray(list) ? list : []).map((l) => flightFrom(l)).filter(Boolean), calls };
+  // The same leg can come back twice (once more under a partner airline's listing): one of each.
+  const legs = [], seen = new Set();
+  for (const l of (Array.isArray(list) ? list : []).map((x) => flightFrom(x)).filter(Boolean)) {
+    if (!seen.has(legKey(l))) { seen.add(legKey(l)); legs.push(l); }
+  }
+  return { legs, calls };
 };
 // When to look again: halfway to takeoff (from every ten minutes to every six hours), every
 // three quarters of an hour or so while it's flying, and every ten minutes once it's nearly in.
@@ -232,31 +237,58 @@ const flightNote = (who, f, event) => ({
   kind: 'flight', from: who, event, number: f.number, to: f.to.city || f.to.iata, at: event === 'added' ? f.dep.at : f.arr.at,
   late: Math.max(0, Math.round((f.arr.at - f.arr.sched) / 60e3)),
 });
-// Looks a flight up again if it's due (or `now` is asked for), keeps it, and tells the other one
-// what's happened. A lookup already running for it, or the month's lookups used up, waits.
+// Each of you can have a few flights lined up (there and back, or a connection), soonest first.
+const FLIGHTS_MOST = 3;
+const flightId = (f) => `${f.number}:${legKey(f)}`;
+const finished = (f) => ['landed', 'cancelled', 'diverted'].includes(f.phase);
+const flightGone = (f, now) => now > Math.max(f.arr.at, f.arr.sched) + FLIGHT_KEEP_AFTER_MS;
+// Kept as a list (one saved before there could be several is a list of one), without the ones long over.
+const flightsOf = (raw, now = Date.now()) => {
+  let v = null;
+  try { v = raw ? JSON.parse(raw) : null; } catch {}
+  return (Array.isArray(v) ? v : v ? [v] : []).filter((f) => f && f.dep && f.arr && !flightGone(f, now)).sort((a, b) => a.dep.sched - b.dep.sched);
+};
+const saveFlights = (who, list) => (list.length
+  ? ['SET', `flight:${who}`, JSON.stringify(list), 'EX', Math.max(...list.map(flightKeep))]
+  : ['DEL', `flight:${who}`]);
+// The next one up is looked at as usual; the ones after it wait until the day before they leave,
+// so a list of three costs hardly more than one.
+const lookAgain = (f, now, lead) => now + (lead ? flightGap(f, now) : Math.max(flightGap(f, now), f.dep.sched - 864e5 - now));
+// Looks each flight up again if it's due (or `force` is asked for), keeps them, and tells the other
+// one what's happened. A lookup already running for them, or the month's lookups used up, waits.
 const refreshFlight = async (who, host, force = false) => {
   const [raw] = await redis(['GET', `flight:${who}`]);
-  if (!raw) return null;
-  const f = JSON.parse(raw), now = Date.now();
-  if (!env.AERODATABOX_KEY || (!force && now < (f.next || 0))) return f;
-  if (now > Math.max(f.arr.at, f.arr.sched) + FLIGHT_KEEP_AFTER_MS) return f;
+  if (!raw) return [];
+  const now = Date.now(), list = flightsOf(raw, now);
+  const lead = list.find((f) => !finished(f));
+  // The next one up is due on its usual timing, even if it was waiting behind another until now.
+  const due = (f) => !finished(f) && (force || now >= (f.next || 0) || (f === lead && now >= (f.checked || 0) + flightGap(f, f.checked || now)));
+  if (!env.AERODATABOX_KEY || !list.some(due)) return list;
   const [lock, calls] = await redis(['SET', `flightlock:${who}`, 1, 'EX', 30, 'NX'], ['GET', monthKey()]);
-  if (lock !== 'OK') return f;
+  if (lock !== 'OK') return list;
   if (Number(calls) >= FLIGHT_MONTH_MOST) {
-    await redis(['SET', `flight:${who}`, JSON.stringify({ ...f, next: now + 3600e3 }), 'EX', flightKeep(f)]);
-    return f;
+    const later = list.map((f) => (due(f) ? { ...f, next: now + 3600e3 } : f));
+    await redis(saveFlights(who, later), ['DEL', `flightlock:${who}`]);
+    return later;
   }
-  let legs = [];
-  try { ({ legs } = await lookUpFlights(f.number.replace(/\s+/g, ''), f.date)); } catch (e) { console.error('flight', e.message); }
-  const leg = legs.find((l) => sameLeg(l, f));
-  const fresh = leg ? { ...f, ...leg, number: f.number } : f;
-  const { told, news } = flightNews(f, fresh);
-  const next = { ...fresh, told, checked: now, next: now + (leg ? flightGap(fresh, now) : 20 * 60e3) };
-  await redis(['SET', `flight:${who}`, JSON.stringify(next), 'EX', flightKeep(next)], ['DEL', `flightlock:${who}`]);
-  for (const event of news) await notify(otherOf(who), flightNote(who, next, event), 'flight', host);
-  if (!news.length) await redis(['INCR', `news:${otherOf(who)}`]);
-  return next;
+  const out = [], said = [];
+  for (const f of list) {
+    if (!due(f)) { out.push(f); continue; }
+    let legs = [];
+    try { ({ legs } = await lookUpFlights(f.number.replace(/\s+/g, ''), f.date)); } catch (e) { console.error('flight', e.message); }
+    const leg = legs.find((l) => sameLeg(l, f));
+    const fresh = leg ? { ...f, ...leg, number: f.number } : f;
+    const { told, news } = flightNews(f, fresh);
+    out.push({ ...fresh, told, checked: now, next: leg ? lookAgain(fresh, now, f === lead) : now + 20 * 60e3 });
+    for (const event of news) said.push([out[out.length - 1], event]);
+  }
+  out.sort((a, b) => a.dep.sched - b.dep.sched);
+  await redis(saveFlights(who, out), ['DEL', `flightlock:${who}`]);
+  for (const [f, event] of said) await notify(otherOf(who), flightNote(who, f, event), 'flight', host);
+  if (!said.length) await redis(['INCR', `news:${otherOf(who)}`]);
+  return out;
 };
+const shownFlight = ({ told, ...f }) => ({ ...f, id: flightId(f) });
 
 // Every pair of a city station and a home station, both ways, all asked for together.
 const CITY_SIDE = ['townhall', 'central', 'redfern', 'burwood'], HOME_SIDE = ['rhodes', 'sefton'];
@@ -567,8 +599,7 @@ export default async function handler(req, res) {
       // Flights: one that's due a look gets it now (the scheduler usually has already).
       const flights = {};
       for (const name of PEOPLE) {
-        try { flights[name] = await refreshFlight(name, req.headers.host); } catch (e) { console.error('flight', e.message); flights[name] = null; }
-        if (flights[name]) { const { told, ...shown } = flights[name]; flights[name] = shown; }
+        try { flights[name] = (await refreshFlight(name, req.headers.host)).map(shownFlight); } catch (e) { console.error('flight', e.message); flights[name] = []; }
       }
       // Boats wait a month each to be read; older ones have sunk.
       const notes = [], sunk = [];
@@ -713,13 +744,17 @@ export default async function handler(req, res) {
       return reply(res, 200, { ok: true, onway });
     }
 
-    // A flight you're on, by its number and the day it leaves (where it leaves from). Sent with no
-    // number, it's taken off. The other one hears about it.
+    // A flight you're on, by its number and the day it leaves (where it leaves from), added to the ones
+    // you have. Sent with no number, the one with that id is taken off (or all of them, with no id).
+    // The other one hears about it.
     if (action === 'flight') {
       const to = otherOf(who);
+      const [had] = await redis(['GET', `flight:${who}`]);
+      const mine = flightsOf(had);
       if (body.number == null) {
-        await redis(['DEL', `flight:${who}`], ['INCR', `news:${to}`]);
-        return reply(res, 200, { ok: true, flight: null });
+        const left = typeof body.id === 'string' ? mine.filter((f) => flightId(f) !== body.id) : [];
+        await redis(saveFlights(who, left), ['INCR', `news:${to}`]);
+        return reply(res, 200, { ok: true, flights: left.map(shownFlight) });
       }
       if (!env.AERODATABOX_KEY) return reply(res, 503, { error: 'no-key' });
       const number = flightNumberOf(body.number);
@@ -727,6 +762,8 @@ export default async function handler(req, res) {
       const day = date ? Date.parse(`${date}T12:00:00Z`) : NaN;
       if (!number) return reply(res, 400, { error: 'number' });
       if (!date || !(Math.abs(day - Date.now()) < 330 * 864e5)) return reply(res, 400, { error: 'date' });
+      // Room for another (looking up one already there only brings it up to date).
+      if (mine.length >= FLIGHTS_MOST && !mine.some((f) => f.number.replace(/\s+/g, '') === number && f.date === date)) return reply(res, 409, { error: 'full' });
       // Picking a leg straight after being asked which: the legs just looked up are still here, so
       // the pick costs no second lookup.
       const pickKey = `flightpick:${who}`;
@@ -763,10 +800,14 @@ export default async function handler(req, res) {
       // Already in the air (or down) when added: that's not news to be told again.
       if (leg.phase === 'flying') flight.told.off = true;
       if (['landed', 'cancelled', 'diverted'].includes(leg.phase)) flight.told[leg.phase === 'landed' ? 'landed' : leg.phase] = true;
-      await redis(['SET', `flight:${who}`, JSON.stringify(flight), 'EX', flightKeep(flight)]);
+      const others = mine.filter((f) => flightId(f) !== flightId(flight));
+      if (others.length >= FLIGHTS_MOST) return reply(res, 409, { error: 'full' });
+      const list = [...others, flight].sort((a, b) => a.dep.sched - b.dep.sched);
+      // Only the next one up is looked at often; one added behind it waits till the day before.
+      if (list.find((f) => !finished(f)) !== flight) flight.next = lookAgain(flight, now, false);
+      await redis(saveFlights(who, list));
       await notify(to, flightNote(who, flight, 'added'), 'flight', req.headers.host);
-      const { told, ...shown } = flight;
-      return reply(res, 200, { ok: true, flight: shown });
+      return reply(res, 200, { ok: true, flight: shownFlight(flight), flights: list.map(shownFlight) });
     }
 
     // Your capybara's mood, which the other phone shows; an empty mood clears it.

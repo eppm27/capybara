@@ -1575,7 +1575,7 @@ dialog:focus{outline:none}
   };
   // A flight's ticket: when it leaves (or "boarding"), how long is left in the air, then "landed!".
   const airTicket = (name) => {
-    const f = airways[name];
+    const f = airNow(name);
     if (!f || f.phase === 'cancelled' || f.phase === 'diverted') return null;
     const now = Date.now();
     if (f.phase === 'landed') return now - f.arr.at < 20 * 60e3 ? { key: `${f.number}:${f.date}`, done: true, text: 'landed!' } : null;
@@ -3394,8 +3394,21 @@ dialog:focus{outline:none}
   let lastLook = 0, notesSeenOnce = false, news = null;
   // Whichever trip each of you said you're on (see "On my way" with the trains).
   let onways = { Jonny: null, Ellis: null };
-  // And any flight either of you is on (see "Flights" with the trains).
-  let airways = { Jonny: null, Ellis: null };
+  // And the flights either of you has lined up (see "Flights" with the trains), soonest first; the
+  // pond shows the next one up.
+  let airLists = { Jonny: [], Ellis: [] };
+  const flightKey = (f) => f.id || `${f.number}:${f.date}`;
+  const takeFlights = (all) => {
+    for (const name of ['Jonny', 'Ellis']) {
+      const v = all[name], list = (Array.isArray(v) ? v : v ? [v] : []).filter((f) => f && f.dep && f.arr);
+      airLists[name] = list.sort((a, b) => a.dep.sched - b.dep.sched);
+    }
+  };
+  // The one up next: the first not yet down (or only just down), else whichever is still showing.
+  const airNow = (name) => {
+    const showing = airLists[name].filter(flyShowing), now = Date.now();
+    return showing.find((f) => ['soon', 'boarding', 'flying'].includes(f.phase) || (f.phase === 'landed' && now - f.arr.at < 20 * 60e3)) || showing[0] || null;
+  };
   // A little pastel plane, drawn like the weather pictures. Its two wings mirror each other,
   // one above the body and one below, so they lean the same way.
   const PLANE_ICON = '<svg viewBox="0 0 40 40" aria-hidden="true">'
@@ -3407,7 +3420,7 @@ dialog:focus{outline:none}
     + '<path d="M3 30.5h5M5.5 34h6" stroke="#c9c2d6" stroke-width="1.8" stroke-linecap="round"/></svg>';
   // Up in the air right now (by the clock too, between one look at the flight and the next).
   const airborne = (name) => {
-    const f = airways[name];
+    const f = airNow(name);
     if (!f || !['soon', 'boarding', 'flying'].includes(f.phase)) return false;
     const now = Date.now();
     return f.phase === 'flying' ? now < f.arr.at + 30 * 60e3 : now > f.dep.at + 15 * 60e3 && now < f.arr.at;
@@ -3430,7 +3443,7 @@ dialog:focus{outline:none}
       if (Number.isFinite(count)) news = count;
       if (data.weathers) { forecasts = data.weathers; renderSkies(); }
       if (data.onways) { onways = data.onways; renderTrips(); }
-      if (data.flights) { airways = data.flights; renderTrips(); }
+      if (data.flights) { takeFlights(data.flights); renderTrips(); }
       // The server has the last word on whose phone this is.
       if (who && who !== me) { me = who; saved.set('me', me); }
       flushOutbox();
@@ -6016,11 +6029,13 @@ dialog:focus{outline:none}
     if (flyDialog.open) return;
     flyDay = localDay(); flyGo.disabled = false; flyHint();
     showCal(false); showFlyDay(); hideLegs();
-    // Already on one: say so, as a new one takes its place.
-    const f = airways[me], on = flyShowing(f);
-    flyNow.hidden = !on;
-    if (on) flyNow.innerHTML = `You\u2019re on <b>${esc(f.number)}</b> to ${esc(f.to.city || f.to.iata || '?')}. A new one replaces it.`;
-    document.getElementById('fly-title').textContent = on ? 'A different flight?' : 'Flying somewhere?';
+    // Already on some: say which, as this one is added to them.
+    const on = airLists[me].filter(flyShowing);
+    flyNow.hidden = !on.length;
+    const nums = on.map((f) => `<b>${esc(f.number)}</b>`);
+    if (on.length === 1) flyNow.innerHTML = `You\u2019re on ${nums[0]} to ${esc(on[0].to.city || on[0].to.iata || '?')}.`;
+    else if (on.length) flyNow.innerHTML = `You\u2019re on ${nums.slice(0, -1).join(', ')} and ${nums[nums.length - 1]}.`;
+    document.getElementById('fly-title').textContent = on.length ? 'Another flight?' : 'Flying somewhere?';
     // The keyboard waits for a tap on the box: popping it up as the box opens makes an Android
     // phone squash the whole page under it while the box is still settling.
     openPanel(flyDialog);
@@ -6068,7 +6083,7 @@ dialog:focus{outline:none}
     flyNote.classList.remove('bad'); flyNote.textContent = 'Looking it up\u2026';
     try {
       const data = await api('flight', { number, date: flyDay, ...(leg ? { leg } : {}) });
-      airways = { ...airways, [me]: data.flight };
+      takeFlights({ ...airLists, [me]: data.flights || [...airLists[me], data.flight] });
       flyDialog.close(); flyNumber.value = ''; hideLegs();
       renderTrips();
       // A little cheer from your capybara.
@@ -6081,13 +6096,17 @@ dialog:focus{outline:none}
       flyNote.textContent = {
         'not-found': 'Couldn\u2019t find that flight on that day', number: 'A flight number looks like QF 431', date: 'Pick a day within the year',
         'no-key': 'Flights need setting up in Vercel first', key: 'The flight service didn\u2019t take the key', month: 'That\u2019s all the flight lookups for this month',
-        offline: 'No signal right now', wait: 'One moment\u2026',
+        offline: 'No signal right now', wait: 'One moment\u2026', full: 'That\u2019s 3 flights already. Remove one from its card first',
       }[err.reason] || 'Couldn\u2019t look that up, try again';
     } finally { flyGo.disabled = false; for (const b of flyLegs.querySelectorAll('button')) b.disabled = false; }
   };
   flyForm.addEventListener('submit', (e) => { e.preventDefault(); addFlight(null); });
-  const takeFlightOff = async () => {
-    try { await api('flight', { number: null }); airways = { ...airways, [me]: null }; flyOpen[me] = false; renderTrips(); }
+  const takeFlightOff = async (id) => {
+    try {
+      const data = await api('flight', { number: null, id });
+      takeFlights({ ...airLists, [me]: data.flights || airLists[me].filter((f) => flightKey(f) !== id) });
+      flyOpen[id] = false; renderTrips();
+    }
     catch { /* stays as it was; the next look at the inbox says how it is */ }
   };
   // A card like the trips': who, the flight, where to and when it lands, how far along (a little plane
@@ -6103,16 +6122,16 @@ dialog:focus{outline:none}
       : f.phase === 'flying' ? `${stayLeft(f.arr.at - now)} left`
       : f.phase === 'boarding' ? 'boarding'
       : f.dep.at - now < 60 * 60e3 ? `in ${Math.max(1, minsUntil(f.dep.at))} min` : flyClock(f.dep.at);
-    const open = !!flyOpen[name];
+    const open = !!flyOpen[flightKey(f)];
     const place = (p) => esc(p.city || p.iata || '?');
     const where = (m) => [m.terminal ? `T${esc(m.terminal.replace(/^T/i, ''))}` : '', m.gate ? `gate ${esc(m.gate)}` : ''].filter(Boolean).join(' · ');
     const sub = open ? `<div class="sub fly">
         <p><b>${place(f.from)}</b> ${f.phase === 'soon' || f.phase === 'boarding' ? 'leaves' : 'left'} ${flyClock(f.dep.at)}${depLate >= 10 ? ` <span class="late">${depLate} min late</span>` : ''}${where(f.dep) ? ` · ${where(f.dep)}` : ''}</p>
         <p><b>${place(f.to)}</b> ${f.phase === 'landed' ? 'landed' : 'lands'} ${flyClock(f.arr.at)}${late >= 10 ? ` <span class="late">${late} min late</span>` : late <= -10 ? ` <span class="ontime">${-late} min early</span>` : ''}${where(f.arr) ? ` · ${where(f.arr)}` : ''}${f.arr.belt ? ` · belt ${esc(f.arr.belt)}` : ''}</p>
-        <p class="end">${f.airline ? `${esc(f.airline)} · ` : ''}<small>via AeroDataBox</small>${mine ? '<button type="button" class="more" data-fly-off>Remove</button>' : ''}</p>
+        <p class="end">${f.airline ? `${esc(f.airline)} · ` : ''}<small>via AeroDataBox</small>${mine ? `<button type="button" class="more" data-fly-off="${esc(flightKey(f))}">Remove</button>` : ''}</p>
       </div>` : '';
     return `<article class="card onway flying">
-      <button type="button" class="strip" data-fly-card="${esc(name)}" aria-expanded="${open}">
+      <button type="button" class="strip" data-fly-card="${esc(flightKey(f))}" aria-expanded="${open}">
         <i class="dot" style="background:${colour}"></i><span class="who">${mine ? 'You' : esc(name)}</span>
         <span class="line" style="background:${colour};color:${ink}">${esc(f.number)}</span>
         <span class="to">→ ${place(f.to)}</span><span class="in">${right}</span>
@@ -6130,14 +6149,15 @@ dialog:focus{outline:none}
     if (!flightsBox) return;
     const other = me === 'Jonny' ? 'Ellis' : me === 'Ellis' ? 'Jonny' : null;
     const html = !paired() ? '' : [
-      other && flyShowing(airways[other]) ? flyCard(other, airways[other], false) : '',
-      me && flyShowing(airways[me]) ? flyCard(me, airways[me], true) : '',
+      ...(other ? airLists[other].filter(flyShowing).map((f) => flyCard(other, f, false)) : []),
+      ...(me ? airLists[me].filter(flyShowing).map((f) => flyCard(me, f, true)) : []),
     ].join('');
     if (html === flightsShown) return;
     flightsShown = html; flightsBox.innerHTML = html; flightsBox.hidden = !html;
   };
   flightsBox?.addEventListener('click', (e) => {
-    if (e.target.closest('[data-fly-off]')) { takeFlightOff(); return; }
+    const off = e.target.closest('[data-fly-off]');
+    if (off) { takeFlightOff(off.dataset.flyOff); return; }
     const fc = e.target.closest('[data-fly-card]');
     if (fc) { flyOpen[fc.dataset.flyCard] = !flyOpen[fc.dataset.flyCard]; renderFlights(); }
   });
