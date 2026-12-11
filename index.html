@@ -3192,9 +3192,15 @@ dialog:focus{outline:none}
   let moods = {};
   try { moods = JSON.parse(saved.get('moods') || '{}') || {}; } catch {}
   const moodPopAt = {};
+  // Pooping keeps the mood it covers (`under`), which shows again once pooping is over.
+  const moodNow = (m) => {
+    if (!m) return null;
+    if (Date.now() - m.at < moodLasts(m.mood)) return m;
+    return m.under && m.under.mood !== 'pooping' && Date.now() - m.under.at < MOOD_MS ? m.under : null;
+  };
   const moodOf = (name) => {
-    const m = moods[name];
-    return (m && Date.now() - m.at < moodLasts(m.mood) && MOODS.find((x) => x.key === m.mood)) || null;
+    const m = moodNow(moods[name]);
+    return (m && MOODS.find((x) => x.key === m.mood)) || null;
   };
   const showMood = (name, m) => {
     const before = moodOf(name);
@@ -3211,10 +3217,15 @@ dialog:focus{outline:none}
     saved.set('moods', JSON.stringify(moods));
   };
   const setMood = (key) => {
-    const current = moodOf(me);
+    const current = moodOf(me), was = moodNow(moods[me]);
     // Picking the face it already has takes it off.
     const mood = current && current.key === key ? null : key, at = Date.now();
-    showMood(me, mood ? { mood, at } : null);
+    const under = was && (was.mood === 'pooping' ? was.under : was);
+    const back = moodNow(under ? { ...under, under: null } : null);
+    // Pooping goes over the mood there was, and taking it off brings that back.
+    showMood(me, mood === 'pooping' ? { mood, at, ...(back ? { under: back } : {}) }
+      : mood ? { mood, at }
+      : was && was.mood === 'pooping' ? back : null);
     saved.set('moods', JSON.stringify(moods));
     const c = capyNamed(me);
     c.happy = 1;

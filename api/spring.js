@@ -770,15 +770,28 @@ export default async function handler(req, res) {
     }
 
     // Your capybara's mood, which the other phone shows; an empty mood clears it.
+    // Pooping keeps the mood it covers (`under`), which comes back once it's over or taken off.
     if (action === 'mood') {
       const at = Date.now();
+      if (body.mood && !MOODS.includes(body.mood)) return reply(res, 400, { error: 'mood' });
+      const [kept] = await redis(['GET', `mood:${who}`]);
+      let was = null;
+      try { was = kept ? JSON.parse(kept) : null; } catch {}
+      const left = (m) => (m ? MOOD_SECONDS - Math.floor((at - m.at) / 1000) : 0);
+      const under = was && (was.mood === 'pooping' ? was.under : was);
+      const back = under && under.mood !== 'pooping' && left(under) > 0 ? { mood: under.mood, at: under.at } : null;
       if (!body.mood) {
+        // Taking pooping off brings back what was under it; taking anything else off clears it.
+        if (was && was.mood === 'pooping' && back) {
+          await redis(['SET', `mood:${who}`, JSON.stringify(back), 'EX', left(back)]);
+          return reply(res, 200, { ok: true, mood: back.mood, at: back.at });
+        }
         await redis(['DEL', `mood:${who}`]);
         return reply(res, 200, { ok: true, mood: null, at });
       }
-      if (!MOODS.includes(body.mood)) return reply(res, 400, { error: 'mood' });
       const poop = body.mood === 'pooping';
-      await redis(['SET', `mood:${who}`, JSON.stringify({ mood: body.mood, at }), 'EX', poop ? POOP_SECONDS : MOOD_SECONDS]);
+      const saved = poop && back ? { mood: body.mood, at, under: back } : { mood: body.mood, at };
+      await redis(['SET', `mood:${who}`, JSON.stringify(saved), 'EX', poop ? Math.max(POOP_SECONDS, left(back)) : MOOD_SECONDS]);
       const fresh = !Number(body.at) || at - Number(body.at) < 5 * 60e3;
       if (poop && fresh) {
         const [first] = await redis(['SET', `poopcool:${who}`, '1', 'NX', 'EX', POOP_COOL_SECONDS]);
