@@ -388,7 +388,7 @@ dialog:focus{outline:none}
 <div class="wrap">
   <div class="pond" id="pond">
     <canvas id="water" aria-hidden="true"></canvas>
-    <canvas id="scene" role="img" aria-label="Jonny and Ellis soaking in a hot spring. Tap the water to drop a mandarin, the basket to tidy them away, the nap mat, cooking pot, little gym or game cushion around the edge, the sign counting your days together, or the letter on the lily pad. Hold the other one's capybara to send them a heart on their phone. Tap the mandarin on the lily pad near the bottom and it spins to pick one of you. Hold your own capybara to pick a mood the other phone sees. Late at night with both of you here, they curl up on the nap mat among fireflies. Tap the paper boat on the rocks at the top to send a note; notes from the other one float in as paper boats to tap and read. The wardrobe on the left dresses your capybara up, and the suitcase above it is for saying you're on a flight. When the other one opens the spring, their capybara gives a splash. Rain and snow follow the real weather, and birthdays and the anniversary each month bring party hats, confetti and a cake"></canvas>
+    <canvas id="scene" role="img" aria-label="Jonny and Ellis soaking in a hot spring. Tap the water to drop a mandarin, the basket to tidy them away, the nap mat, cooking pot, little gym or game cushion around the edge, the sign counting your days together, or the letter on the lily pad. Hold the other one's capybara to send them a heart on their phone. Tap the mandarin on the lily pad near the bottom and it spins to pick one of you. Hold your own capybara to pick a mood the other phone sees. Late at night with both of you here, they curl up on the nap mat among fireflies. Tap the paper boat on the rocks at the top to send a note; notes from the other one float in as paper boats to tap and read. The wardrobe on the left dresses your capybara up, and the suitcase on the rocks at the top is for saying you're on a flight. When the other one opens the spring, their capybara gives a splash. Rain and snow follow the real weather, and birthdays and the anniversary each month bring party hats, confetti and a cake"></canvas>
     <svg class="grain" aria-hidden="true"><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" seed="3"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#grain)"/></svg>
   </div>
 </div>
@@ -711,9 +711,10 @@ dialog:focus{outline:none}
   const TUBE = { x0: -16, y0: 4, x1: 150, y1: 62 };
   const TUBE_ANGLE = Math.atan2(TUBE.y1 - TUBE.y0, TUBE.x1 - TUBE.x0);
   const SPOUT = { x: 178, y: 86 };
-  const LANTERNS = [onLayout({ x: 292, y: 30 }), onLayout({ x: 560, y: 566 })];
+  const LANTERNS = [onLayout({ x: 48, y: 180 }), onLayout({ x: 560, y: 566 })];
   // The rocks are laid out in three little groups:
-  //   along the top, the two of them: the days-together sign above the letter, and the paper boats;
+  //   along the top, the two of them, near and far: the suitcase for going away, the days-together
+  //   sign above the letter, and the paper boats;
   //   down the left, getting cosy: the wardrobe (pyjamas and all) above the nap mat;
   //   down the right, the mandarins: the basket above the cooking pot, by the lucky mandarin.
   // Top-centre, over the letter: a little sign counting the days they've been together.
@@ -731,8 +732,8 @@ dialog:focus{outline:none}
   const POT = CORNERS.cook.prop;
   // A woven basket on the rocks halfway down the right side: tap it and every mandarin hops in.
   const BASKET = onLayout({ x: 852, y: 300, hit: 54 });
-  // Up the left side, above the wardrobe: a little suitcase. Tap it to say you're flying somewhere.
-  const SUITCASE = onLayout({ x: 50, y: 178, hit: 44 });
+  // Along the top, before the sign: a little suitcase. Tap it to say you're flying somewhere.
+  const SUITCASE = onLayout({ x: 294, y: 36, hit: 44 });
   // ---------- Seasons, the Australian way: summer is December to February ----------
   // Spring brings jacaranda purple, summer frangipani and sunshine on the water, autumn falling leaves,
   // and winter snow on the rocks with the spring steaming harder. ?season=winter (or spring, summer,
