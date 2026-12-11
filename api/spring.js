@@ -204,6 +204,10 @@ const flightGap = (f, now) => {
 };
 const flightKeep = (f) => Math.max(600, Math.ceil((Math.max(f.arr.at, f.arr.sched) + FLIGHT_KEEP_AFTER_MS - Date.now()) / 1000));
 const sameLeg = (a, b) => a.from.iata === b.from.iata && a.to.iata === b.to.iata;
+// Which leg, when one number flies several that day (Sydney to Singapore, then on to London): where
+// it leaves from, where it goes, and when it was due to leave.
+const legKey = (l) => `${l.from.iata || l.from.city}>${l.to.iata || l.to.city}>${l.dep.sched}`;
+const LEG_PICK_SECONDS = 15 * 60;
 // What the other one hears about: takeoff, running half an hour late (and later again), landing,
 // and a cancelled or diverted flight. Each once.
 const flightNews = (old, f) => {
@@ -719,18 +723,37 @@ export default async function handler(req, res) {
       const day = date ? Date.parse(`${date}T12:00:00Z`) : NaN;
       if (!number) return reply(res, 400, { error: 'number' });
       if (!date || !(Math.abs(day - Date.now()) < 330 * 864e5)) return reply(res, 400, { error: 'date' });
-      const [fresh, calls] = await redis(['SET', `cool:flight:${who}`, 1, 'EX', 4, 'NX'], ['GET', monthKey()]);
-      if (fresh !== 'OK') return reply(res, 429, { error: 'wait' });
-      if (Number(calls) >= FLIGHT_ADD_MOST) return reply(res, 429, { error: 'month' });
-      let legs;
-      try { ({ legs } = await lookUpFlights(number, date)); } catch (e) {
-        console.error('flight', e.message);
-        return reply(res, 502, { error: e.status === 401 || e.status === 403 ? 'key' : 'flights' });
+      // Picking a leg straight after being asked which: the legs just looked up are still here, so
+      // the pick costs no second lookup.
+      const pickKey = `flightpick:${who}`;
+      let legs = null;
+      if (typeof body.leg === 'string') {
+        const [kept] = await redis(['GET', pickKey]);
+        const was = kept ? JSON.parse(kept) : null;
+        if (was && was.number === number && was.date === date) legs = was.legs;
       }
-      // Several legs under one number: the one that hasn't landed yet, soonest first.
-      const open = legs.filter((l) => !['landed', 'cancelled'].includes(l.phase)).sort((a, b) => a.dep.at - b.dep.at);
-      const leg = open[0] || legs[0];
-      if (!leg) return reply(res, 404, { error: 'not-found' });
+      if (!legs) {
+        const [fresh, calls] = await redis(['SET', `cool:flight:${who}`, 1, 'EX', 4, 'NX'], ['GET', monthKey()]);
+        if (fresh !== 'OK') return reply(res, 429, { error: 'wait' });
+        if (Number(calls) >= FLIGHT_ADD_MOST) return reply(res, 429, { error: 'month' });
+        try { ({ legs } = await lookUpFlights(number, date)); } catch (e) {
+          console.error('flight', e.message);
+          return reply(res, 502, { error: e.status === 401 || e.status === 403 ? 'key' : 'flights' });
+        }
+      }
+      if (!legs.length) return reply(res, 404, { error: 'not-found' });
+      legs.sort((a, b) => a.dep.sched - b.dep.sched);
+      // Several legs under one number: never a guess. Unless one's been picked, the phone is sent
+      // them all to choose from.
+      const leg = legs.length === 1 ? legs[0] : legs.find((l) => legKey(l) === body.leg);
+      if (!leg) {
+        await redis(['SET', pickKey, JSON.stringify({ number, date, legs }), 'EX', LEG_PICK_SECONDS]);
+        return reply(res, 409, {
+          error: 'pick',
+          legs: legs.map((l) => ({ key: legKey(l), from: l.from, to: l.to, dep: l.dep.at, arr: l.arr.at, phase: l.phase })),
+        });
+      }
+      await redis(['DEL', pickKey]);
       const now = Date.now();
       const flight = { ...leg, number: leg.number || number, date, added: now, checked: now, next: now + flightGap(leg, now), told: {} };
       // Already in the air (or down) when added: that's not news to be told again.
