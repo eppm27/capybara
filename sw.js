@@ -19,6 +19,14 @@ self.addEventListener('activate', (event) => event.waitUntil((async () => {
   await self.clients.claim();
 })()));
 
+const OFFLINE = `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark"><title>Jonny &amp; Ellis</title>
+<style>:root{color-scheme:light dark}body{margin:0;min-height:100dvh;display:grid;place-items:center;text-align:center;font:16px/1.5 system-ui,sans-serif;
+background:light-dark(#fff5f2,#231b29);color:light-dark(#4b3742,#f7ecf2)}button{margin-top:14px;font:600 16px system-ui,sans-serif;border:0;border-radius:999px;
+min-height:44px;padding:0 22px;background:#f7a8c4;color:#4d1a33}</style>
+<main><p style="font-size:40px;margin:0">♨️</p><p>Can’t reach the spring right now</p><button onclick="location.reload()">Try again</button></main>
+<script>addEventListener('online',()=>location.reload());setTimeout(()=>location.reload(),15000)</script></html>`;
+
 const fromNetwork = async (request) => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), WAIT_MS);
@@ -47,6 +55,9 @@ self.addEventListener('fetch', (event) => {
       const kept = await cache.match(request, { ignoreSearch: request.mode === 'navigate' })
         || (request.mode === 'navigate' ? await cache.match('./') || await cache.match('index.html') : null);
       if (kept) return kept;
+      // Opening the app with no signal and no copy kept: a little page that says so and tries again,
+      // rather than nothing (a home-screen app on an iPhone shows a blank white screen then).
+      if (request.mode === 'navigate') return new Response(OFFLINE, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
       throw err;
     }
   })());

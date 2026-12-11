@@ -516,7 +516,7 @@ dialog:focus{outline:none}
       gl_FragColor=vec4(col,1.);
     }`;
 
-  let gl = null, uRes, uTime, uRip, uTint, uSun, flatDim = '', waterTried = false, waterNever = false;
+  let gl = null, uRes, uTime, uRip, uTint, uSun, flatDim = '', waterTried = false, waterNever = false, restoring = false;
   // Sets the water up on the GPU, or a plain painted floor when it can't be.
   const setupWater = () => {
     const first = !waterTried;
@@ -563,7 +563,7 @@ dialog:focus{outline:none}
   // down, starts on a new one if it never is).
   const watchWater = () => {
     water.addEventListener('webglcontextlost', (e) => { e.preventDefault(); gl = null; water.classList.add('flat'); });
-    water.addEventListener('webglcontextrestored', () => { setupWater(); if (gl) gl.viewport(0, 0, water.width, water.height); });
+    water.addEventListener('webglcontextrestored', () => { restoring = false; setupWater(); if (gl) gl.viewport(0, 0, water.width, water.height); });
   };
   setupWater();
   watchWater();
@@ -2781,7 +2781,7 @@ dialog:focus{outline:none}
   const letterFrame = document.getElementById('letter-frame');
   // The card loads quietly once the spring is up, so tapping the letter doesn't stall while it loads.
   const loadCard = () => {
-    if (!letterFrame.getAttribute('src')) letterFrame.setAttribute('src', 'card.html');
+    if (letterFrame.getAttribute('src') !== 'card.html') letterFrame.setAttribute('src', 'card.html');
   };
   addEventListener('load', () => setTimeout(loadCard, 1500));
   // The card shows its front until it's tapped open. Any origin will do for the message that shuts it:
@@ -6031,16 +6031,40 @@ dialog:focus{outline:none}
   };
   // Back on screen after a while. A phone wipes what's drawn on an app left unseen, so the water, the
   // rocks and the soft shapes are drawn again, and the spring carries on moving and catches up on news.
-  let hiddenAt = 0;
-  const wakeUp = () => {
-    if (!gl && !waterNever) {
-      // Still no water: start again on a new canvas, which the phone gives a fresh start.
-      const fresh = water.cloneNode(false);
-      water.replaceWith(fresh);
-      water = fresh;
-      watchWater();
-      setupWater();
+  let hiddenAt = 0, parked = false, loseExt = null;
+  // Still no water: start again on a new canvas, which the phone gives a fresh start.
+  const freshWater = () => {
+    const fresh = water.cloneNode(false);
+    water.replaceWith(fresh);
+    water = fresh;
+    watchWater();
+    setupWater();
+  };
+  // Out of sight, the spring lets go of what it can: the pictures' memory, the GPU's water and the
+  // love card (loaded again when it's next wanted). An iPhone closes apps in the background that hold
+  // on to a lot, and a home-screen app it's closed can come back as a blank white screen.
+  const park = () => {
+    if (parked) return;
+    parked = true;
+    try { loseExt = gl ? gl.getExtension('WEBGL_lose_context') : null; loseExt?.loseContext(); } catch { loseExt = null; }
+    for (const c of [scene, water, rim]) { c.width = 1; c.height = 1; }
+    if (!letterDialog.open) letterFrame.setAttribute('src', 'about:blank');
+  };
+  const unpark = () => {
+    if (!parked) return;
+    parked = false;
+    if (loseExt) {
+      // The water comes back on the same canvas; if the phone doesn't hand it back soon, a new one.
+      restoring = true;
+      try { loseExt.restoreContext(); } catch {}
+      loseExt = null;
+      setTimeout(() => { if (restoring && !gl && !waterNever) { restoring = false; freshWater(); resize(); } }, 1500);
     }
+    resize();
+    setTimeout(loadCard, 1500);
+  };
+  const wakeUp = () => {
+    if (!gl && !waterNever && !restoring) freshWater();
     sprites.forEach((paint) => paint());
     resize();
     checkInbox();
@@ -6050,12 +6074,14 @@ dialog:focus{outline:none}
     if (Date.now() - weatherAt > 10 * 60e3) checkWeather();
   };
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') { hiddenAt = performance.now(); return; }
+    if (document.visibilityState === 'hidden') { hiddenAt = performance.now(); park(); return; }
+    unpark();
     if (performance.now() - hiddenAt > 3000) wakeUp();
     loop();
   });
   // Coming back to an app the phone had put away whole.
-  addEventListener('pageshow', (e) => { if (e.persisted) { wakeUp(); loop(); } });
+  addEventListener('pagehide', park);
+  addEventListener('pageshow', (e) => { unpark(); if (e.persisted) { wakeUp(); loop(); } });
   letterDialog.addEventListener('close', () => {
     // Shut out of sight, so the next visit starts from the front again.
     tellCard('shut');
