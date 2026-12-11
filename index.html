@@ -209,6 +209,7 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
 .onway .who{font:600 14px/1 Fredoka,Figtree,sans-serif;white-space:nowrap}
 .onway .to{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--soft)}
 .onway .in{margin-left:auto;padding-left:6px;font:600 13.5px/1 Fredoka,Figtree,sans-serif;white-space:nowrap}
+.onway .in .here{display:inline-block;width:12px;height:12px;margin-left:4px;vertical-align:-1px;-webkit-mask:var(--heart);mask:var(--heart)}
 .onway .bar{margin:8px 0 0 15px;height:3px;border-radius:99px;background:var(--line);overflow:hidden}
 .onway .bar i{display:block;height:100%;border-radius:inherit;transition:width .6s ease}
 .onway .sub{margin-top:8px;padding-left:15px;display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:12px;color:var(--soft)}
@@ -5715,7 +5716,8 @@ dialog:focus{outline:none}
     const c = capyNamed(name), colour = c ? c.tag : 'var(--pink)';
     const done = Math.max(0, Math.min(100, ((now - live.leaves) / Math.max(1, live.arrives - live.leaves)) * 100));
     const m = minsUntil(live.arrives), arrived = !live.cancelled && m <= 0;
-    const left = live.cancelled ? '<span class="late">Cancelled</span>' : arrived ? 'here ♡' : m >= 60 ? clock(live.arrives) : `${m} min`;
+    // Once they're in: "here" and the same little heart as the one tapped, in their colour.
+    const left = live.cancelled ? '<span class="late">Cancelled</span>' : arrived ? `here<i class="here" style="background:${colour}"></i>` : m >= 60 ? clock(live.arrives) : `${m} min`;
     const badges = (w.lines || []).map((l) => lineBadge(l)).join('');
     const open = !!wayOpen[name];
     const went = live.leaves > now ? `leaves ${clock(live.leaves)}` : `left ${clock(live.leaves)}`;
