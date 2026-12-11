@@ -80,7 +80,20 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
 .sky .dots .face{width:19px;height:19px;border-radius:50%;flex:none}
 .sky .dots .face + .face{margin-left:-5px;box-shadow:0 0 0 2px var(--card)}
 .sky .quiet .dots{display:inline-flex;margin:0 6px 0 0;vertical-align:1px}
-.sky .tag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--pink);color:var(--pink-ink);font-size:11.5px;font-weight:600;line-height:1.5;white-space:nowrap}
+.sky .tag{display:inline-flex;align-items:center;gap:3px;vertical-align:1px;margin-left:6px;padding:1px 8px 1px 5px;border-radius:999px;background:var(--pink);color:var(--pink-ink);font:600 11.5px/1.5 Figtree,sans-serif;white-space:nowrap}
+.sky .tag svg{width:14px;height:14px;flex:none}
+/* Each kind of tip has its own little picture and colour: the sun's butter yellow, rain's baby blue. */
+.sky .tag.k-sun{background:light-dark(#fff1b8,#54461a);color:light-dark(#7a5a12,#ffe9a3)}
+.sky .tag.k-rain{background:light-dark(#d9efff,#22405a);color:light-dark(#24557a,#bfe3ff)}
+.sky .tag.k-storm{background:light-dark(#e6e0f3,#3a3350);color:light-dark(#4a3a80,#d8ccff)}
+.sky .tag.k-hot{background:light-dark(#d6f5e4,#1f4a36);color:light-dark(#1f6b45,#bff0d6)}
+.sky .tag.k-wind{background:light-dark(#dff3f5,#24464a);color:light-dark(#2a6b73,#c4eef2)}
+.sky .tag.k-cold{background:light-dark(#ece5ff,#3a3258);color:light-dark(#4a3a80,#dccfff)}
+/* Your own tips can be tapped to dress for them; once you have, a ring and a little heart. */
+.sky button.tag{min-height:0;cursor:pointer}
+.sky button.tag[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px currentColor}
+.sky button.tag[aria-pressed=true]::after{content:'\2665';margin-left:1px;font-size:9px}
+.sky .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .sky .now{display:flex;align-items:center;gap:6px;margin:6px 0 2px}
 .sky .now svg{width:42px;height:42px;margin-left:-4px}
 .sky .temp{font:600 30px/1 Fredoka,Figtree,sans-serif}
@@ -3714,6 +3727,7 @@ dialog:focus{outline:none}
     }
     if (navigator.vibrate) navigator.vibrate(10);
     api('outfit', next).catch((err) => { if (err.reason === 'offline') queue('outfit', { ...next, at: Date.now() }); });
+    renderSkies();
     if (reduce) draw(t);
   };
   const choose = (spot) => {
@@ -5228,15 +5242,15 @@ dialog:focus{outline:none}
   const deg = (v) => (Number.isFinite(v) ? `${Math.round(v)}°` : '');
   // One gentle line for the day: the most useful thing to know, or nothing.
   const nudgeFor = (d) => {
-    if (!d) return '';
+    if (!d) return null;
     const kind = skyOf(d.code).icon;
-    if (kind === 'storm') return 'Storms';
-    if (kind === 'snow') return 'Rug up';
-    if ((d.rain ?? 0) >= 50 || kind === 'rain') return 'Umbrella';
-    if ((d.uv ?? 0) >= 6) return 'Sunscreen';
-    if ((d.max ?? 0) >= 34) return 'Drink water';
-    if ((d.min ?? 99) <= 5) return 'Rug up early';
-    return '';
+    if (kind === 'storm') return { kind: 'storm', text: 'stormy', said: 'Storms' };
+    if (kind === 'snow') return { kind: 'cold', text: 'snowy', said: 'Snow, rug up' };
+    if ((d.rain ?? 0) >= 50 || kind === 'rain') return { kind: 'rain', text: 'rainy', said: 'Take an umbrella' };
+    if ((d.uv ?? 0) >= 6) return { kind: 'sun', text: 'strong sun', said: 'Sunscreen' };
+    if ((d.max ?? 0) >= 34) return { kind: 'hot', text: 'sip sip', said: 'Hot, drink water' };
+    if ((d.min ?? 99) <= 5) return { kind: 'cold', text: 'chilly early', said: 'Rug up early' };
+    return null;
   };
   // The detailed hints: when the rain comes, when the sun's strongest, how hot it feels, wind, and how
   // cool the evening gets, worked out from the hour-by-hour forecast. Times are local to the forecast.
@@ -5247,32 +5261,56 @@ dialog:focus{outline:none}
     if (!m && h === 12) return 'midday';
     return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}`;
   };
+  // The same, short for a tip (the picture says what it's about): 8:30, 3, 12.
+  const hourShort = (t) => hourWord(t).replace(/am|pm/, '').replace(/midday|midnight/, '12');
   const hintsFor = (d, today, hourNow) => {
     if (!d) return [];
     if (d.uvPeak === undefined) { const old = nudgeFor(d); return old ? [old] : []; }
+    // Each tip: its kind (for the picture and colour), a few words, and the whole of it said out loud.
     const out = [], kind = skyOf(d.code).icon;
     const ahead = (to) => !today || to === null || to === undefined || to > hourNow;
     const r0 = Math.round(d.rainFrom ?? -1), r1 = Math.round(d.rainTo ?? -1), rp = Math.round(d.rainPeak ?? 0);
     if (rp >= 40 && r1 > 0 && ahead(r1)) {
-      const what = kind === 'storm' ? 'Storms' : 'Umbrella';
-      if (r1 - r0 >= 12) out.push(`${what} all day`);
-      else if (today && r0 <= hourNow) out.push(`${what} till ${hourWord(r1)}`);
-      else out.push(`${what} from ${hourWord(r0)}`);
+      const k = kind === 'storm' ? 'storm' : 'rain', what = k === 'storm' ? 'Storms' : 'Umbrella';
+      if (r1 - r0 >= 12) out.push({ kind: k, text: 'all day', said: `${what} all day` });
+      else if (today && r0 <= hourNow) out.push({ kind: k, text: `till ${hourShort(r1)}`, said: `${what} till ${hourWord(r1)}` });
+      else out.push({ kind: k, text: `from ${hourShort(r0)}`, said: `${what} from ${hourWord(r0)}` });
     }
     // Sun protection the way the Bureau of Meteorology times it: whenever UV is 3 or more.
     const u0 = d.uvFrom ?? -1, u1 = d.uvTo ?? -1, up = Math.round(d.uvPeak ?? 0), uh = d.uvHour;
     if (up >= 3 && u1 > 0 && ahead(u1)) {
-      out.push(`Sunscreen ${hourWord(u0)}–${hourWord(u1)}`);
+      out.push({ kind: 'sun', text: `${hourShort(u0)}–${hourShort(u1)}`, said: `Sunscreen ${hourWord(u0)} to ${hourWord(u1)}` });
     }
     const f = Math.round(d.feels ?? -99), fh = d.hotHour;
-    if (f >= 34 && Number.isFinite(fh) && ahead(fh + 1)) out.push('Drink water');
+    if (f >= 34 && Number.isFinite(fh) && ahead(fh + 1)) out.push({ kind: 'hot', text: 'sip sip', said: 'Hot, drink water' });
     const g = Math.round(d.gust ?? 0);
-    if (g >= 60 && Number.isFinite(d.gustHour) && ahead(d.gustHour + 1)) out.push(`Windy at ${hourWord(d.gustHour)}`);
+    if (g >= 60 && Number.isFinite(d.gustHour) && ahead(d.gustHour + 1)) out.push({ kind: 'wind', text: `gusts at ${hourShort(d.gustHour)}`, said: `Windy at ${hourWord(d.gustHour)}` });
     const eve = Math.round(d.eve ?? 99);
-    if (eve <= 12 && (d.max ?? eve) - eve >= 8 && ahead(22)) out.push('Layer up tonight');
-    if ((d.min ?? 99) <= 5 && !today) out.push('Rug up early');
+    if (eve <= 12 && (d.max ?? eve) - eve >= 8 && ahead(22)) out.push({ kind: 'cold', text: 'snuggly tonight', said: 'Layer up tonight' });
+    if ((d.min ?? 99) <= 5 && !today) out.push({ kind: 'cold', text: 'chilly early', said: 'Rug up early' });
     // Only the one that matters most: rain, then sun, then heat, wind and cold.
     return out.slice(0, 1);
+  };
+  // The tips' little pictures, drawn in the tip's own ink.
+  const TIP_ICONS = {
+    sun: '<rect x="5" y="1.5" width="6" height="2.6" rx="1" fill="currentColor"/><rect x="3.6" y="4" width="8.8" height="10.5" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="9.3" r="2" fill="currentColor"/>',
+    rain: '<path d="M2 8.2a6 6 0 0 1 12 0z" fill="currentColor"/><path d="M8 8.2v4.6a1.6 1.6 0 0 1-3.2 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
+    storm: '<path d="M9.4 1.5 4 9h3.6l-1.2 5.5L12 7H8.3z" fill="currentColor"/>',
+    hot: '<path d="M8 1.8c2.6 3.4 4.2 5.6 4.2 7.8a4.2 4.2 0 0 1-8.4 0c0-2.2 1.6-4.4 4.2-7.8z" fill="currentColor"/><ellipse cx="6.5" cy="10" rx="1" ry="1.5" fill="#fff" opacity=".6"/>',
+    wind: '<path d="M1.5 6h8a2.2 2.2 0 1 0-2.2-2.2M1.5 9.6h10.4a2.2 2.2 0 1 1-2.2 2.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
+    cold: '<path d="M2.5 4.5c2-1 4.5-1 5.5 0s3.5 1 5.5 0v3c-2 1-4.5 1-5.5 0s-3.5-1-5.5 0z" fill="currentColor"/><path d="M9.5 7.5v6M12 7.2v5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
+  };
+  // What your capybara puts on for each tip, when you tap it.
+  const TIP_WEAR = { rain: { Jonny: 'umbrella', Ellis: 'umbrella' }, storm: { Jonny: 'umbrella', Ellis: 'umbrella' }, sun: { Jonny: 'sunglasses', Ellis: 'hearts' },
+    hot: { Jonny: 'cap', Ellis: 'sunhat' }, wind: { Jonny: 'scarf', Ellis: 'scarf' }, cold: { Jonny: 'beanie', Ellis: 'bobble' } };
+  const tipItem = (kind) => { const key = TIP_WEAR[kind]?.[me]; return key ? (WARDROBES[me] || []).find((i) => i.key === key) : null; };
+  const tipPill = (tip, mine) => {
+    if (!tip) return '';
+    const inner = `<svg viewBox="0 0 16 16" aria-hidden="true">${TIP_ICONS[tip.kind] || ''}</svg><span aria-hidden="true">${esc(tip.text)}</span>`;
+    const item = mine && paired() ? tipItem(tip.kind) : null;
+    if (!item) return `<span class="tag k-${tip.kind}"><span class="sr">${esc(tip.said)}</span>${inner}</span>`;
+    const on = outfitOf(me)[item.slot] === item.key;
+    return `<button type="button" class="tag k-${tip.kind}" data-tip-wear="${item.key}" aria-pressed="${on}" aria-label="${esc(tip.said)}, tap to put on the ${esc((WEAR_NAMES[item.key] || item.key).toLowerCase())}">${inner}</button>`;
   };
   // The hour now where a forecast is from: this phone's own, or worked out from the other place's offset.
   const hourAt = (w, mine) => (mine || !Number.isFinite(w.off) ? new Date().getHours() : new Date(Date.now() + w.off * 1000).getUTCHours());
@@ -5311,8 +5349,10 @@ dialog:focus{outline:none}
     if (!today) return `<article class="card sky">${head}<p class="quiet">No weather from ${mine ? 'you' : name} lately</p></article>`;
     // At most one hint for each day, as a tag on that day's line; today's drops off once it's passed.
     const hourNow = hourAt(w, mine);
-    const tag = (t) => (t ? `<span class="tag">${t}</span>` : '');
-    const todayTag = tag(hintsFor(today, true, hourNow)[0]), tomorrowTag = tomorrow ? tag(hintsFor(tomorrow, false, hourNow)[0]) : '';
+    // Tomorrow's only when it's something new (not sunscreen two days running), and only today's
+    // dresses you (what's put on is for today).
+    const todayTip = hintsFor(today, true, hourNow)[0], tomorrowTip = tomorrow ? hintsFor(tomorrow, false, hourNow)[0] : null;
+    const todayTag = tipPill(todayTip, mine), tomorrowTag = tomorrowTip && tomorrowTip.kind !== todayTip?.kind ? tipPill(tomorrowTip, false) : '';
     // The big number is only ever the temperature now, from a reading in the last two hours; without
     // one, the picture stands alone and the day's high and low say the rest.
     const live = now && Number.isFinite(now.temp) && hours < 2;
@@ -5339,6 +5379,8 @@ dialog:focus{outline:none}
     skiesBox.classList.toggle('one', !apart);
   };
   skiesBox?.addEventListener('click', async (e) => {
+    const tip = e.target.closest('[data-tip-wear]');
+    if (tip) { const item = (WARDROBES[me] || []).find((i) => i.key === tip.dataset.tipWear); if (item) { toggleOutfit(item); renderSkies(); } return; }
     if (!e.target.closest('[data-ask-place]')) return;
     e.target.closest('button').disabled = true;
     await findPlace();
