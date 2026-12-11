@@ -99,6 +99,10 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
 .sky .now{display:flex;align-items:center;gap:6px;margin:6px 0 2px}
 .sky .now svg{width:42px;height:42px;margin-left:-4px}
 .sky .temp{font:600 30px/1 Fredoka,Figtree,sans-serif}
+.sky .nowbox{display:grid;justify-items:start;row-gap:2px}
+.sky .nowbox .is{font-size:11px;line-height:1.2;color:var(--soft);white-space:nowrap}
+.sky .who .their{margin-left:auto;font:500 11.5px/1 Figtree,sans-serif;color:var(--soft)}
+.sky .hours .wet{min-height:1.2em;font-size:10.5px;font-weight:600;color:light-dark(#3b82b8,#9fd0f5)}
 .sky .range{display:flex;flex-wrap:wrap;align-items:center;row-gap:3px;font-size:13px;line-height:1.35;color:var(--soft)}
 .sky .tmrw{display:flex;flex-wrap:wrap;align-items:center;gap:3px;row-gap:3px;margin-top:4px;font-size:13px;color:var(--soft)}
 .sky .tmrw .tag{margin-left:3px}
@@ -5339,7 +5343,7 @@ dialog:focus{outline:none}
   };
   // The hour now where a forecast is from: this phone's own, or worked out from the other place's offset.
   const hourAt = (w, mine) => (mine || !Number.isFinite(w.off) ? new Date().getHours() : new Date(Date.now() + w.off * 1000).getUTCHours());
-  let skyOpen = saved.get('skyOpen') === '1';
+  let skyOpen = saved.get('skyOpen') === '1', skiesShown = '';
   let myForecast = (() => { try { return JSON.parse(saved.get('forecast') || 'null'); } catch { return null; } })();
   let forecasts = { Jonny: null, Ellis: null }, locationOff = false, sharedSky = '', sharedAt = 0;
   // Whose weather it is: a tiny capybara face for each of you, on a circle in your colour.
@@ -5354,7 +5358,9 @@ dialog:focus{outline:none}
   const fresh = (w) => w && Date.now() - w.at < 36 * 3600e3;
   const skyCard = (name, w, mine, both, alone) => {
     // Side by side, each card says whose it is; on its own, the colour dots sit by the temperature.
-    const head = alone ? '' : `<p class="who">${dot(name)}${mine ? 'You' : name}</p>`;
+    // Apart in another time zone: the time where they are, so you know if it's late for them.
+    const elsewhere = !mine && Number.isFinite(w?.off) && Math.abs(w.off + new Date().getTimezoneOffset() * 60) >= 3600;
+    const head = alone ? '' : `<p class="who">${dot(name)}${mine ? 'You' : name}${elsewhere ? `<span class="their">${placeTime(w, Date.now(), true)}</span>` : ''}</p>`;
     const dots = alone ? `<span class="dots">${both ? dot('Jonny') + dot('Ellis') : dot(me || name)}</span>` : '';
     if (!fresh(w)) {
       const why = !mine ? `No weather from ${name} yet`
@@ -5389,13 +5395,20 @@ dialog:focus{outline:none}
     // Folded, just today; opened up, tomorrow, the next hours, sunset and the weekend too.
     const fold = `<button type="button" class="skyfold" data-sky-fold aria-expanded="${skyOpen}" aria-label="${skyOpen ? 'Less weather' : 'More weather'}"><span aria-hidden="true">${skyOpen ? '⌃' : '⌄'}</span></button>`;
     return `<article class="card sky${skyOpen ? ' open' : ''}">${head}${fold}
-      <div class="now">${live ? skyIcon(now.code ?? today.code, now.day === 0) : skyIcon(today.code, evening || hourNow < 6)}${live ? `<span class="temp">${deg(now.temp)}</span>` : ''}${dots}</div>
+      <div class="now">${live ? skyIcon(now.code ?? today.code, now.day === 0) : skyIcon(today.code, evening || hourNow < 6)}${live ? `<span class="nowbox"><span class="temp">${deg(now.temp)}</span><span class="is">${nowWord(now)}</span>${feelsLike(now)}</span>` : ''}${dots}</div>
       <p class="range">${dayLine}${todayTag}</p>
       ${skyOpen && tomorrow ? `<p class="tmrw">Tomorrow ${skyIcon(tomorrow.code)} ${deg(tomorrow.max)} / ${deg(tomorrow.min)}${tomorrowTag}</p>` : ''}
       ${skyOpen ? hourRow(w, alone) + extraRow(w) : ''}
       ${hours >= 2 ? `<p class="ago">${hours} hours ago</p>` : ''}
     </article>`;
   };
+  // The sky right now, in a word, so it isn't mistaken for the day's (a sunny moment on a cloudy day).
+  const nowWord = (now) => {
+    const sky = skyOf(now.code), word = sky.icon === 'sun' && now.day === 0 ? 'Clear' : sky.word;
+    return `${word} now`;
+  };
+  // How it feels, only when that's quite different from the thermometer (a humid day, a cold wind).
+  const feelsLike = (now) => (Number.isFinite(now.feels) && Math.abs(now.feels - now.temp) >= 3 ? `<span class="is">feels ${deg(now.feels)}</span>` : '');
   // Times where the forecast is from (the other one may be somewhere else).
   const placeOff = (w) => (Number.isFinite(w.off) ? w.off : -new Date().getTimezoneOffset() * 60) * 1000;
   const placeTime = (w, ms, minutes = false) => {
@@ -5414,7 +5427,10 @@ dialog:focus{outline:none}
       slots.push(best);
     }
     if (slots.length < 2) return '';
-    return `<ol class="hours">${slots.map((x, k) => `<li><span>${k ? placeTime(w, x.at) : 'Now'}</span>${skyIcon(x.code, x.day === 0)}<b>${deg(x.temp)}</b></li>`).join('')}</ol>`;
+    // A chance of rain worth knowing (30% or more) sits under that hour, in blue.
+    const wet = (x) => Number.isFinite(x.rain) && x.rain >= 30;
+    const anyWet = slots.some(wet);
+    return `<ol class="hours">${slots.map((x, k) => `<li><span>${k ? placeTime(w, x.at) : 'Now'}</span>${skyIcon(x.code, x.day === 0)}<b>${deg(x.temp)}</b>${anyWet ? `<small class="wet">${wet(x) ? `${Math.round(x.rain / 10) * 10}%` : ''}</small>` : ''}</li>`).join('')}</ol>`;
   };
   const SUNSET = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 14a5.5 5.5 0 0 1 11 0z" fill="#ffc06b"/><path d="M2.5 14.5h15M6.5 17.5h7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
   // When the sun sets (if it's still to come), and the coming weekend's skies (once it's past tomorrow).
@@ -5434,8 +5450,10 @@ dialog:focus{outline:none}
     // Apart means both forecasts are recent and their rough areas are more than a step from each other.
     const a = own && own.area, b = fresh(theirs) && theirs.area;
     const apart = Boolean(fresh(own) && a && b && (Math.abs(a.lat - b.lat) > 0.5 || Math.abs(a.lon - b.lon) > 0.5));
-    if (!apart && !fresh(own) && fresh(theirs)) skiesBox.innerHTML = skyCard(other, theirs, false, true, true);
-    else skiesBox.innerHTML = skyCard(me || 'You', own, true, !apart && paired(), !apart) + (apart ? skyCard(other, theirs, false, false, false) : '');
+    const html = !apart && !fresh(own) && fresh(theirs) ? skyCard(other, theirs, false, true, true)
+      : skyCard(me || 'You', own, true, !apart && paired(), !apart) + (apart ? skyCard(other, theirs, false, false, false) : '');
+    // Only redrawn when something on it has changed, so a tap on it is never lost to a redraw.
+    if (html !== skiesShown) { skiesBox.innerHTML = html; skiesShown = html; }
     skiesBox.classList.toggle('one', !apart);
   };
   skiesBox?.addEventListener('click', async (e) => {
@@ -5495,7 +5513,7 @@ dialog:focus{outline:none}
     const hours = [];
     (hourly.time || []).forEach((tm, i) => {
       const at = momentOf(tm);
-      if (at >= Date.now() - 3600e3 && hours.length < 26) hours.push({ at, temp: hourly.temperature_2m?.[i] ?? null, code: hourly.weather_code?.[i] ?? null, day: hourly.is_day?.[i] ?? 1 });
+      if (at >= Date.now() - 3600e3 && hours.length < 26) hours.push({ at, temp: hourly.temperature_2m?.[i] ?? null, code: hourly.weather_code?.[i] ?? null, day: hourly.is_day?.[i] ?? 1, rain: hourly.precipitation_probability?.[i] ?? null });
     });
     const sunset = (data.daily.sunset || []).slice(0, 2).map(momentOf).filter(Number.isFinite);
     const weekend = [];
@@ -5504,7 +5522,7 @@ dialog:focus{outline:none}
       if (i && (wd === 6 || wd === 0) && weekend.length < 3) weekend.push({ date, wd, code: data.daily.weather_code[i], max: data.daily.temperature_2m_max[i], min: data.daily.temperature_2m_min[i] });
     });
     const p = place();
-    myForecast = { now: { temp: data.current.temperature_2m, code: data.current.weather_code, day: data.current.is_day }, today: day(0), tomorrow: day(1), off: data.utc_offset_seconds,
+    myForecast = { now: { temp: data.current.temperature_2m, feels: data.current.apparent_temperature, code: data.current.weather_code, day: data.current.is_day }, today: day(0), tomorrow: day(1), off: data.utc_offset_seconds,
       hours, sunset, weekend,
       area: p ? { lat: Math.round(p.lat * 2) / 2, lon: Math.round(p.lon * 2) / 2 } : null, at: Date.now() };
     saved.set('forecast', JSON.stringify(myForecast));
@@ -5776,7 +5794,8 @@ dialog:focus{outline:none}
   // Coming back to the app: trains that went stale while it was away are asked for straight away.
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') loadTrips(); });
   // Midnight moves "today" along, so the weather is drawn afresh every so often.
-  setInterval(() => { if (document.visibilityState === 'visible') renderSkies(); }, 10 * 60 * 1000);
+  // (Each minute, so the hours move along and the time where the other one is stays right.)
+  setInterval(() => { if (document.visibilityState === 'visible') renderSkies(); }, 60 * 1000);
   let weatherAt = 0;
   const checkWeather = async () => {
     if (WEATHER_KINDS.includes(weatherAsked)) { weather = { kind: weatherAsked, strength: 1 }; goalLight = targetLight(); return; }
@@ -5794,7 +5813,7 @@ dialog:focus{outline:none}
     if (!p) return;
     try {
       // Now, for the spring's own weather, and today and tomorrow for the card below it.
-      const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=weather_code,temperature_2m,is_day,wind_gusts_10m`
+      const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=weather_code,temperature_2m,apparent_temperature,is_day,wind_gusts_10m`
         + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max,sunset'
         + '&hourly=temperature_2m,apparent_temperature,precipitation_probability,uv_index,wind_gusts_10m,weather_code,is_day&timezone=auto&forecast_days=8');
       const data = await res.json(), cur = data.current, code = cur.weather_code;

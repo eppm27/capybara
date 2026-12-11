@@ -538,13 +538,13 @@ export default async function handler(req, res) {
       // For the card opened up: the next day or so hour by hour, sunset, and the weekend.
       const soon = (v) => num(v, Date.now() - 2 * 864e5, Date.now() + 9 * 864e5);
       const hours = (Array.isArray(w.hours) ? w.hours.slice(0, 26) : [])
-        .map((h) => ({ at: soon(h?.at), temp: num(h?.temp, -60, 60), code: num(h?.code, 0, 99), day: num(h?.day, 0, 1) }))
+        .map((h) => ({ at: soon(h?.at), temp: num(h?.temp, -60, 60), code: num(h?.code, 0, 99), day: num(h?.day, 0, 1), rain: num(h?.rain, 0, 100) }))
         .filter((h) => h.at !== null && h.temp !== null);
       const sunset = (Array.isArray(w.sunset) ? w.sunset.slice(0, 2) : []).map(soon).filter((v) => v !== null);
       const weekend = (Array.isArray(w.weekend) ? w.weekend.slice(0, 3) : [])
         .map((d) => ({ date: typeof d?.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.date) ? d.date : null, wd: num(d?.wd, 0, 6), code: num(d?.code, 0, 99), max: num(d?.max, -60, 60), min: num(d?.min, -60, 60) }))
         .filter((d) => d.date && d.wd !== null && d.code !== null && d.max !== null);
-      const sky = { now: { temp: num(w.now?.temp, -60, 60), code: num(w.now?.code, 0, 99), day: num(w.now?.day, 0, 1) }, today, tomorrow, off: num(w.off, -50400, 50400),
+      const sky = { now: { temp: num(w.now?.temp, -60, 60), feels: num(w.now?.feels, -60, 70), code: num(w.now?.code, 0, 99), day: num(w.now?.day, 0, 1) }, today, tomorrow, off: num(w.off, -50400, 50400),
         hours, sunset, weekend, area: area && area.lat !== null && area.lon !== null ? area : null, at: Date.now() };
       await redis(['SET', `weather:${who}`, JSON.stringify(sky), 'EX', WEATHER_SECONDS]);
       return reply(res, 200, { ok: true });
