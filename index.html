@@ -5713,7 +5713,7 @@ dialog:focus{outline:none}
     if (cancelled) return;
     // Sliding onto a face and letting go picks it.
     const spot = picker && done && pickAt(toViewPt(e));
-    if (spot) { choose(spot); return; }
+    if (spot) { choose(spot); pickedAt = performance.now(); return; }
     // The setup opens once the finger lifts, so the end of the hold can't land in it.
     if (done) { if (!paired()) openPair(); }
     else if (onBody) dropMandarin(clamp(x, 90, VW - 90), clamp(y, 90, 510), now());
@@ -5803,9 +5803,12 @@ dialog:focus{outline:none}
     const lp = letterAt(t);
     return Math.hypot(p.x - lp.x, p.y - lp.y) < LETTER.r;
   };
+  // A tap spent on the faces (picking one, or tapping away to close them) is only that: it doesn't
+  // carry on to the love letter, the notepad or a boat under the finger once it lifts.
+  let pickedAt = -1e9;
   pond.addEventListener('click', (e) => {
     const p = toPond(e);
-    if (picker) return;
+    if (picker || performance.now() - pickedAt < 800) return;
     if (onLetter(p, now())) openLetter();
     else if (near(p, NOTEPAD)) openBoat();
     else { const b = boatAt(p); if (b) openRead(b); }
@@ -5813,6 +5816,7 @@ dialog:focus{outline:none}
   pond.addEventListener('pointerdown', (e) => {
     const p = toPond(e), t = now();
     if (picker) {
+      pickedAt = performance.now();
       const spot = pickAt(toView(p));
       if (spot) choose(spot);
       else picker = null;
