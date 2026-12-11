@@ -3036,7 +3036,7 @@ dialog:focus{outline:none}
         try {
           if (kind === 'heart') await api('send');
           else if (kind === 'outfit') await api('outfit', { head: item.head, face: item.face, neck: item.neck, body: item.body, until: item.until, day: item.day });
-          else await api('mood', { mood: item.mood });
+          else await api('mood', { mood: item.mood, at: item.at });
           gone[kind] = item.at;
         } catch (err) {
           if (err.reason === 'offline' || err.reason === 'device') break;
@@ -3057,7 +3057,7 @@ dialog:focus{outline:none}
 
   // ---------- Moods: hold your own capybara to pick one; both phones show it ----------
   // Each has its own soft colour behind the face, so they can be told apart at a glance.
-  const MOODS = [['sleepy', '#e9e2ff'], ['happy', '#fff1b8'], ['missing', '#d9efff'], ['hungry', '#ffe2c9'], ['gym', '#d6f5e4']].map(([key, tint]) => ({ key, tint }));
+  const MOODS = [['sleepy', '#e9e2ff'], ['happy', '#fff1b8'], ['missing', '#d9efff'], ['hungry', '#ffe2c9'], ['gym', '#d6f5e4'], ['pooping', '#f3e5d3']].map(([key, tint]) => ({ key, tint }));
   // Each mood is a little capybara face, drawn in the spring's own style, about 40 across.
   const moodFace = (key, tag) => {
     const line = (w, color = '#3e2818') => { ctx.lineWidth = w; ctx.strokeStyle = color; };
@@ -3086,7 +3086,7 @@ dialog:focus{outline:none}
     ctx.fillStyle = '#c99462'; rrect(ctx, -12, -1, 24, 16, 8); ctx.fill();
     ctx.fillStyle = '#5a3a26'; rrect(ctx, -5.5, 0.2, 11, 4.4, 2.2); ctx.fill();
     // Rosy cheeks, brighter when happy or missing someone.
-    const blush = key === 'happy' ? 1 : key === 'missing' || key === 'gym' ? 0.8 : 0.5;
+    const blush = key === 'happy' || key === 'pooping' ? 1 : key === 'missing' || key === 'gym' ? 0.8 : 0.5;
     for (const sx of [-1, 1]) { ctx.fillStyle = `rgba(255,120,155,${blush})`; ellipse(ctx, sx * 10.2, -0.5, 3.6, 2.4); ctx.fill(); }
     const EY = -7.5;
     const bigEyes = (r, sparkle) => {
@@ -3169,15 +3169,32 @@ dialog:focus{outline:none}
         line(1, 'rgba(80,60,110,.4)'); rrect(ctx, sx * 6.5 - 2.6, -4.8, 5.2, 9.6, 2); ctx.stroke();
       }
       ctx.restore();
+    } else if (key === 'pooping') {
+      // Eyes squeezed shut, a small "o" of effort, a bead of sweat, and a roll of loo paper.
+      line(2.6);
+      for (const sx of [-1, 1]) { ctx.beginPath(); ctx.moveTo(sx * 9.6, EY - 2.2); ctx.lineTo(sx * 4.4, EY); ctx.lineTo(sx * 9.6, EY + 2.2); ctx.stroke(); }
+      ctx.fillStyle = '#7a3b2c'; ellipse(ctx, 0, 10.6, 2.6, 3); ctx.fill();
+      drop(-16.5, -10, 3);
+      ctx.save(); ctx.translate(15.5, -16); ctx.rotate(-0.25);
+      ctx.fillStyle = '#fff'; rrect(ctx, -6.5, -4.5, 13, 9, 3.5); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(4, 4.5); ctx.lineTo(6.5, 13); ctx.lineTo(1.5, 14); ctx.lineTo(-1, 4.5); ctx.fill();
+      line(1.1, 'rgba(120,100,140,.45)');
+      rrect(ctx, -6.5, -4.5, 13, 9, 3.5); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-1, 4.5); ctx.lineTo(1.5, 14); ctx.lineTo(6.5, 13); ctx.lineTo(4, 4.5); ctx.stroke();
+      ctx.fillStyle = '#ffffff'; ellipse(ctx, 6.5, 0, 2.6, 4.5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#d9cbb8'; ellipse(ctx, 6.5, 0, 1.1, 2); ctx.fill();
+      ctx.restore();
     }
   };
+  // Most moods last half a day; pooping is over in 15 minutes.
   const MOOD_MS = 1000 * 60 * 60 * 12;
+  const moodLasts = (key) => (key === 'pooping' ? 15 * 60e3 : MOOD_MS);
   let moods = {};
   try { moods = JSON.parse(saved.get('moods') || '{}') || {}; } catch {}
   const moodPopAt = {};
   const moodOf = (name) => {
     const m = moods[name];
-    return (m && Date.now() - m.at < MOOD_MS && MOODS.find((x) => x.key === m.mood)) || null;
+    return (m && Date.now() - m.at < moodLasts(m.mood) && MOODS.find((x) => x.key === m.mood)) || null;
   };
   const showMood = (name, m) => {
     const before = moodOf(name);
@@ -3441,6 +3458,7 @@ dialog:focus{outline:none}
       // They're on their way: the inbox says which trip.
       if (e.data && e.data.kind === 'onway' && e.data.from !== me) { lastLook = 0; checkInbox(); }
       if (e.data && e.data.kind === 'flight' && e.data.from !== me) { lastLook = 0; checkInbox(); }
+      if (e.data && e.data.kind === 'mood' && e.data.from !== me) { lastLook = 0; checkInbox(); }
     });
   }
   // Where to send notifications is checked on opening, and again on coming back to the app if it's

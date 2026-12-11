@@ -23,7 +23,11 @@ const COOL_SECONDS = 3;
 const SPIN_COOL_SECONDS = 3;
 // A mood lasts half a day unless it's changed or cleared.
 const MOOD_SECONDS = 60 * 60 * 12;
-const MOODS = ['sleepy', 'happy', 'missing', 'hungry', 'gym'];
+const MOODS = ['sleepy', 'happy', 'missing', 'hungry', 'gym', 'pooping'];
+// Pooping is over in a few minutes, and it's the one mood that's also sent as a notification, at most
+// once every 10 minutes, and not if it was picked with no signal and only arrives long after.
+const POOP_SECONDS = 60 * 15;
+const POOP_COOL_SECONDS = 60 * 10;
 // What each one can wear from their own wardrobe: one thing on the head, one on the face, one at the
 // neck, and one outfit (pyjamas or wedding clothes).
 const WARDROBES = {
@@ -773,7 +777,13 @@ export default async function handler(req, res) {
         return reply(res, 200, { ok: true, mood: null, at });
       }
       if (!MOODS.includes(body.mood)) return reply(res, 400, { error: 'mood' });
-      await redis(['SET', `mood:${who}`, JSON.stringify({ mood: body.mood, at }), 'EX', MOOD_SECONDS]);
+      const poop = body.mood === 'pooping';
+      await redis(['SET', `mood:${who}`, JSON.stringify({ mood: body.mood, at }), 'EX', poop ? POOP_SECONDS : MOOD_SECONDS]);
+      const fresh = !Number(body.at) || at - Number(body.at) < 5 * 60e3;
+      if (poop && fresh) {
+        const [first] = await redis(['SET', `poopcool:${who}`, '1', 'NX', 'EX', POOP_COOL_SECONDS]);
+        if (first === 'OK') await notify(otherOf(who), { kind: 'mood', mood: 'pooping', from: who, at }, 'mood', req.headers.host);
+      }
       return reply(res, 200, { ok: true, mood: body.mood, at });
     }
 

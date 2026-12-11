@@ -69,7 +69,7 @@ const named = (name) => (PEOPLE.includes(name) ? name : null);
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { data = {}; }
-  const kind = ['spin', 'note', 'onway', 'flight'].includes(data.kind) ? data.kind : 'love';
+  const kind = ['spin', 'note', 'onway', 'flight', 'mood'].includes(data.kind) ? data.kind : 'love';
   const short = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
   const message = kind === 'spin'
     ? { kind, by: named(data.by), winner: named(data.winner), at: data.at }
@@ -78,6 +78,8 @@ self.addEventListener('push', (event) => {
     : kind === 'flight'
       ? { kind, from: named(data.from), event: ['added', 'off', 'late', 'landed', 'cancelled', 'diverted'].includes(data.event) ? data.event : 'added',
         number: short(data.number, 10), to: short(data.to, 30), at: Number(data.at) || null, late: Math.max(0, Math.min(1440, Number(data.late) || 0)) }
+    : kind === 'mood'
+      ? { kind, from: named(data.from), mood: data.mood === 'pooping' ? 'pooping' : null, at: data.at }
     : kind === 'note'
       ? { kind, from: named(data.from), id: typeof data.id === 'string' ? data.id.slice(0, 40) : null, at: data.at }
       : { kind, from: named(data.from), at: data.at };
@@ -107,6 +109,8 @@ self.addEventListener('push', (event) => {
     ? `The mandarin picked ${message.winner || 'one of you'} 🍊`
     : kind === 'onway'
       ? `${message.from || 'Someone'} is on the way 🚆`
+    : kind === 'mood'
+      ? `${message.from || 'Someone'}'s pooping 💩`
     : kind === 'note'
       ? `${message.from || 'Someone'} sent you a paper boat ⛵`
       : `${message.from || 'Someone'} is thinking of you 💕`;
