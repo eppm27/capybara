@@ -352,15 +352,31 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 #fly .days{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:12px 0 0}
 #fly .days button,#fly .days .other{min-height:34px;padding:0 13px;border-radius:999px;background:var(--line);color:var(--ink);box-shadow:none;font:500 14px/34px Figtree,sans-serif}
 #fly .days [aria-checked=true],#fly .days .other.on{background:var(--pink);color:var(--pink-ink);font-weight:600}
-#fly .days .other{position:relative;display:inline-block;overflow:hidden;cursor:pointer}
-#fly .days .other input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#fly .days .other[aria-expanded=true]:not(.on){box-shadow:inset 0 0 0 1.5px var(--pink)}
+/* Another day: a little calendar of our own, opening under the days. */
+#fly{max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain}
+#fly .cal{margin:10px 0 0;padding:8px 8px 6px;border-radius:20px;background:var(--bg)}
+#fly .cal:not([hidden]){animation:cal-in .22s ease-out}
+@keyframes cal-in{from{opacity:0;transform:translateY(-6px)}}
+#fly .cal .head{display:flex;align-items:center;justify-content:space-between;margin:0 0 4px}
+#fly .cal .head b{font:600 16px/1 Fredoka,Figtree,sans-serif}
+#fly .cal .head button{width:34px;min-height:34px;padding:0;background:transparent;color:var(--ink);font:600 20px/1 Figtree,sans-serif}
+#fly .cal .head button[disabled]{opacity:.2;cursor:default}
+#fly .cal .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px 0}
+#fly .cal .wd{font:600 11px/22px Figtree,sans-serif;color:var(--soft)}
+#fly .cal .d{width:36px;height:36px;min-height:0;margin:auto;padding:0;background:transparent;color:var(--ink);font:500 14px/1 Figtree,sans-serif}
+#fly .cal .d.today{box-shadow:inset 0 0 0 1.5px var(--pink)}
+#fly .cal .d.end{color:light-dark(#b07a96,#d9a8c0)}
+#fly .cal .d[aria-pressed=true]{background:var(--pink);color:var(--pink-ink);font-weight:600;box-shadow:none}
+#fly .cal .d[disabled]{opacity:.28;cursor:default}
+@media (hover:hover){#fly .cal .d:not([disabled]):not([aria-pressed=true]):hover{background:var(--line)}}
 #fly .note{min-height:1.4em;margin:10px 0 12px;font-size:14px;color:var(--soft)}
 #fly .row{display:flex;gap:10px;justify-content:center}
 #fly .later{background:transparent;color:var(--soft)}
 #fly .go{background:var(--pink);color:var(--pink-ink);min-width:110px}
 #fly .go[disabled]{opacity:.6}
 #fly.shake{animation:shake .4s}
-@media (prefers-reduced-motion:reduce){#fly .art svg,#fly.shake{animation:none}}
+@media (prefers-reduced-motion:reduce){#fly .art svg,#fly.shake,#fly .cal{animation:none}}
 #boat .later{background:transparent;color:var(--soft)}
 #boat .go,#read .go{background:var(--pink);color:var(--pink-ink);min-width:110px}
 #boat.shake{animation:shake .4s}
@@ -453,8 +469,9 @@ dialog:focus{outline:none}
     <div class="days" role="radiogroup" aria-label="Which day it leaves">
       <button type="button" role="radio" data-day="0">Today</button>
       <button type="button" role="radio" data-day="1">Tomorrow</button>
-      <label class="other"><span>Another day</span><input type="date" id="fly-date" aria-label="Another day"></label>
+      <button type="button" class="other" aria-expanded="false" aria-controls="fly-cal">Another day</button>
     </div>
+    <div class="cal" id="fly-cal" hidden></div>
     <p class="note" id="fly-note" role="status"></p>
     <div class="row">
       <button type="button" class="later" id="fly-later">Not now</button>
@@ -5904,7 +5921,8 @@ dialog:focus{outline:none}
   // Adding one: its number and the day it leaves. The server looks it up, both phones show it, and
   // the other one hears.
   const flyDialog = document.getElementById('fly'), flyForm = document.getElementById('fly-form');
-  const flyNumber = document.getElementById('fly-number'), flyDate = document.getElementById('fly-date');
+  const flyNumber = document.getElementById('fly-number');
+  const flyCal = document.getElementById('fly-cal'), flyOther = flyForm.querySelector('.other');
   const flyNote = document.getElementById('fly-note'), flyGo = document.getElementById('fly-go');
   const flyNow = document.getElementById('fly-now');
   document.getElementById('fly-art').innerHTML = PLANE_ICON;
@@ -5918,16 +5936,46 @@ dialog:focus{outline:none}
   let flyDay = localDay();
   const showFlyDay = () => {
     for (const b of flyForm.querySelectorAll('[data-day]')) b.setAttribute('aria-checked', String(localDay(Number(b.dataset.day)) === flyDay));
-    const other = ![localDay(), localDay(1)].includes(flyDay), label = flyForm.querySelector('.other');
-    label.classList.toggle('on', other);
-    label.querySelector('span').textContent = other ? new Date(`${flyDay}T12:00`).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }) : 'Another day';
+    const other = ![localDay(), localDay(1)].includes(flyDay);
+    flyOther.classList.toggle('on', other);
+    flyOther.textContent = other ? new Date(`${flyDay}T12:00`).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }) : 'Another day';
+  };
+  // The calendar: a month at a time, Monday first, from yesterday to about ten months ahead. Today has
+  // a ring, the day picked is filled in, and picking one folds it away again.
+  const keyOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  let calMonth = new Date();
+  const drawCal = () => {
+    const y = calMonth.getFullYear(), m = calMonth.getMonth();
+    const lead = (new Date(y, m, 1).getDay() + 6) % 7, count = new Date(y, m + 1, 0).getDate();
+    const lo = localDay(-1), hi = localDay(320), today = localDay();
+    const cells = [];
+    for (let i = 0; i < lead; i++) cells.push('<span></span>');
+    for (let d = 1; d <= count; d++) {
+      const at = new Date(y, m, d), k = keyOf(at), off = k < lo || k > hi, wk = at.getDay() % 6 === 0;
+      const name = at.toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' });
+      cells.push(`<button type="button" class="d${k === today ? ' today' : ''}${wk ? ' end' : ''}" data-pick="${k}" aria-label="${name}" aria-pressed="${k === flyDay}"${off ? ' disabled' : ''}>${d}</button>`);
+    }
+    const first = keyOf(new Date(y, m, 1)), last = keyOf(new Date(y, m, count));
+    flyCal.innerHTML = `<div class="head">
+        <button type="button" data-cal="-1" aria-label="Month before"${first <= lo ? ' disabled' : ''}>\u2039</button>
+        <b>${calMonth.toLocaleDateString('en-AU', { month: 'long', year: 'numeric' })}</b>
+        <button type="button" data-cal="1" aria-label="Month after"${last >= hi ? ' disabled' : ''}>\u203a</button>
+      </div>
+      <div class="grid">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((w) => `<span class="wd" aria-hidden="true">${w}</span>`).join('')}${cells.join('')}</div>`;
+  };
+  const showCal = (open) => {
+    flyCal.hidden = !open;
+    flyOther.setAttribute('aria-expanded', String(open));
+    if (!open) return;
+    const at = new Date(`${flyDay}T12:00`);
+    calMonth = new Date(at.getFullYear(), at.getMonth(), 1);
+    drawCal();
   };
   const openFly = () => {
     if (!paired()) { openPair(); return; }
     if (flyDialog.open) return;
     flyDay = localDay(); flyGo.disabled = false; flyHint();
-    flyDate.min = localDay(-1); flyDate.max = localDay(320);
-    showFlyDay();
+    showCal(false); showFlyDay();
     // Already on one: say so, as a new one takes its place.
     const f = airways[me], on = flyShowing(f);
     flyNow.hidden = !on;
@@ -5937,8 +5985,13 @@ dialog:focus{outline:none}
     // phone squash the whole page under it while the box is still settling.
     openPanel(flyDialog);
   };
-  flyForm.addEventListener('click', (e) => { const b = e.target.closest('[data-day]'); if (b) { flyDay = localDay(Number(b.dataset.day)); showFlyDay(); } });
-  flyDate.addEventListener('change', () => { if (flyDate.value) { flyDay = flyDate.value; showFlyDay(); } });
+  flyForm.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-day]'), pick = e.target.closest('[data-pick]'), step = e.target.closest('[data-cal]');
+    if (b) { flyDay = localDay(Number(b.dataset.day)); showCal(false); showFlyDay(); }
+    else if (e.target.closest('.other')) showCal(flyCal.hidden);
+    else if (step) { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + Number(step.dataset.cal), 1); drawCal(); }
+    else if (pick) { flyDay = pick.dataset.pick; showCal(false); showFlyDay(); }
+  });
   document.getElementById('fly-later').addEventListener('click', () => flyDialog.close());
   flyDialog.addEventListener('click', (e) => { if (e.target === flyDialog) flyDialog.close(); });
   flyForm.addEventListener('submit', async (e) => {
