@@ -107,8 +107,11 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
 .trips .chip{min-height:30px;padding:0 10px;background:transparent;color:var(--ink);font-size:12px;box-shadow:inset 0 0 0 1.5px var(--line)}
 .trips .chip[aria-pressed=true]{background:var(--pink);color:var(--pink-ink);box-shadow:none}
 .trips ul{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px}
-/* The trips: three show at a time, and the rest scroll inside the card, with a fade while there are more below. */
-.trips ul.list{position:relative;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y proximity;scrollbar-width:none;border-radius:16px}
+/* The trips: the same height whichever way you're going (so tapping through stations doesn't make the
+   card jump about), the rest scrolling inside it, with a fade while there are more above or below. */
+.trips ul.list,.trips p.quiet.slot{height:250px}
+.trips p.quiet.slot{margin-top:12px;display:grid;place-items:center;text-align:center}
+.trips ul.list{position:relative;align-content:start;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y proximity;scrollbar-width:none;border-radius:16px}
 .trips ul.list::-webkit-scrollbar{display:none}
 .trips ul.list > li{scroll-snap-align:start}
 .trips ul.list{--fa:0px;--fb:0px;-webkit-mask-image:linear-gradient(transparent,#000 var(--fa),#000 calc(100% - var(--fb)),transparent);mask-image:linear-gradient(transparent,#000 var(--fa),#000 calc(100% - var(--fb)),transparent)}
@@ -138,9 +141,20 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
 .trips .updated{margin-top:8px;font-size:11px;color:var(--soft)}
 .trips .ontime{color:light-dark(#2f8a5f,#8fe0b5);font-weight:600}
 .trips li.off .time{text-decoration:line-through;opacity:.55}
-.trips .omw{min-height:32px;padding:0 11px;background:var(--mint);color:var(--mint-ink);font-size:12px;white-space:nowrap}
-.trips .omw[aria-pressed=true]{background:var(--pink);color:var(--pink-ink)}
-.trips .omw:disabled{opacity:.55}
+.trips .omw{position:relative;width:38px;min-height:38px;padding:0;border-radius:50%;background:transparent;box-shadow:inset 0 0 0 1.5px var(--line);color:light-dark(var(--me-ink),var(--me));display:grid;place-items:center;transition:transform .15s ease}
+.trips .omw svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;overflow:visible}
+.trips .omw:active{transform:scale(.88)}
+.trips .omw[aria-pressed=true]{background:var(--me);box-shadow:none;color:var(--me-ink)}
+.trips .omw[aria-pressed=true] svg{fill:currentColor}
+.trips .omw:disabled{opacity:.28}
+.trips .omw[aria-pressed=true]:disabled{opacity:.7}
+/* Just picked: the heart gives a little thump, and two tiny hearts float up out of it. */
+.trips .omw.pop svg{animation:omw-thump .5s cubic-bezier(.3,1.6,.5,1)}
+.trips .omw.pop::before,.trips .omw.pop::after{content:'¶5';position:absolute;left:50%;top:2px;font-size:11px;color:var(--me);pointer-events:none;animation:omw-float .9s ease-out forwards}
+.trips .omw.pop::after{font-size:8px;animation-delay:.12s;--dx:9px}
+@keyframes omw-thump{0%{transform:scale(.6)}60%{transform:scale(1.3)}100%{transform:scale(1)}}
+@keyframes omw-float{from{opacity:1;transform:translate(-50%,0)}to{opacity:0;transform:translate(calc(-50% + var(--dx,-9px)),-22px)}}
+@media (prefers-reduced-motion:reduce){.trips .omw.pop svg,.trips .omw.pop::before,.trips .omw.pop::after{animation:none;display:none}.trips .omw.pop svg{display:block}}
 /* On my way: the trip one of you is on, with when they get in and how far along they are. */
 .onways{display:grid;gap:8px}
 .onways[hidden]{display:none}
@@ -1391,8 +1405,8 @@ dialog:focus{outline:none}
     ctx.globalAlpha = 1;
   };
 
-  // On my way, in the pond: whoever's on a train holds a little ticket saying how long until they're
-  // in, bobbing beside them on the side away from the other. When the train gets in, it pops off in a sparkle.
+  // On my way, in the pond: whoever's on a train has a little ticket saying how long until they're
+  // in, floating over them on a string like a balloon. When the train gets in, it pops off in a sparkle.
   const tickets = {};
   const ticketPath = (x0, y0, w, h, stub) => {
     const r = h * 0.2, n = h * 0.16, xs = x0 + stub, x1 = x0 + w, y1 = y0 + h;
@@ -1412,15 +1426,18 @@ dialog:focus{outline:none}
     // Already in when it's first seen (the app was opened after): nothing to pop.
     if (st.key !== key) Object.assign(st, { key, from: t, popAt: m <= 0 ? -1 : 0, burst: false });
     if (st.popAt === -1 || (st.popAt && t - st.popAt > 0.6)) return;
-    // The name tag has the room while it's up.
-    if (c.tagUntil > t && !st.popAt) return;
     const fs = Math.min(26, 11 * pondPerPx), text = m >= 60 ? clock(live.arrives) : m > 0 ? `${m} min` : 'here!';
     ctx.font = `600 ${fs.toFixed(1)}px Fredoka, Figtree, sans-serif`;
     const stub = fs * 1.55, tw = stub + ctx.measureText(text).width + fs * 1.05, th = fs * 1.75;
-    const other = capys.find((o) => o !== c), side = other && toView(other).x > toView(c).x ? -1 : 1;
-    const body = toView({ x: c.x, y: c.y });
-    const x = clamp(body.x + side * 30 * c.k, tw / 2 + 8, VW - tw / 2 - 8);
-    const y = clamp(body.y + 24 * c.k + Math.sin(t * 1.8 + c.phase) * 1.6, th / 2 + 8, VH - th / 2 - 8);
+    // Floating just over her back on a little string, whichever way she's facing (or just under,
+    // when she's up against the top of the pond). The middle of her, nose to tail, and how far she
+    // reaches up or down the screen from there.
+    const mid = toView({ x: c.x - Math.cos(c.a) * 25 * c.k, y: c.y - Math.sin(c.a) * 25 * c.k });
+    const reach = Math.hypot(70 * Math.sin(c.a), 36 * Math.cos(c.a)) * c.k;
+    const lift = reach + 9 * c.k + th / 2, bob = Math.sin(t * 1.8 + c.phase) * 1.6;
+    const up = mid.y - lift > th / 2 + 6;
+    const x = clamp(mid.x, tw / 2 + 8, VW - tw / 2 - 8);
+    const y = (up ? mid.y - lift : Math.min(mid.y + lift, VH - th / 2 - 8)) + bob;
     if (m <= 0 && !st.popAt) st.popAt = t;
     if (st.popAt && !st.burst) {
       st.burst = true;
@@ -1428,6 +1445,15 @@ dialog:focus{outline:none}
     }
     const pop = st.popAt ? (t - st.popAt) / 0.6 : 0;
     const scale = st.popAt ? 1 + pop * 0.5 : backOut(Math.min(1, (t - st.from) / 0.4));
+    // The string, from her back up to the ticket.
+    if (!st.popAt) {
+      const end = up ? y + th / 2 : y - th / 2, start = up ? mid.y - reach + 2 * c.k : mid.y + reach - 2 * c.k;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, (t - st.from) / 0.4);
+      ctx.strokeStyle = c.tagInk; ctx.lineWidth = Math.max(1, 1.2 * pondPerPx); ctx.lineCap = 'round'; ctx.setLineDash([2.5, 3]);
+      ctx.beginPath(); ctx.moveTo(mid.x, start); ctx.quadraticCurveTo(mid.x + (x - mid.x) * 0.3 + Math.sin(t * 1.4 + c.phase) * 3, (start + end) / 2, x, end); ctx.stroke();
+      ctx.restore();
+    }
     ctx.save();
     ctx.translate(x, y); ctx.rotate(Math.sin(t * 1.2 + c.phase) * 0.06); ctx.scale(scale, scale);
     ctx.globalAlpha = 1 - pop;
@@ -5330,7 +5356,7 @@ dialog:focus{outline:none}
     // (Each route's own time: a slow refresh can leave some routes as they were.)
     const old = allTrips && !quiet ? Math.floor((Date.now() - (allTrips.got?.[tripKey()] || allTrips.at)) / 60e3) : 0;
     const updated = old >= 6 ? `<p class="updated">Updated ${old < 60 ? `${old} min` : `${Math.floor(old / 60)} h`} ago</p>` : '';
-    if (quiet) list = `<p class="quiet">${quiet}</p>`;
+    if (quiet) list = `<p class="quiet${tripsOpen ? ' slot' : ''}">${quiet}</p>`;
     const gone = quiet ? [] : departed();
     const row = (j, past) => {
       const first = j.rides[0], changes = j.rides.length - 1;
@@ -5376,29 +5402,24 @@ dialog:focus{outline:none}
     if (html !== tripsShown) {
       const before = tripsBox.querySelector('ul.list');
       const was = before ? before.scrollTop : 0;
-      const atNow = !before || listFor !== tripKey() || Math.abs(was - (windowTop(before)?.offsetTop || 0)) < 6;
+      const atNow = !before || listFor !== tripKey() || Math.abs(was - nowAt(before)) < 6;
       tripsBox.innerHTML = html; tripsShown = html;
       const ul = tripsBox.querySelector('ul.list');
-      if (ul) { sizeTripList(); ul.scrollTop = atNow ? (windowTop(ul)?.offsetTop || 0) : was; listFor = tripKey(); sizeTripList(); }
+      if (ul) { ul.scrollTop = atNow ? nowAt(ul) : was; listFor = tripKey(); }
     }
     sizeTripList();
     renderOnway();
   };
-  // The three rows it shows at first: from the next to leave (or fewer ahead, with some gone before).
-  const windowTop = (ul) => {
-    const rows = [...ul.children], next = ul.querySelector('li.now')?.nextElementSibling || rows[0];
-    return rows[Math.max(0, Math.min(rows.indexOf(next), rows.length - 3))];
+  // Where "now" is: scrolled so the next to leave is at the top (or as far as it goes, near the end),
+  // with the ones gone by a scroll up.
+  const nowAt = (ul) => {
+    const next = ul.querySelector('li.now')?.nextElementSibling;
+    return next ? Math.min(next.offsetTop, ul.scrollHeight - ul.clientHeight) : 0;
   };
-  // Tall enough for three trips (however tall each is), with a fade at the top or bottom while
-  // there are more to scroll to.
+  // A fade at the top or bottom while there are more to scroll to.
   const sizeTripList = () => {
     const ul = tripsBox?.querySelector('ul.list');
     if (!ul) return;
-    const rows = [...ul.children], top = windowTop(ul), last = rows[Math.min(rows.indexOf(top) + 2, rows.length - 1)];
-    // Not measured while it can't be seen (nothing has a height then); it's sized when it shows.
-    if (!top || !last.offsetHeight) return;
-    const tall = rows.length > 3 ? `${last.offsetTop + last.offsetHeight - top.offsetTop}px` : '';
-    if (ul.style.maxHeight !== tall) ul.style.maxHeight = tall;
     ul.style.setProperty('--fa', ul.scrollTop > 4 ? '26px' : '0px');
     ul.style.setProperty('--fb', ul.scrollTop + ul.clientHeight < ul.scrollHeight - 4 ? '34px' : '0px');
   };
@@ -5412,10 +5433,17 @@ dialog:focus{outline:none}
   let omwBusy = false, omwSaid = '', onwayShown = '';
   const sameTrip = (w, j, from = trip.from, to = trip.to) => w && w.from === from && w.to === to && Math.abs(w.leaves - j.leaves) < 3 * 60e3
     && (w.lines?.[0]?.line || '') === (j.rides[0]?.line || '');
+  // A little heart in your colour: tap it to say you're on that train. While you're on one, the others'
+  // hearts rest (tap yours again, or Cancel under the trains, to pick another).
+  const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C6.6 16.6 3 13.3 3 9.4 3 6.9 5 5 7.4 5c1.9 0 3.4 1.1 4.6 2.8C13.2 6.1 14.7 5 16.6 5 19 5 21 6.9 21 9.4c0 3.9-3.6 7.2-9 11.1z"/></svg>';
+  let omwPopped = 0;
+  const onATrip = () => { const w = onways[me]; if (!w || !STATION_NAMES[w.from]) return false; const live = liveWay(w); return !live.cancelled && live.arrives > Date.now(); };
   const omwButton = (j) => {
     if (!paired() || j.cancelled || j.arrives < Date.now()) return '';
-    const on = sameTrip(onways[me], j);
-    return `<button type="button" class="omw" data-omw="${j.leaves}" aria-pressed="${on}"${omwBusy ? ' disabled' : ''}>${on ? 'On my way ✓' : 'On my way'}</button>`;
+    const on = sameTrip(onways[me], j), resting = !on && onATrip();
+    const c = capyNamed(me), colours = c ? `--me:${c.tag};--me-ink:${c.tagInk}` : '--me:var(--pink);--me-ink:var(--pink-ink)';
+    const label = on ? `On my way on the ${clock(j.leaves)} (tap to take it back)` : resting ? 'On my way: you’re already on a train' : `On my way on the ${clock(j.leaves)}`;
+    return `<button type="button" class="omw${on && omwPopped === j.leaves ? ' pop' : ''}" style="${colours}" data-omw="${j.leaves}" aria-pressed="${on}" aria-label="${label}" title="${on ? 'On my way' : resting ? 'Already on a train' : 'On my way'}"${omwBusy || resting ? ' disabled' : ''}>${HEART}</button>`;
   };
   // The trip as it's running now: the latest times for it while it's still in the list, otherwise as it was sent.
   const liveWay = (w) => {
@@ -5466,6 +5494,7 @@ dialog:focus{outline:none}
         trip: taking ? { from: trip.from, to: trip.to, leaves: j.leaves, arrives: j.arrives, lines: j.rides.map((r) => ({ line: r.line, mode: r.mode })) } : null,
       });
       onways = { ...onways, [me]: data.onway };
+      if (taking) { omwPopped = j.leaves; setTimeout(() => { if (omwPopped === j.leaves) { omwPopped = 0; renderTrips(); } }, 1000); }
     } catch (err) {
       sayOmw(err.reason === 'offline' ? 'No signal, so that didn’t send' : 'That didn’t send, try again');
     } finally { omwBusy = false; renderTrips(); }
