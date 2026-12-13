@@ -225,12 +225,18 @@ const DISH = {
     },
     // Topped with sauce, mayonnaise, seaweed flakes and bonito.
     served: () => {
-      for (const [x, y] of [[-5, -4.5], [5, -4.5], [-5, 5], [5, 5], [0, 0]]) takoyaki(x, y, 4.6, -1);
+      const balls = [[-5, -4.5], [5, -4.5], [-5, 5], [5, 5], [0, 0]];
+      for (const [x, y] of balls) takoyaki(x, y, 4.6, -1);
+      // A glaze of sauce on each ball, then mayonnaise in thin, loose drizzles across them all.
+      ctx.fillStyle = 'rgba(122,64,36,.88)';
+      for (const [x, y] of balls) { ellipse(ctx, x - 0.3, y - 0.5, 3.4, 2.8); ctx.fill(); }
       ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      ctx.strokeStyle = '#7a4024'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(-9, -6); for (let i = 1; i <= 6; i++) ctx.lineTo(-9 + i * 3, i % 2 ? 3 : -6); ctx.stroke();
-      ctx.strokeStyle = '#fffaf0'; ctx.lineWidth = 0.9;
-      ctx.beginPath(); ctx.moveTo(-8, 5); for (let i = 1; i <= 6; i++) ctx.lineTo(-8 + i * 2.8, i % 2 ? -3 : 5); ctx.stroke();
+      ctx.strokeStyle = '#fffaf0'; ctx.lineWidth = 0.65;
+      for (const k of [-5, 0, 5]) {
+        ctx.beginPath();
+        for (let x = -8.5; x <= 8.5; x += 0.5) { const y = k - x * 0.3 + Math.sin(x * 1.1 + k) * 1.1; if (x === -8.5) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+        ctx.stroke();
+      }
       ctx.fillStyle = '#6fae55'; for (const [x, y] of [[-6, 0], [2, -6], [6, 2], [-2, 6], [0, -1]]) { ellipse(ctx, x, y, 0.8, 0.8); ctx.fill(); }
       ctx.strokeStyle = '#f0c3a8'; ctx.lineWidth = 1;
       for (const [x, y] of [[-3, -7], [4, 0], [-6, 4], [3, 7]]) { ctx.beginPath(); ctx.arc(x, y, 1.6, 0.4, 2.6); ctx.stroke(); }

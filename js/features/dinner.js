@@ -94,48 +94,65 @@ const capsuleColour = (r) => CAPSULE_COLOURS[RECIPES.indexOf(r) % CAPSULE_COLOUR
 const capsule = (c, x, y, r, col, rot = 0) => {
   c.save(); c.translate(x, y); c.rotate(rot);
   c.fillStyle = col; ellipse(c, 0, 0, r, r); c.fill();
-  c.fillStyle = 'rgba(255,252,248,.68)'; c.beginPath(); c.arc(0, 0, r, 0, Math.PI); c.closePath(); c.fill();
-  c.strokeStyle = 'rgba(90,70,90,.2)'; c.lineWidth = Math.max(0.4, r * 0.09);
+  c.fillStyle = 'rgba(255,252,248,.62)'; c.beginPath(); c.arc(0, 0, r, 0, Math.PI); c.closePath(); c.fill();
+  c.strokeStyle = 'rgba(90,60,80,.22)'; c.lineWidth = Math.max(0.4, r * 0.08);
   ellipse(c, 0, 0, r, r); c.stroke();
   c.beginPath(); c.moveTo(-r, 0); c.lineTo(r, 0); c.stroke();
-  c.fillStyle = 'rgba(255,255,255,.6)'; ellipse(c, -r * 0.4, -r * 0.48, r * 0.32, r * 0.18, -0.5); c.fill();
+  c.fillStyle = 'rgba(255,255,255,.75)'; ellipse(c, -r * 0.38, -r * 0.5, r * 0.3, r * 0.16, -0.5); c.fill();
   c.restore();
 };
-// Half a capsule, for when one opens: the coloured top or the white bottom.
+// Half a capsule, for when one opens: the coloured top or the paler bottom.
 const capsuleHalf = (c, r, col, top) => {
   c.beginPath(); c.arc(0, 0, r, top ? Math.PI : 0, top ? TAU : Math.PI); c.closePath();
   c.fillStyle = col; c.fill();
-  if (!top) { c.fillStyle = 'rgba(255,252,248,.68)'; c.fill(); }
-  c.strokeStyle = 'rgba(90,70,90,.18)'; c.lineWidth = Math.max(0.5, r * 0.12); c.stroke();
+  if (!top) { c.fillStyle = 'rgba(255,252,248,.62)'; c.fill(); }
+  c.strokeStyle = 'rgba(90,60,80,.2)'; c.lineWidth = Math.max(0.5, r * 0.1); c.stroke();
 };
-// The machine itself, about its middle, 32 wide: a glass dome of capsules on a pastel blue stand with
-// a handle to turn and a chute for the capsule. `knob` turns the handle; `jiggle` shakes the capsules.
-// Piled up from the bottom, drawn back to front.
-const DOME_BALLS = [[-3, -25], [-8.5, -18.5], [0, -19], [8.5, -19.5], [-12.5, -11.5], [-4.5, -11], [4, -11.5], [12, -12], [-9, -3.5], [-0.5, -3], [8, -4]];
+// The machine, in its own units (about 44 wide and 72 tall, the dome's middle 16 above the origin): a
+// glass dome of capsules on a pink stand, a big knob to turn and a chute the capsule rolls out of.
+// `knob` turns the knob; `jiggle` shakes the capsules. Piled from the top row down, so the lower
+// ones sit in front.
+const DOME_BALLS = [[-3.5, -28], [4.5, -27.5], [-9, -20.5], [0, -21], [9, -20], [-12.5, -12.5], [-4, -13], [4.5, -12.5], [13, -12], [-9.5, -4.5], [-0.5, -4], [8.5, -4.5]];
+const CHUTE = { x: 7, y: 18 };
 const machine = (c, knob = 0, jiggle = 0, t = 0) => {
-  c.fillStyle = '#8ea8e3'; rrect(c, -16, 2, 32, 26, 6); c.fill();
-  c.fillStyle = '#aec3f2'; rrect(c, -16, 0, 32, 25, 6); c.fill();
-  c.fillStyle = 'rgba(255,255,255,.3)'; rrect(c, -13, 3, 26, 4, 2); c.fill();
-  c.save(); ellipse(c, 0, -12, 16, 16); c.clip();
-  c.fillStyle = 'rgba(232,244,255,.95)'; c.fillRect(-17, -29, 34, 34);
+  // A soft shadow, and little feet.
+  c.fillStyle = 'rgba(30,15,30,.22)'; ellipse(c, 0, 33.5, 21, 2.6); c.fill();
+  c.fillStyle = '#e48aad'; rrect(c, -16, 29, 6, 4, 2); c.fill(); rrect(c, 10, 29, 6, 4, 2); c.fill();
+  // The stand: pink, a shade deeper at the bottom, with a shine along the top.
+  c.fillStyle = '#ec97b8'; rrect(c, -19, 3, 38, 28, 8); c.fill();
+  c.fillStyle = '#f6b3cb'; rrect(c, -19, 3, 38, 25, 8); c.fill();
+  c.fillStyle = 'rgba(255,255,255,.35)'; rrect(c, -15, 5, 30, 2.4, 1.2); c.fill();
+  // Its cream front, with the knob, the chute and a heart over the coin slot.
+  c.fillStyle = '#fff6f1'; rrect(c, -14.5, 8.5, 29, 18, 6); c.fill();
+  c.save(); c.translate(-5.5, 17.5);
+  c.fillStyle = 'rgba(160,80,110,.22)'; ellipse(c, 0, 0.9, 5.6, 5.6); c.fill();
+  c.fillStyle = '#ffffff'; ellipse(c, 0, 0, 5.6, 5.6); c.fill();
+  c.strokeStyle = '#f3c1d3'; c.lineWidth = 0.8; ellipse(c, 0, 0, 5.6, 5.6); c.stroke();
+  c.rotate(knob);
+  c.fillStyle = '#ec97b8'; rrect(c, -4.4, -1.4, 8.8, 2.8, 1.4); c.fill();
+  c.fillStyle = '#fff6f1'; ellipse(c, 0, 0, 1.2, 1.2); c.fill();
+  c.restore();
+  c.fillStyle = '#5e3f58'; rrect(c, CHUTE.x - 4.5, 15, 9, 8, 3.2); c.fill();
+  c.fillStyle = 'rgba(255,255,255,.18)'; rrect(c, CHUTE.x - 3.5, 15.6, 7, 2, 1); c.fill();
+  c.fillStyle = '#ff8fb1'; heartPath(c, CHUTE.x, 11.6, 2.3); c.fill();
+  // The collar the dome sits in.
+  c.fillStyle = '#ec97b8'; rrect(c, -17, -1.5, 34, 6, 3); c.fill();
+  c.fillStyle = 'rgba(255,255,255,.3)'; rrect(c, -14, -0.8, 28, 1.6, 0.8); c.fill();
+  // The glass dome and what's inside it.
+  c.save(); ellipse(c, 0, -16, 18, 18); c.clip();
+  c.fillStyle = 'rgba(232,242,255,.94)'; c.fillRect(-19, -35, 38, 36);
   DOME_BALLS.forEach(([x, y], i) => {
     const j = jiggle ? Math.sin(t * 24 + i * 1.9) * jiggle : 0;
-    capsule(c, x + j * 0.6, y + j, 4.3, CAPSULE_COLOURS[(i * 2) % CAPSULE_COLOURS.length], (i % 3 - 1) * 0.5 + j * 0.2);
+    capsule(c, x + j * 0.6, y + j, 5, CAPSULE_COLOURS[(i * 3) % CAPSULE_COLOURS.length], (i % 3 - 1) * 0.55 + j * 0.2);
   });
   c.restore();
-  c.strokeStyle = 'rgba(160,185,235,.8)'; c.lineWidth = 1.2; ellipse(c, 0, -12, 16, 16); c.stroke();
-  c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 1.6; c.lineCap = 'round';
-  c.beginPath(); c.arc(0, -12, 12.5, Math.PI * 1.1, Math.PI * 1.4); c.stroke();
-  c.fillStyle = '#f7a8c4'; rrect(c, -15, -2, 30, 5, 2.5); c.fill();
-  c.fillStyle = '#f7a8c4'; rrect(c, -5, -30.5, 10, 4, 2); c.fill();
-  // The handle, turned by `knob`.
-  c.save(); c.translate(-6, 12); c.rotate(knob);
-  c.fillStyle = '#ffffff'; ellipse(c, 0, 0, 6, 6); c.fill();
-  c.fillStyle = '#f7a8c4'; rrect(c, -5.5, -1.6, 11, 3.2, 1.6); c.fill();
-  c.restore();
-  // The chute, and a heart over the coin slot.
-  c.fillStyle = '#6f86c9'; rrect(c, 3, 14, 10, 8, 3.5); c.fill();
-  c.fillStyle = '#ff8fb1'; heartPath(c, 8, 9.5, 3.2); c.fill();
+  c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 1.4; ellipse(c, 0, -16, 18, 18); c.stroke();
+  c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = 2; c.lineCap = 'round';
+  c.beginPath(); c.arc(0, -16, 14, Math.PI * 1.08, Math.PI * 1.38); c.stroke();
+  c.fillStyle = 'rgba(255,255,255,.7)'; ellipse(c, 9.5, -26, 1.4, 1.4); c.fill();
+  // A little cap on top.
+  c.fillStyle = '#ec97b8'; rrect(c, -5.5, -36.5, 11, 4.5, 2.2); c.fill();
+  c.fillStyle = '#f6b3cb'; ellipse(c, 0, -37, 2.6, 1.8); c.fill();
 };
 // The box that opens from the machine: first the machine, then the recipe that came out.
 const gachaDialog = document.getElementById('gacha');
@@ -146,7 +163,7 @@ const gDish = document.getElementById('gacha-dish'), gBy = document.getElementBy
 const gName = document.getElementById('gacha-name'), gMeta = document.getElementById('gacha-meta');
 const gNeed = document.getElementById('gacha-need'), gSteps = document.getElementById('gacha-steps');
 const gBack = document.getElementById('gacha-back'), gGo = document.getElementById('gacha-go');
-const gCardNote = document.getElementById('gacha-card-note');
+const gCardNote = document.getElementById('gacha-card-note'), gNeedN = document.getElementById('gacha-need-n');
 // What's left out stays left out on this phone.
 const gOut = new Set((() => { try { return JSON.parse(saved.get('gachaOut')) || []; } catch { return []; } })());
 const inMachine = () => RECIPES.filter((r) => !r.tags.some((tag) => gOut.has(tag)));
@@ -157,9 +174,12 @@ let gLoop = 0, gShown = null;
 const madeCount = () => Object.values(gacha.made).filter((m) => m && m.n > 0).length;
 const gCount = () => {
   const n = inMachine().length, made = madeCount();
-  if (gState.phase === 'wait') { gNote.textContent = 'Tap the capsule'; return; }
-  gNote.textContent = !n ? 'Nothing left in the machine' : `${n} ${n === 1 ? 'dish' : 'dishes'} in the machine${made ? ` · ${made} made together` : ''}`;
-  gTurn.disabled = !n || (gState.phase !== 'rest' && gState.phase !== 'wait');
+  const busy = gState.phase !== 'rest';
+  gTags.classList.toggle('busy', busy);
+  gTurn.classList.toggle('ready', gState.phase === 'wait');
+  if (busy) { gNote.textContent = gState.phase === 'wait' ? 'Something for two' : '\u00a0'; gTurn.disabled = gState.phase !== 'wait'; return; }
+  gNote.textContent = !n ? 'Everything’s left out' : `${n} ${n === 1 ? 'dish' : 'dishes'} inside${made ? ` · ${made} made together` : ''}`;
+  gTurn.disabled = !n;
 };
 const renderGachaTags = () => {
   gTags.replaceChildren(...GACHA_TAGS.map(([tag, label]) => {
@@ -191,40 +211,51 @@ const bounce = (u) => {
   const k = (u - 0.6) / 0.4;
   return 1 - Math.sin(k * Math.PI) * 0.18 * (1 - k);
 };
+// Where the capsule rests once it's out: rolled a little way out to the side of the stand.
+const REST = { x: 25, y: 27, r: 7 };
 const drawGachaBox = (t) => {
-  const c = sizeBox(gBox, 200, 226), u = t - gState.start, ph = gState.phase;
-  c.translate(100, 102); c.scale(2.9, 2.9);
+  const c = sizeBox(gBox, 240, 236), u = t - gState.start, ph = gState.phase;
+  c.translate(120, 118); c.scale(3, 3);
   const k = ph === 'turn' ? Math.min(1, u / gTurnFor) : 0;
   machine(c, ph === 'turn' ? (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2) * TAU : 0, ph === 'turn' ? 1.3 * Math.sin(k * Math.PI) : 0, t);
   const col = gState.recipe ? capsuleColour(gState.recipe) : CAPSULE_COLOURS[0];
+  const shadow = (x, r) => { c.fillStyle = 'rgba(30,15,30,.22)'; ellipse(c, x, REST.y + REST.r - 0.6, r, r * 0.22); c.fill(); };
   if (ph === 'drop') {
-    const d = Math.min(1, u / gDropFor), b = bounce(d);
-    capsule(c, 8 - 8 * d, 18 + 14 * b, 4.4 + 3.4 * easeOut(d), col, -0.3 + d * 1.2);
+    // Out of the chute, down, and a little roll to the side.
+    const d = Math.min(1, u / gDropFor), b = bounce(d), e = easeOut(d);
+    const x = CHUTE.x + (REST.x - CHUTE.x) * e, y = CHUTE.y + (REST.y - CHUTE.y) * b, r = 3.5 + (REST.r - 3.5) * e;
+    shadow(x, r * e);
+    capsule(c, x, y, r, col, -0.4 + e * 2.2);
   } else if (ph === 'wait') {
-    capsule(c, 0, 32, 7.8, col, 0.9 + Math.sin(t * 3) * 0.12);
+    const w = Math.sin(t * 3.2) * 0.12;
+    shadow(REST.x, REST.r);
+    capsule(c, REST.x, REST.y, REST.r, col, 1.8 + w);
   } else if (ph === 'open') {
     const o = Math.min(1, u / gOpenFor), e = easeOut(o);
     c.globalAlpha = 1 - o;
-    c.save(); c.translate(-e * 7, 32 - e * 10); c.rotate(0.9 - e * 0.9); capsuleHalf(c, 7.8, col, true); c.restore();
-    c.save(); c.translate(e * 6, 32 + e * 3); c.rotate(0.9 + e * 0.6); capsuleHalf(c, 7.8, col, false); c.restore();
-    c.globalAlpha = 1 - o * 0.6;
-    c.fillStyle = '#ffd36e';
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * TAU, r = 4 + e * 14;
+    c.save(); c.translate(REST.x - e * 6, REST.y - e * 9); c.rotate(-e * 0.9); capsuleHalf(c, REST.r, col, true); c.restore();
+    c.save(); c.translate(REST.x + e * 5, REST.y + e * 2); c.rotate(e * 0.6); capsuleHalf(c, REST.r, col, false); c.restore();
+    c.globalAlpha = 1 - o * 0.7;
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * TAU, r = 5 + e * 13, s = 1.4 * (1 - o) + 0.5;
+      const sx = REST.x + Math.cos(a) * r, sy = REST.y + Math.sin(a) * r;
+      c.fillStyle = i % 2 ? '#ffd36e' : col;
       c.beginPath();
-      const sx = Math.cos(a) * r, sy = 32 + Math.sin(a) * r, s = 1.6 * (1 - o) + 0.6;
-      c.moveTo(sx, sy - s * 1.6); c.lineTo(sx + s * 0.5, sy - s * 0.5); c.lineTo(sx + s * 1.6, sy); c.lineTo(sx + s * 0.5, sy + s * 0.5);
-      c.lineTo(sx, sy + s * 1.6); c.lineTo(sx - s * 0.5, sy + s * 0.5); c.lineTo(sx - s * 1.6, sy); c.lineTo(sx - s * 0.5, sy - s * 0.5); c.closePath(); c.fill();
+      c.moveTo(sx, sy - s * 1.6); c.lineTo(sx + s * 0.45, sy - s * 0.45); c.lineTo(sx + s * 1.6, sy); c.lineTo(sx + s * 0.45, sy + s * 0.45);
+      c.lineTo(sx, sy + s * 1.6); c.lineTo(sx - s * 0.45, sy + s * 0.45); c.lineTo(sx - s * 1.6, sy); c.lineTo(sx - s * 0.45, sy - s * 0.45); c.closePath(); c.fill();
     }
     c.globalAlpha = 1;
   }
 };
 // The dish, drawn the way the corner serves it, on a big plate in front of its capsule's colour.
 const drawDishBox = (r, t) => {
-  const c = sizeBox(gDish, 132, 132);
-  c.translate(66, 66);
-  c.globalAlpha = 0.8; c.fillStyle = capsuleColour(r); ellipse(c, 0, 0, 64, 64); c.fill(); c.globalAlpha = 1;
-  c.scale(3.4, 3.4);
+  const c = sizeBox(gDish, 116, 116);
+  c.translate(58, 58);
+  // A soft glow of the capsule's colour around the plate.
+  const glow = c.createRadialGradient(0, 0, 40, 0, 0, 58);
+  glow.addColorStop(0, `${capsuleColour(r)}aa`); glow.addColorStop(1, `${capsuleColour(r)}00`);
+  c.fillStyle = glow; ellipse(c, 0, 0, 58, 58); c.fill();
+  c.scale(2.9, 2.9);
   c.fillStyle = 'rgba(120,90,80,.12)'; ellipse(c, 0.8, 1.4, 16.5, 16.5); c.fill();
   c.fillStyle = '#ffffff'; ellipse(c, 0, 0, 16.5, 16.5); c.fill();
   c.strokeStyle = 'rgba(160,120,100,.25)'; c.lineWidth = 0.6; ellipse(c, 0, 0, 13.5, 13.5); c.stroke();
@@ -238,7 +269,7 @@ const gachaFrame = () => {
   if (!gSpin.hidden) {
     const u = t - gState.start;
     if (gState.phase === 'turn' && u >= gTurnFor) { gState.phase = 'drop'; gState.start = t; }
-    else if (gState.phase === 'drop' && u >= gDropFor) { gState.phase = 'wait'; gState.start = t; gTurn.textContent = 'Open it'; gCount(); gTurn.disabled = false; }
+    else if (gState.phase === 'drop' && u >= gDropFor) { gState.phase = 'wait'; gState.start = t; gTurn.textContent = 'Open it'; gCount(); }
     else if (gState.phase === 'open' && u >= gOpenFor) { showRecipe(gState.recipe); }
     drawGachaBox(t);
   }
@@ -256,7 +287,7 @@ const showMachine = () => {
 };
 // Turn the handle (or, once a capsule is out, open it).
 const turnGacha = () => {
-  if (gState.phase === 'wait') { gState.phase = 'open'; gState.start = now(); gTurn.disabled = true; if (reduce) showRecipe(gState.recipe); return; }
+  if (gState.phase === 'wait') { gState.phase = 'open'; gState.start = now(); gCount(); if (reduce) showRecipe(gState.recipe); return; }
   if (gState.phase !== 'rest') return;
   const left = inMachine();
   if (!left.length) return;
@@ -271,6 +302,19 @@ const turnGacha = () => {
 gTurn.addEventListener('click', turnGacha);
 gBox.addEventListener('click', turnGacha);
 const li = (text) => { const el = document.createElement('li'); el.textContent = text; return el; };
+// Each thing you'll need can be ticked off while you gather it (just on this phone, for now).
+const needLi = (text) => {
+  const el = document.createElement('li'), b = document.createElement('button'), label = document.createElement('span');
+  b.type = 'button'; b.setAttribute('aria-pressed', 'false');
+  label.textContent = text;
+  b.append(document.createElement('i'), label);
+  el.append(b);
+  return el;
+};
+gNeed.addEventListener('click', (e) => {
+  const b = e.target.closest('button[aria-pressed]');
+  if (b) b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
+});
 const renderRecipeRow = () => {
   const r = gShown;
   if (!r) return;
@@ -278,7 +322,8 @@ const renderRecipeRow = () => {
   gBy.hidden = !picked;
   gBy.textContent = !picked ? '' : pick.by === me ? 'You picked this' : `${pick.by} picked this`;
   const n = (gacha.made[r.key] && gacha.made[r.key].n) || 0;
-  gMeta.textContent = [r.time || `${r.mins} min`, 'serves 2', n ? (n === 1 ? 'made together once' : `made together ${n} times`) : ''].filter(Boolean).join(' · ');
+  gMeta.replaceChildren(...[r.time || `${r.mins} min`, 'Serves 2', n ? (n === 1 ? 'Made together once' : `Made together ${n} times`) : '']
+    .filter(Boolean).map((text) => { const el = document.createElement('span'); el.textContent = text; return el; }));
   gBack.textContent = picked ? 'Pick another' : 'Again';
   gGo.textContent = picked ? 'We made it!' : 'Let’s cook this';
 };
@@ -287,7 +332,9 @@ const showRecipe = (r) => {
   gState.phase = 'rest';
   gSpin.hidden = true; gCard.hidden = false;
   gName.textContent = r.name;
-  gNeed.replaceChildren(...r.need.map(li));
+  gCard.style.setProperty('--cap', capsuleColour(r));
+  gNeedN.textContent = `${r.need.length} things`;
+  gNeed.replaceChildren(...r.need.map(needLi));
   gSteps.replaceChildren(...r.steps.map(li));
   gCardNote.textContent = '';
   gGo.disabled = false;
@@ -353,7 +400,7 @@ const renderDinner = () => {
         </button></article>`
     : `<article class="card brief dinner"><div class="strip">
           <i class="dot cap"></i><span class="title">Dinner</span><span class="detail">What are we having?</span>
-          <button type="button" class="go" data-dinner="in">Cook in</button>
+          <button type="button" class="go" data-dinner="in">Pick</button>
         </div></article>`;
   if (html === dinnerShown) return;
   dinnerShown = html; dinnerBox.innerHTML = html; dinnerBox.hidden = !html;

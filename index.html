@@ -115,7 +115,7 @@
 <dialog id="gacha" class="box" aria-labelledby="gacha-title" tabindex="-1">
   <div id="gacha-spin">
     <h2 id="gacha-title">What are we cooking?</h2>
-    <p class="sub">Tap any you’d rather leave out</p>
+    <p class="sub">Tap to leave any out</p>
     <div class="tags" id="gacha-tags"></div>
     <canvas class="machine" id="gacha-machine" role="img" aria-label="The capsule machine"></canvas>
     <p class="note" id="gacha-note" role="status"></p>
@@ -128,11 +128,11 @@
     <canvas class="dish" id="gacha-dish" aria-hidden="true"></canvas>
     <p class="by" id="gacha-by" hidden></p>
     <h2 id="gacha-name"></h2>
-    <p class="meta" id="gacha-meta"></p>
-    <h3>You’ll need</h3>
-    <ul id="gacha-need"></ul>
+    <div class="meta" id="gacha-meta"></div>
+    <h3>You’ll need <small id="gacha-need-n"></small></h3>
+    <ul class="need" id="gacha-need"></ul>
     <h3>Steps</h3>
-    <ol id="gacha-steps"></ol>
+    <ol class="steps" id="gacha-steps"></ol>
     <div class="row">
       <p class="note" id="gacha-card-note" role="status"></p>
       <button type="button" class="later" id="gacha-back">Again</button>
