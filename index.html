@@ -205,6 +205,16 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
 .onways,.flights{display:grid;gap:8px}
 .flights[hidden]{display:none}
 .onways[hidden]{display:none}
+/* Dinner: one line, with what's been picked (tap for the recipe), or a button to pick something. */
+.dinners[hidden]{display:none}
+.below .card.dinner{padding:8px 8px 8px 14px;border-radius:20px}
+.dinner .strip{display:flex;align-items:center;gap:7px;width:100%;min-height:36px;padding:0;border-radius:0;background:none;box-shadow:none;color:var(--ink);font:500 13px/1.25 Figtree,sans-serif;text-align:left}
+.dinner .cap{flex:none;width:13px;height:13px;border-radius:50%;--cap:var(--pink);background:linear-gradient(var(--cap) 50%,color-mix(in srgb,var(--cap) 32%,#fffcf8) 50%);box-shadow:inset 0 0 0 1px rgba(90,70,90,.18)}
+.dinner .what{font:600 14px/1 Fredoka,Figtree,sans-serif;white-space:nowrap}
+.dinner .dish{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--soft)}
+.dinner .dish b{font-weight:600;color:var(--ink)}
+.dinner .more{margin-left:auto;padding:0 6px;font:600 18px/1 Figtree,sans-serif;color:var(--soft)}
+.dinner .go{flex:none;margin-left:auto;min-height:34px;padding:0 15px;background:var(--pink);color:var(--pink-ink);font:600 13.5px/34px Figtree,sans-serif}
 /* On my way: one line (who, which train, where and when, how long), with a thin bar filling up as the
    trip goes. Tapped, it shows the rest, and Cancel for your own. */
 .below .card.onway{padding:10px 14px 11px;border-radius:20px}
@@ -451,17 +461,18 @@ dialog:focus{outline:none}
 <div class="wrap">
   <div class="pond" id="pond">
     <canvas id="water" aria-hidden="true"></canvas>
-    <canvas id="scene" role="img" aria-label="Jonny and Ellis soaking in a hot spring. Tap the water to drop a mandarin, the basket to tidy them away, the nap mat, cooking pot, little gym or game cushion around the edge, the sign counting your days together, or the letter on the lily pad. Hold the other one's capybara to send them a heart on their phone. Tap the mandarin on the lily pad near the bottom and it spins to pick one of you. Hold your own capybara to pick a mood the other phone sees. Late at night with both of you here, they curl up on the nap mat among fireflies. Tap the paper boat on the rocks at the top to send a note; notes from the other one float in as paper boats to tap and read. The wardrobe on the left dresses your capybara up, the suitcase on the rocks at the top is for saying you're on a flight, and the capsule machine on the right picks something to cook together, with the recipe. When the other one opens the spring, their capybara gives a splash. Rain and snow follow the real weather, and birthdays and the anniversary each month bring party hats, confetti and a cake"></canvas>
+    <canvas id="scene" role="img" aria-label="Jonny and Ellis soaking in a hot spring. Tap the water to drop a mandarin, the basket to tidy them away, the nap mat, cooking pot, little gym or game cushion around the edge, the sign counting your days together, or the letter on the lily pad. Hold the other one's capybara to send them a heart on their phone. Tap the mandarin on the lily pad near the bottom and it spins to pick one of you. Hold your own capybara to pick a mood the other phone sees. Late at night with both of you here, they curl up on the nap mat among fireflies. Tap the paper boat on the rocks at the top to send a note; notes from the other one float in as paper boats to tap and read. The wardrobe on the left dresses your capybara up, and the suitcase on the rocks at the top is for saying you're on a flight. When the other one opens the spring, their capybara gives a splash. Rain and snow follow the real weather, and birthdays and the anniversary each month bring party hats, confetti and a cake"></canvas>
     <svg class="grain" aria-hidden="true"><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" seed="3"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#grain)"/></svg>
   </div>
 </div>
 
 <!-- Below the spring on an upright phone: the weather where you are, and trains between your places. -->
-<section class="below" aria-label="Weather and transport">
+<section class="below" aria-label="Weather, transport and dinner">
   <div class="skies" id="skies"></div>
   <div class="flights" id="flights" hidden></div>
   <div class="card trips" id="trips"></div>
   <div class="onways" id="onway" hidden></div>
+  <div class="dinners" id="dinner" hidden></div>
 </section>
 
 <dialog id="letter" aria-label="Love letter" tabindex="-1">
@@ -2807,7 +2818,6 @@ dialog:focus{outline:none}
     drawNotepad(t);
     drawWardrobe(t);
     drawSuitcase(t);
-    drawGacha(t);
     drawBunting(t);
     drawClouds();
     drawMist(t);
@@ -5328,12 +5338,11 @@ dialog:focus{outline:none}
     ctx.restore();
   };
 
-  // ---------- The capsule machine: on the rocks on the right, it picks what the two cook together ----------
+  // ---------- Dinner: a capsule machine, opened from the Dinner card under the spring ----------
   // Leave out what you don't feel like, turn the handle, and open the capsule that drops out: a recipe
-  // for two. Picking it tells the other phone what's for dinner, the capybaras cook it in the corner,
-  // and once it's made it's counted as made together. `look` is which of the corner's dishes it's
-  // drawn as; anything over 45 minutes (or left overnight) is `slow`.
-  const GACHA = onLayout({ x: 858, y: 178, hit: 46 });
+  // for two. Picking it tells the other phone what's for dinner, the card shows it on both, the
+  // capybaras cook it in the corner, and once it's made it's counted as made together. `look` is which
+  // of the corner's dishes it's drawn as; anything over 45 minutes (or left overnight) is `slow`.
   const CAPSULE_COLOURS = ['#f7a8c4', '#ffd36e', '#9fd8cb', '#c9b2f5', '#ffb38a'];
   const GACHA_TAGS = [['noodles', 'Noodles'], ['rice', 'Rice'], ['soup', 'Soupy'], ['bites', 'Little bites'], ['slow', 'Takes a while']];
   const RECIPES = [
@@ -5468,22 +5477,6 @@ dialog:focus{outline:none}
     c.fillStyle = '#6f86c9'; rrect(c, 3, 14, 10, 8, 3.5); c.fill();
     c.fillStyle = '#ff8fb1'; heartPath(c, 8, 9.5, 3.2); c.fill();
   };
-  // On the rocks. While a recipe is picked, its capsule waits in the chute with a little twinkle.
-  const drawGacha = (t) => {
-    const { x, y } = GACHA;
-    softShadow(x + 6, y + 12, 30, 40, 0.6);
-    ctx.save();
-    ctx.translate(x, y); ctx.scale(1.25, 1.25);
-    machine(ctx, 0, 0, t);
-    const r = gacha.pick && recipeOf(gacha.pick.recipe);
-    if (r) {
-      capsule(ctx, 8, 19.5 + Math.sin(t * 2.4) * 0.5, 4.4, capsuleColour(r), -0.3);
-      const tw = (Math.sin(t * 2.2) + 1) / 2;
-      ctx.globalAlpha = tw; ctx.fillStyle = '#fff'; starPath(15, 13, 2.6 + tw); ctx.fill(); ctx.globalAlpha = 1;
-    }
-    ctx.restore();
-  };
-
   // The box that opens from the machine: first the machine, then the recipe that came out.
   const gachaDialog = document.getElementById('gacha');
   const gSpin = document.getElementById('gacha-spin'), gCard = document.getElementById('gacha-card');
@@ -5656,7 +5649,7 @@ dialog:focus{outline:none}
         const t = now();
         for (let i = 0; i < 10; i++) {
           const a = (i / 10) * TAU, v = rand(70, 120);
-          sparkles.push({ ...viewAt(GACHA, 0, 0), vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0 });
+          sparkles.push({ ...viewAt(POT, 0, 0), vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0 });
         }
         for (const c of capys) c.happy = 1;
         if (reduce) draw(t);
@@ -5680,10 +5673,33 @@ dialog:focus{outline:none}
     openPanel(gachaDialog);
     runGacha();
   };
-  // What the server says: the pick, if there is one, and what's been made.
+  // The Dinner card: what's been picked, on both phones, or a way to pick something.
+  const dinnerBox = document.getElementById('dinner');
+  let dinnerShown = null;
+  const renderDinner = () => {
+    const r = gacha.pick && recipeOf(gacha.pick.recipe);
+    const by = r ? (gacha.pick.by === me ? 'You picked' : `${esc(gacha.pick.by)} picked`) : '';
+    const html = !paired() ? '' : r
+      ? `<article class="card dinner"><button type="button" class="strip" data-dinner="pick">
+          <i class="cap" style="--cap:${capsuleColour(r)}"></i><span class="what">Dinner</span>
+          <span class="dish"><b>${esc(r.name)}</b> · ${by}</span><span class="more" aria-hidden="true">›</span>
+        </button></article>`
+      : `<article class="card dinner"><div class="strip">
+          <i class="cap"></i><span class="what">Dinner</span><span class="dish">What are we having?</span>
+          <button type="button" class="go" data-dinner="in">Cook in</button>
+        </div></article>`;
+    if (html === dinnerShown) return;
+    dinnerShown = html; dinnerBox.innerHTML = html; dinnerBox.hidden = !html;
+  };
+  dinnerBox.addEventListener('click', (e) => { if (e.target.closest('[data-dinner]')) openGacha(); });
+  // What the server says: the pick, if there is one, and what's been made. While something's picked,
+  // it's what's in the pot.
   takeGacha = (g) => {
     if (!g || typeof g !== 'object') return;
     gacha = { pick: g.pick && recipeOf(g.pick.recipe) ? g.pick : null, made: g.made && typeof g.made === 'object' ? g.made : {} };
+    const picked = gacha.pick && recipeOf(gacha.pick.recipe);
+    if (picked && DISH[picked.look] && activity !== 'cook') dish = picked.look;
+    renderDinner();
     if (gachaDialog.open && !gCard.hidden) renderRecipeRow();
     if (gachaDialog.open && !gSpin.hidden) gCount();
   };
@@ -6594,6 +6610,7 @@ dialog:focus{outline:none}
     const other = me === 'Jonny' ? 'Ellis' : me === 'Ellis' ? 'Jonny' : null;
     const showing = (w) => w && STATION_NAMES[w.from] && STATION_NAMES[w.to] && liveWay(w).arrives + ONWAY_AFTER > Date.now();
     renderFlights();
+    renderDinner();
     const html = !paired() ? '' : [
       other && showing(onways[other]) ? wayCard(other, onways[other], false) : '',
       showing(onways[me]) ? wayCard(me, onways[me], true) : '',
@@ -6925,7 +6942,6 @@ dialog:focus{outline:none}
     if (onLetter(p, now())) openLetter();
     else if (near(p, NOTEPAD)) openBoat();
     else if (near(p, SUITCASE)) openFly();
-    else if (near(p, GACHA)) openGacha();
     else if (near(p, WARDROBE)) { if (paired()) openWear(); else openPair(); }
     else { const b = boatAt(p); if (b) openRead(b); }
   });
@@ -6939,7 +6955,7 @@ dialog:focus{outline:none}
       if (reduce) draw(t);
       return;
     }
-    if (near(p, WARDROBE) || near(p, SUITCASE) || near(p, GACHA)) return;
+    if (near(p, WARDROBE) || near(p, SUITCASE)) return;
     if (party && cakeAt(p, t)) { blowCandles(t); return; }
     if (onLetter(p, t)) return;
     if (near(p, NOTEPAD) || boatAt(p)) return;
