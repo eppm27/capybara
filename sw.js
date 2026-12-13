@@ -69,7 +69,7 @@ const named = (name) => (PEOPLE.includes(name) ? name : null);
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { data = {}; }
-  const kind = ['spin', 'note', 'onway', 'flight', 'mood'].includes(data.kind) ? data.kind : 'love';
+  const kind = ['spin', 'note', 'onway', 'flight', 'mood', 'gacha'].includes(data.kind) ? data.kind : 'love';
   const short = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
   const message = kind === 'spin'
     ? { kind, by: named(data.by), winner: named(data.winner), at: data.at }
@@ -80,6 +80,8 @@ self.addEventListener('push', (event) => {
         number: short(data.number, 10), to: short(data.to, 30), at: Number(data.at) || null, late: Math.max(0, Math.min(1440, Number(data.late) || 0)) }
     : kind === 'mood'
       ? { kind, from: named(data.from), mood: data.mood === 'pooping' ? 'pooping' : null, at: data.at }
+    : kind === 'gacha'
+      ? { kind, from: named(data.from), recipe: short(data.recipe, 30), name: short(data.name, 40), at: data.at }
     : kind === 'note'
       ? { kind, from: named(data.from), id: typeof data.id === 'string' ? data.id.slice(0, 40) : null, at: data.at }
       : { kind, from: named(data.from), at: data.at };
@@ -111,6 +113,8 @@ self.addEventListener('push', (event) => {
       ? `${message.from || 'Someone'} is on the way 🚆`
     : kind === 'mood'
       ? `${message.from || 'Someone'}'s pooping 💩`
+    : kind === 'gacha'
+      ? `${message.from || 'Someone'} picked what you're cooking 🍳`
     : kind === 'note'
       ? `${message.from || 'Someone'} sent you a paper boat ⛵`
       : `${message.from || 'Someone'} is thinking of you 💕`;
@@ -120,7 +124,8 @@ self.addEventListener('push', (event) => {
     // an app left in the background is frozen there, so waiting on it first could take too long.
     const body = kind === 'onway' && message.arrives
       ? [message.line, `at ${message.to || 'the station'} ${clock(message.arrives)}`].filter(Boolean).join(' · ')
-      : kind === 'flight' ? flightBody || undefined : undefined;
+      : kind === 'flight' ? flightBody || undefined
+      : kind === 'gacha' ? message.name || undefined : undefined;
     const shown = self.registration.showNotification(title, {
       body,
       icon: 'icon-192.png',
