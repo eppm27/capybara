@@ -114,7 +114,7 @@ self.addEventListener('push', (event) => {
     : kind === 'mood'
       ? `${message.from || 'Someone'}'s pooping 💩`
     : kind === 'gacha'
-      ? `${message.from || 'Someone'} picked what you're cooking 🍳`
+      ? `${message.from || 'Someone'} picked dinner 🍳`
     : kind === 'note'
       ? `${message.from || 'Someone'} sent you a paper boat ⛵`
       : `${message.from || 'Someone'} is thinking of you 💕`;

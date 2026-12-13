@@ -213,6 +213,7 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;color:var(--ink)
 .dinner .what{font:600 14px/1 Fredoka,Figtree,sans-serif;white-space:nowrap}
 .dinner .dish{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--soft)}
 .dinner .dish b{font-weight:600;color:var(--ink)}
+.dinner .love{display:inline-block;width:12px;height:12px;margin-left:4px;vertical-align:-1px;background:var(--pink);-webkit-mask:var(--heart);mask:var(--heart)}
 .dinner .more{margin-left:auto;padding:0 6px;font:600 18px/1 Figtree,sans-serif;color:var(--soft)}
 .dinner .go{flex:none;margin-left:auto;min-height:34px;padding:0 15px;background:var(--pink);color:var(--pink-ink);font:600 13.5px/34px Figtree,sans-serif}
 /* On my way: one line (who, which train, where and when, how long), with a thin bar filling up as the
@@ -1067,7 +1068,15 @@ dialog:focus{outline:none}
   // Each is drawn by its entry in DISH, further down.
   const DISHES = ['hotpot', 'ramen', 'dumplings', 'takoyaki', 'eggs', 'sushi', 'curry', 'friedrice', 'pumpkin'];
   // The capsule machine's pick and what's been made together (see the machine, further down).
-  let gacha = { pick: null, made: {} }, takeGacha = () => {};
+  let gacha = { pick: null, done: null, made: {} }, takeGacha = () => {};
+  // Dinner is for the night: what's picked, or what was made, is over at 4am where it was picked.
+  const tonight = (o) => (o && (!o.until || o.until > Date.now()) ? o : null);
+  const nextFourAm = () => {
+    const d = new Date();
+    d.setHours(4, 0, 0, 0);
+    if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);
+    return d.getTime();
+  };
   let dish = (() => { try { const d = localStorage.getItem('spring.dish'); return DISHES.includes(d) ? d : DISHES[0]; } catch { return DISHES[0]; } })();
   // How many mandarins are sitting in the basket, and until when they stay before it's tidied.
   let basketHeld = 0, basketUntil = 0;
@@ -1144,7 +1153,7 @@ dialog:focus{outline:none}
     pair = null;
     // Each time they start cooking, it's the next dish, unless the capsule machine has picked one.
     if (activity === 'cook') {
-      const picked = gacha.pick && RECIPES.find((r) => r.key === gacha.pick.recipe);
+      const pick = tonight(gacha.pick), picked = pick && RECIPES.find((r) => r.key === pick.recipe);
       dish = picked && DISH[picked.look] ? picked.look : DISHES[(DISHES.indexOf(dish) + 1) % DISHES.length];
       saved.set('dish', dish);
     }
@@ -5614,9 +5623,9 @@ dialog:focus{outline:none}
   const renderRecipeRow = () => {
     const r = gShown;
     if (!r) return;
-    const picked = Boolean(gacha.pick && gacha.pick.recipe === r.key);
+    const pick = tonight(gacha.pick), picked = Boolean(pick && pick.recipe === r.key);
     gBy.hidden = !picked;
-    gBy.textContent = !picked ? '' : gacha.pick.by === me ? 'You picked this' : `${gacha.pick.by} picked this`;
+    gBy.textContent = !picked ? '' : pick.by === me ? 'You picked this' : `${pick.by} picked this`;
     const n = (gacha.made[r.key] && gacha.made[r.key].n) || 0;
     gMeta.textContent = [r.time || `${r.mins} min`, 'serves 2', n ? (n === 1 ? 'made together once' : `made together ${n} times`) : ''].filter(Boolean).join(' · ');
     gBack.textContent = picked ? 'Pick another' : 'Again';
@@ -5639,10 +5648,10 @@ dialog:focus{outline:none}
   gGo.addEventListener('click', async () => {
     const r = gShown;
     if (!r) return;
-    const made = Boolean(gacha.pick && gacha.pick.recipe === r.key);
+    const pick = tonight(gacha.pick), made = Boolean(pick && pick.recipe === r.key);
     gGo.disabled = true; gCardNote.textContent = '';
     try {
-      const data = await api('gacha', made ? { recipe: r.key, made: true } : { recipe: r.key });
+      const data = await api('gacha', { recipe: r.key, made: made || undefined, until: nextFourAm() });
       takeGacha(data.gacha);
       if (made) {
         gachaDialog.close();
@@ -5668,21 +5677,28 @@ dialog:focus{outline:none}
   const openGacha = () => {
     if (gachaDialog.open) return;
     if (!paired()) { openPair(); return; }
-    const picked = gacha.pick && recipeOf(gacha.pick.recipe);
+    const pick = tonight(gacha.pick), picked = pick && recipeOf(pick.recipe);
     if (picked) showRecipe(picked); else showMachine();
     openPanel(gachaDialog);
     runGacha();
   };
-  // The Dinner card: what's been picked, on both phones, or a way to pick something.
+  // The Dinner card: what's been picked, on both phones; once it's made, that it was, until morning;
+  // otherwise a way to pick something.
   const dinnerBox = document.getElementById('dinner');
   let dinnerShown = null;
   const renderDinner = () => {
-    const r = gacha.pick && recipeOf(gacha.pick.recipe);
-    const by = r ? (gacha.pick.by === me ? 'You picked' : `${esc(gacha.pick.by)} picked`) : '';
+    const pick = tonight(gacha.pick), r = pick && recipeOf(pick.recipe);
+    const done = !r && tonight(gacha.done), d = done && recipeOf(done.recipe);
+    const by = r ? (pick.by === me ? 'You picked' : `${esc(pick.by)} picked`) : '';
     const html = !paired() ? '' : r
       ? `<article class="card dinner"><button type="button" class="strip" data-dinner="pick">
           <i class="cap" style="--cap:${capsuleColour(r)}"></i><span class="what">Dinner</span>
           <span class="dish"><b>${esc(r.name)}</b> · ${by}</span><span class="more" aria-hidden="true">›</span>
+        </button></article>`
+      : d
+      ? `<article class="card dinner"><button type="button" class="strip" data-dinner="done">
+          <i class="cap" style="--cap:${capsuleColour(d)}"></i><span class="what">Dinner</span>
+          <span class="dish">Made <b>${esc(d.name)}</b> tonight<i class="love" aria-label="with love"></i></span><span class="more" aria-hidden="true">›</span>
         </button></article>`
       : `<article class="card dinner"><div class="strip">
           <i class="cap"></i><span class="what">Dinner</span><span class="dish">What are we having?</span>
@@ -5696,8 +5712,12 @@ dialog:focus{outline:none}
   // it's what's in the pot.
   takeGacha = (g) => {
     if (!g || typeof g !== 'object') return;
-    gacha = { pick: g.pick && recipeOf(g.pick.recipe) ? g.pick : null, made: g.made && typeof g.made === 'object' ? g.made : {} };
-    const picked = gacha.pick && recipeOf(gacha.pick.recipe);
+    gacha = {
+      pick: g.pick && recipeOf(g.pick.recipe) ? g.pick : null,
+      done: g.done && recipeOf(g.done.recipe) ? g.done : null,
+      made: g.made && typeof g.made === 'object' ? g.made : {},
+    };
+    const pick = tonight(gacha.pick), picked = pick && recipeOf(pick.recipe);
     if (picked && DISH[picked.look] && activity !== 'cook') dish = picked.look;
     renderDinner();
     if (gachaDialog.open && !gCard.hidden) renderRecipeRow();
