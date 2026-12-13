@@ -147,26 +147,28 @@
 .onways,.flights{display:grid;gap:8px}
 .flights[hidden]{display:none}
 .onways[hidden]{display:none}
-/* Dinner: one line, with what's been picked (tap for the recipe), or a button to pick something. */
+/* The one-line card every tool under the spring uses: a dot, a title, one line of detail, then a time,
+   a button or a ›. Tapping it opens the rest, below it or in a box. A new card is
+   <article class="card brief …"> with .dot, .title, .detail and .side (or .go) inside its .strip. */
+.below .card.brief{padding:10px 14px 11px;border-radius:20px}
+.brief .strip{display:flex;align-items:center;gap:7px;width:100%;min-height:0;padding:0;border-radius:0;background:none;box-shadow:none;color:var(--ink);font:500 13px/1.25 Figtree,sans-serif;text-align:left}
+.brief .dot{flex:none;width:9px;height:9px;border-radius:50%}
+.brief .title{font:600 14px/1 Fredoka,Figtree,sans-serif;white-space:nowrap}
+.brief .detail{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--soft)}
+.brief .detail b{font-weight:600;color:var(--ink)}
+.brief .side{flex:none;margin-left:auto;padding-left:6px;font:600 13.5px/1 Fredoka,Figtree,sans-serif;white-space:nowrap}
+.brief .side.chev{padding:0 6px;font:600 18px/1 Figtree,sans-serif;color:var(--soft)}
+.brief .side .here{display:inline-block;width:12px;height:12px;margin-left:4px;vertical-align:-1px;-webkit-mask:var(--heart);mask:var(--heart)}
+.brief .go{flex:none;margin-left:auto;min-height:34px;padding:0 15px;background:var(--pink);color:var(--pink-ink);font:600 13.5px/34px Figtree,sans-serif}
+/* Dinner: what's been picked (tap for the recipe), or a button to pick something. Its dot is a capsule. */
 .dinners[hidden]{display:none}
-.below .card.dinner{padding:8px 8px 8px 14px;border-radius:20px}
-.dinner .strip{display:flex;align-items:center;gap:7px;width:100%;min-height:36px;padding:0;border-radius:0;background:none;box-shadow:none;color:var(--ink);font:500 13px/1.25 Figtree,sans-serif;text-align:left}
-.dinner .cap{flex:none;width:13px;height:13px;border-radius:50%;--cap:var(--pink);background:linear-gradient(var(--cap) 50%,color-mix(in srgb,var(--cap) 32%,#fffcf8) 50%);box-shadow:inset 0 0 0 1px rgba(90,70,90,.18)}
-.dinner .what{font:600 14px/1 Fredoka,Figtree,sans-serif;white-space:nowrap}
-.dinner .dish{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--soft)}
-.dinner .dish b{font-weight:600;color:var(--ink)}
+.below .card.dinner{padding:8px 8px 8px 14px}
+.dinner .strip{min-height:36px}
+.dinner .cap{width:13px;height:13px;--cap:var(--pink);background:linear-gradient(var(--cap) 50%,color-mix(in srgb,var(--cap) 32%,#fffcf8) 50%);box-shadow:inset 0 0 0 1px rgba(90,70,90,.18)}
 .dinner .love{display:inline-block;width:12px;height:12px;margin-left:4px;vertical-align:-1px;background:var(--pink);-webkit-mask:var(--heart);mask:var(--heart)}
-.dinner .more{margin-left:auto;padding:0 6px;font:600 18px/1 Figtree,sans-serif;color:var(--soft)}
-.dinner .go{flex:none;margin-left:auto;min-height:34px;padding:0 15px;background:var(--pink);color:var(--pink-ink);font:600 13.5px/34px Figtree,sans-serif}
 /* On my way: one line (who, which train, where and when, how long), with a thin bar filling up as the
    trip goes. Tapped, it shows the rest, and Cancel for your own. */
-.below .card.onway{padding:10px 14px 11px;border-radius:20px}
-.onway .strip{display:flex;align-items:center;gap:6px;width:100%;min-height:0;padding:0;background:none;box-shadow:none;color:var(--ink);font:500 13px/1.25 Figtree,sans-serif;text-align:left}
-.onway .dot{width:9px;height:9px;border-radius:50%;flex:none}
-.onway .who{font:600 14px/1 Fredoka,Figtree,sans-serif;white-space:nowrap}
-.onway .to{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--soft)}
-.onway .in{margin-left:auto;padding-left:6px;font:600 13.5px/1 Fredoka,Figtree,sans-serif;white-space:nowrap}
-.onway .in .here{display:inline-block;width:12px;height:12px;margin-left:4px;vertical-align:-1px;-webkit-mask:var(--heart);mask:var(--heart)}
+.onway .strip{gap:6px}
 .onway .bar{margin:8px 0 0 15px;height:3px;border-radius:99px;background:var(--line);overflow:hidden}
 .onway .bar i{display:block;height:100%;border-radius:inherit;transition:width .6s ease}
 .onway .sub{margin-top:8px;padding-left:15px;display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:12px;color:var(--soft)}

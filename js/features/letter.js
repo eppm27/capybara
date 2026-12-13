@@ -13,9 +13,6 @@ else addEventListener('load', () => setTimeout(loadCard, 1500));
 const tellCard = (message) => {
   if (letterFrame.contentWindow) letterFrame.contentWindow.postMessage(message, '*');
 };
-// Opening a panel puts focus on the panel itself rather than its first button, which would otherwise
-// wear a dark focus ring as if it had been picked. Tab still moves through the buttons from there.
-const openPanel = (dialog) => { dialog.showModal(); dialog.focus({ preventScroll: true }); };
 const openLetter = () => {
   loadCard();
   if (letterDialog.open) return;

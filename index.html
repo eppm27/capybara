@@ -63,7 +63,7 @@
   <iframe id="letter-frame" title="Love letter"></iframe>
 </dialog>
 
-<dialog id="pair" aria-labelledby="pair-title" tabindex="-1">
+<dialog id="pair" class="box" aria-labelledby="pair-title" tabindex="-1">
   <form id="pair-form" novalidate>
     <h2 id="pair-title">Which one are you?</h2>
     <fieldset class="who" aria-labelledby="pair-title">
@@ -79,7 +79,7 @@
   </form>
 </dialog>
 
-<dialog id="boat" aria-labelledby="boat-title">
+<dialog id="boat" class="box" aria-labelledby="boat-title">
   <form id="boat-form" novalidate>
     <h2 id="boat-title">A paper boat</h2>
     <textarea id="boat-text" maxlength="280" rows="5" placeholder="Write a little note" aria-label="Your note" enterkeyhint="enter"></textarea>
@@ -91,7 +91,7 @@
   </form>
 </dialog>
 
-<dialog id="fly" aria-labelledby="fly-title">
+<dialog id="fly" class="box" aria-labelledby="fly-title">
   <form id="fly-form" novalidate>
     <span class="art" id="fly-art" aria-hidden="true"></span>
     <h2 id="fly-title">Flying somewhere?</h2>
@@ -112,7 +112,7 @@
   </form>
 </dialog>
 
-<dialog id="gacha" aria-labelledby="gacha-title" tabindex="-1">
+<dialog id="gacha" class="box" aria-labelledby="gacha-title" tabindex="-1">
   <div id="gacha-spin">
     <h2 id="gacha-title">What are we cooking?</h2>
     <p class="sub">Tap any you’d rather leave out</p>
@@ -141,13 +141,13 @@
   </div>
 </dialog>
 
-<dialog id="wear" aria-labelledby="wear-title" tabindex="-1">
+<dialog id="wear" class="box" aria-labelledby="wear-title" tabindex="-1">
   <h2 id="wear-title">Wardrobe</h2>
   <div id="wear-rows"></div>
   <div class="row"><button type="button" class="go" id="wear-done">Done</button></div>
 </dialog>
 
-<dialog id="read" aria-labelledby="read-from" tabindex="-1">
+<dialog id="read" class="box" aria-labelledby="read-from" tabindex="-1">
   <div class="paper"><p class="text" id="read-text"></p><p class="from" id="read-from"></p></div>
   <div class="row"><button type="button" class="go" id="read-done">Close</button></div>
 </dialog>
@@ -181,6 +181,7 @@
     'js/spring/dishes.js',
     'js/spring/motion.js',
     'js/spring/screen.js',
+    'js/app/boxes.js',
     'js/features/letter.js',
     'js/app/api.js',
     'js/app/outbox.js',

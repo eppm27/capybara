@@ -149,6 +149,7 @@ const openBoat = () => {
   if (boatDialog.open) return;
   document.getElementById('boat-title').textContent = `A paper boat for ${me === 'Jonny' ? 'Ellis' : 'Jonny'}`;
   showCount();
+  boatDialog.classList.remove('shake');
   boatDialog.showModal();
   setTimeout(() => boatText.focus(), 50);
 };

@@ -35,10 +35,10 @@ const wayCard = (name, w, mine) => {
   const badges = (w.lines || []).map((l) => lineBadge(l)).join('');
   const open = !!wayOpen[name];
   const went = live.leaves > now ? `leaves ${clock(live.leaves)}` : `left ${clock(live.leaves)}`;
-  return `<article class="card onway">
+  return `<article class="card brief onway">
       <button type="button" class="strip" data-way="${esc(name)}" aria-expanded="${open}">
-        <i class="dot" style="background:${colour}"></i><span class="who">${mine ? 'You' : esc(name)}</span>${badges}
-        <span class="to">${esc(STATION_NAMES[w.to])} ${clock(live.arrives)}</span><span class="in">${left}</span>
+        <i class="dot" style="background:${colour}"></i><span class="title">${mine ? 'You' : esc(name)}</span>${badges}
+        <span class="detail">${esc(STATION_NAMES[w.to])} ${clock(live.arrives)}</span><span class="side">${left}</span>
       </button>
       <div class="bar"><i style="width:${done.toFixed(1)}%;background:${colour}"></i></div>
       ${open ? `<p class="sub">from ${esc(STATION_NAMES[w.from])} · ${went}${live.late ? ` · <span class="late">${live.late} min late</span>` : ''}${mine ? '<button type="button" class="more" data-omw-cancel>Cancel</button>' : ''}</p>` : ''}

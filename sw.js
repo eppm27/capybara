@@ -9,7 +9,7 @@ const SHELL = [
   'icon-512.png', 'favicon.ico', 'css/base.css', 'css/cards.css', 'css/screen.css', 'css/boxes.css',
   'js/spring/setup.js', 'js/spring/water.js', 'js/spring/rocks.js', 'js/spring/capybaras.js',
   'js/spring/corners.js', 'js/spring/mandarins.js', 'js/spring/drawing.js', 'js/spring/dishes.js',
-  'js/spring/motion.js', 'js/spring/screen.js', 'js/features/letter.js', 'js/app/api.js', 'js/app/outbox.js',
+  'js/spring/motion.js', 'js/spring/screen.js', 'js/app/boxes.js', 'js/features/letter.js', 'js/app/api.js', 'js/app/outbox.js',
   'js/features/moods.js', 'js/features/goodnight.js', 'js/app/sync.js', 'js/features/hearts.js',
   'js/features/lucky.js', 'js/features/notes.js', 'js/features/hello.js', 'js/features/wardrobe.js',
   'js/features/dinner.js', 'js/features/party.js', 'js/features/weather.js', 'js/cards/weather.js',

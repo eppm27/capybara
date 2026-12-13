@@ -342,17 +342,17 @@ const renderDinner = () => {
   const done = !r && tonight(gacha.done), d = done && recipeOf(done.recipe);
   const by = r ? (pick.by === me ? 'You picked' : `${esc(pick.by)} picked`) : '';
   const html = !paired() ? '' : r
-    ? `<article class="card dinner"><button type="button" class="strip" data-dinner="pick">
-          <i class="cap" style="--cap:${capsuleColour(r)}"></i><span class="what">Dinner</span>
-          <span class="dish"><b>${esc(r.name)}</b> · ${by}</span><span class="more" aria-hidden="true">›</span>
+    ? `<article class="card brief dinner"><button type="button" class="strip" data-dinner="pick">
+          <i class="dot cap" style="--cap:${capsuleColour(r)}"></i><span class="title">Dinner</span>
+          <span class="detail"><b>${esc(r.name)}</b> · ${by}</span><span class="side chev" aria-hidden="true">›</span>
         </button></article>`
     : d
-    ? `<article class="card dinner"><button type="button" class="strip" data-dinner="done">
-          <i class="cap" style="--cap:${capsuleColour(d)}"></i><span class="what">Dinner</span>
-          <span class="dish">Made <b>${esc(d.name)}</b> tonight<i class="love" aria-label="with love"></i></span><span class="more" aria-hidden="true">›</span>
+    ? `<article class="card brief dinner"><button type="button" class="strip" data-dinner="done">
+          <i class="dot cap" style="--cap:${capsuleColour(d)}"></i><span class="title">Dinner</span>
+          <span class="detail">Made <b>${esc(d.name)}</b> tonight<i class="love" aria-label="with love"></i></span><span class="side chev" aria-hidden="true">›</span>
         </button></article>`
-    : `<article class="card dinner"><div class="strip">
-          <i class="cap"></i><span class="what">Dinner</span><span class="dish">What are we having?</span>
+    : `<article class="card brief dinner"><div class="strip">
+          <i class="dot cap"></i><span class="title">Dinner</span><span class="detail">What are we having?</span>
           <button type="button" class="go" data-dinner="in">Cook in</button>
         </div></article>`;
   if (html === dinnerShown) return;

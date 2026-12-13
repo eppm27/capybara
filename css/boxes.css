@@ -1,9 +1,25 @@
 /* The letter comes up still: moving the frame that holds the folding card made it flicker on a phone. */
+/* Every box over the spring is a .box: the same paper, shadow, backdrop and buttons (.go, and .later
+   beside it). Each sets only its width (--box-w) and padding (--box-pad, with --box-end the bottom).
+   On an upright phone a box is a sheet that slides up from the bottom, sitting above the keyboard. */
+.box{width:min(var(--box-w,340px),calc(100vw - 32px));max-height:calc(100dvh - 24px);margin:auto;padding:var(--box-pad,20px 18px 16px);
+  border:0;border-radius:26px;background:var(--card);color:var(--ink);box-shadow:0 18px 50px rgba(60,30,50,.28);text-align:center;
+  overflow:auto;overscroll-behavior:contain}
+.box::backdrop{background:rgba(45,25,40,.45)}
+.box .row{display:flex;gap:10px;justify-content:center}
+.box .later{background:transparent;color:var(--soft)}
+.box .go{background:var(--pink);color:var(--pink-ink);min-width:110px}
+.box .go[disabled]{opacity:.6}
+@media (orientation:portrait) and (max-width:600px){
+  .box{width:100%;max-width:none;max-height:calc(100dvh - 40px - var(--keyboard,0px));margin:auto 0 var(--keyboard,0px);
+    border-radius:26px 26px 0 0;padding-bottom:calc(var(--box-end,16px) + env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(60,30,50,.22)}
+  .box[open]{animation:sheet-up .32s cubic-bezier(.2,.9,.3,1)}
+}
+@keyframes sheet-up{from{transform:translateY(100%)}}
+@media (prefers-reduced-motion:reduce){.box[open]{animation:none}}
 
 /* Asked once per phone: which of the two it belongs to, and the 4-digit code. */
-#pair{width:min(330px,calc(100vw - 32px));margin:auto;padding:22px 20px 18px;border:0;border-radius:26px;
-  background:var(--card);color:var(--ink);box-shadow:0 18px 50px rgba(60,30,50,.28);text-align:center}
-#pair::backdrop{background:rgba(45,25,40,.45)}
+#pair{--box-w:330px;--box-pad:22px 20px 18px;--box-end:18px}
 #pair h2{margin:0 0 14px;font:600 21px/1.2 Fredoka,Figtree,sans-serif}
 #pair .who{display:flex;gap:10px;justify-content:center;margin:0 0 14px;padding:0;border:0}
 #pair .who label{position:relative}
@@ -19,29 +35,18 @@
 #pair .code::placeholder{font-size:15px;letter-spacing:normal;color:var(--soft);opacity:.8}
 #pair .code:focus{outline:none;border-color:var(--pink)}
 #pair .note{min-height:1.4em;margin:10px 0 12px;font-size:14px;color:var(--soft)}
-#pair .row{display:flex;gap:10px;justify-content:center}
-#pair .later{background:transparent;color:var(--soft)}
-#pair .go{background:var(--pink);color:var(--pink-ink);min-width:110px}
-#pair .go[disabled]{opacity:.6}
 #pair.shake{animation:shake .4s}
 @keyframes shake{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
 @media (prefers-reduced-motion:reduce){#pair.shake{animation:none}}
 
 /* Paper boat notes: writing one, and unfolding one that sailed in. */
-#boat,#read{width:min(340px,calc(100vw - 32px));margin:auto;padding:20px 18px 16px;border:0;border-radius:26px;
-  background:var(--card);color:var(--ink);box-shadow:0 18px 50px rgba(60,30,50,.28);text-align:center}
-#boat::backdrop,#read::backdrop{background:rgba(45,25,40,.45)}
 #boat h2{margin:0 0 12px;font:600 21px/1.2 Fredoka,Figtree,sans-serif}
 #boat textarea{box-sizing:border-box;display:block;width:100%;min-height:132px;padding:12px 14px;border:2px solid var(--line);border-radius:16px;
   background:var(--bg);color:var(--ink);font:17px/1.45 Figtree,sans-serif;resize:none;-webkit-user-select:text;user-select:text}
 #boat textarea::placeholder{color:var(--soft);opacity:.8}
 #boat textarea:focus{outline:none;border-color:var(--pink)}
 #boat .count{min-height:1.3em;margin:6px 4px 8px;font-size:13px;color:var(--soft);text-align:right}
-#boat .row,#read .row{display:flex;gap:10px;justify-content:center}
 /* Adding a flight: its number, the day it leaves, and a little line saying how the lookup went. */
-#fly{width:min(340px,calc(100vw - 32px));margin:auto;padding:20px 18px 16px;border:0;border-radius:26px;
-  background:var(--card);color:var(--ink);box-shadow:0 18px 50px rgba(60,30,50,.28);text-align:center}
-#fly::backdrop{background:rgba(45,25,40,.45)}
 #fly h2{margin:0 0 14px;font:600 21px/1.2 Fredoka,Figtree,sans-serif}
 #fly .art{display:grid;place-items:center;width:58px;height:58px;margin:0 auto 8px;border-radius:50%;background:light-dark(#fdeef4,#4a3a48)}
 #fly .art svg{width:40px;height:40px;animation:fly-bob 3s ease-in-out infinite}
@@ -67,7 +72,6 @@
 #fly .days [aria-checked=true],#fly .days .other.on{background:var(--pink);color:var(--pink-ink);font-weight:600}
 #fly .days .other[aria-expanded=true]:not(.on){box-shadow:inset 0 0 0 1.5px var(--pink)}
 /* Another day: a little calendar of our own, opening under the days. */
-#fly{max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain}
 #fly .cal{margin:10px 0 0;padding:8px 8px 6px;border-radius:20px;background:var(--bg)}
 #fly .cal:not([hidden]){animation:cal-in .22s ease-out}
 @keyframes cal-in{from{opacity:0;transform:translateY(-6px)}}
@@ -84,14 +88,8 @@
 #fly .cal .d[disabled]{opacity:.28;cursor:default}
 @media (hover:hover){#fly .cal .d:not([disabled]):not([aria-pressed=true]):hover{background:var(--line)}}
 #fly .note{min-height:1.4em;margin:10px 0 12px;font-size:14px;color:var(--soft)}
-#fly .row{display:flex;gap:10px;justify-content:center}
-#fly .later{background:transparent;color:var(--soft)}
-#fly .go{background:var(--pink);color:var(--pink-ink);min-width:110px}
-#fly .go[disabled]{opacity:.6}
 #fly.shake{animation:shake .4s}
 @media (prefers-reduced-motion:reduce){#fly .art svg,#fly.shake,#fly .cal,#fly .legs{animation:none}}
-#boat .later{background:transparent;color:var(--soft)}
-#boat .go,#read .go{background:var(--pink);color:var(--pink-ink);min-width:110px}
 #boat.shake{animation:shake .4s}
 #read .paper{margin:0 0 14px;padding:20px 20px 14px;border-radius:18px;text-align:left;background-color:var(--paper,#ffe3ec);
   background-image:repeating-linear-gradient(transparent 0 29px,rgba(90,55,90,.13) 29px 30px);background-position:0 17px;
@@ -106,9 +104,7 @@
 @media (prefers-reduced-motion:reduce){#boat.shake,#read[open] .paper{animation:none}}
 
 /* The capsule machine: what to leave out, the machine to turn, and the recipe that drops out. */
-#gacha{width:min(360px,calc(100vw - 24px));max-height:calc(100dvh - 24px);margin:auto;padding:20px 18px 0;border:0;border-radius:26px;
-  background:var(--card);color:var(--ink);box-shadow:0 18px 50px rgba(60,30,50,.28);text-align:center;overflow:auto;overscroll-behavior:contain}
-#gacha::backdrop{background:rgba(45,25,40,.45)}
+#gacha{--box-w:360px;--box-pad:20px 18px 0;--box-end:0px}
 #gacha h2{margin:0 0 4px;font:600 21px/1.2 Fredoka,Figtree,sans-serif}
 #gacha .sub{margin:0 0 10px;font-size:14px;color:var(--soft)}
 #gacha .tags{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
@@ -116,10 +112,8 @@
 #gacha .tags button[aria-pressed=false]{background:var(--line);color:var(--soft);font-weight:500;text-decoration:line-through}
 #gacha .machine{display:block;width:200px;height:226px;margin:8px auto 0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #gacha .note{min-height:1.3em;margin:4px 0 10px;font-size:14px;color:var(--soft)}
-#gacha .row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;padding-bottom:16px}
-#gacha .later{background:transparent;color:var(--soft)}
-#gacha .go{background:var(--pink);color:var(--pink-ink);min-width:120px}
-#gacha .go[disabled]{opacity:.6}
+#gacha .row{flex-wrap:wrap;padding-bottom:16px}
+#gacha .go{min-width:120px}
 #gacha .card:not([hidden]){animation:cal-in .22s ease-out}
 #gacha .dish{display:block;width:132px;height:132px;margin:0 auto 6px}
 #gacha .by{display:inline-block;margin:0 0 6px;padding:2px 10px;border-radius:999px;background:var(--line);font:600 12.5px/1.5 Figtree,sans-serif;color:var(--soft)}
@@ -134,8 +128,7 @@
 #gacha .card .row .note:empty{display:none}
 @media (prefers-reduced-motion:reduce){#gacha .card:not([hidden]){animation:none}}
 /* The wardrobe: everything each one has, a row for each place it's worn. Tapping puts it on or takes it off. */
-#wear{width:min(380px,calc(100vw - 24px));max-height:calc(100dvh - 24px);margin:auto;padding:18px 14px 14px;border:0;border-radius:26px;
-  background:var(--card);color:var(--ink);box-shadow:0 18px 50px rgba(60,30,50,.28);text-align:center;overflow:auto;overscroll-behavior:contain}
+#wear{--box-w:380px;--box-pad:18px 14px 14px;--box-end:14px}
 #wear::backdrop{background:rgba(45,25,40,.2)}
 /* Panels take focus themselves when they open (see openPanel), with no ring round them. */
 dialog:focus{outline:none}
@@ -146,5 +139,4 @@ dialog:focus{outline:none}
   border:3px solid transparent;box-shadow:0 2px 6px rgba(60,40,70,.14)}
 #wear .item[aria-pressed=true]{border-color:var(--sel)}
 #wear .item canvas{width:86%;height:86%;pointer-events:none}
-#wear .row{margin-top:14px;display:flex;justify-content:center}
-#wear .go{background:var(--pink);color:var(--pink-ink);min-width:110px}
+#wear .row{margin-top:14px}

@@ -163,11 +163,11 @@ const flyCard = (name, f, mine) => {
         <p><b>${place(f.to)}</b> ${f.phase === 'landed' ? 'landed' : 'lands'} ${flyClock(f.arr.at)}${late >= 10 ? ` <span class="late">${late} min late</span>` : late <= -10 ? ` <span class="ontime">${-late} min early</span>` : ''}${where(f.arr) ? ` · ${where(f.arr)}` : ''}${f.arr.belt ? ` · belt ${esc(f.arr.belt)}` : ''}</p>
         <p class="end">${f.airline ? `${esc(f.airline)} · ` : ''}<small>via AeroDataBox</small>${mine ? `<button type="button" class="more" data-fly-off="${esc(flightKey(f))}">Remove</button>` : ''}</p>
       </div>` : '';
-  return `<article class="card onway flying">
+  return `<article class="card brief onway flying">
       <button type="button" class="strip" data-fly-card="${esc(flightKey(f))}" aria-expanded="${open}">
-        <i class="dot" style="background:${colour}"></i><span class="who">${mine ? 'You' : esc(name)}</span>
+        <i class="dot" style="background:${colour}"></i><span class="title">${mine ? 'You' : esc(name)}</span>
         <span class="line" style="background:${colour};color:${ink}">${esc(f.number)}</span>
-        <span class="to">→ ${place(f.to)}</span><span class="in">${right}</span>
+        <span class="detail">→ ${place(f.to)}</span><span class="side">${right}</span>
       </button>
       <div class="bar plane"><i style="width:${done.toFixed(1)}%;background:${colour}"></i><span style="left:${done.toFixed(1)}%;color:${ink}">${PLANE_ICON}</span></div>
       ${sub}
