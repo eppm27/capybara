@@ -114,7 +114,7 @@ const capsuleHalf = (c, r, col, top) => {
 // ones sit in front.
 const DOME_BALLS = [[-3.5, -28], [4.5, -27.5], [-9, -20.5], [0, -21], [9, -20], [-12.5, -12.5], [-4, -13], [4.5, -12.5], [13, -12], [-9.5, -4.5], [-0.5, -4], [8.5, -4.5]];
 const CHUTE = { x: 7, y: 18 };
-const machine = (c, knob = 0, jiggle = 0, t = 0) => {
+const machine = (c, knob = 0, jiggle = 0, t = 0, swirl = 0) => {
   // A soft shadow, and little feet.
   c.fillStyle = 'rgba(30,15,30,.22)'; ellipse(c, 0, 33.5, 21, 2.6); c.fill();
   c.fillStyle = '#e48aad'; rrect(c, -16, 29, 6, 4, 2); c.fill(); rrect(c, 10, 29, 6, 4, 2); c.fill();
@@ -141,9 +141,14 @@ const machine = (c, knob = 0, jiggle = 0, t = 0) => {
   // The glass dome and what's inside it.
   c.save(); ellipse(c, 0, -16, 18, 18); c.clip();
   c.fillStyle = 'rgba(232,242,255,.94)'; c.fillRect(-19, -35, 38, 36);
+  // Turning, they tumble round the dome (some one way, some the other), squeezed in towards the
+  // middle, and land back where they were once the turn is done.
+  const e = swirl < 0.5 ? 2 * swirl * swirl : 1 - (-2 * swirl + 2) ** 2 / 2, squeeze = 1 - 0.3 * Math.sin(swirl * Math.PI);
   DOME_BALLS.forEach(([x, y], i) => {
     const j = jiggle ? Math.sin(t * 24 + i * 1.9) * jiggle : 0;
-    capsule(c, x + j * 0.6, y + j, 5, CAPSULE_COLOURS[(i * 3) % CAPSULE_COLOURS.length], (i % 3 - 1) * 0.55 + j * 0.2);
+    const a = e * TAU * (i % 3 ? 1 : -1), dy = y + 16;
+    const bx = (x * Math.cos(a) - dy * Math.sin(a)) * squeeze, by = (x * Math.sin(a) + dy * Math.cos(a)) * squeeze - 16;
+    capsule(c, bx + j * 0.6, by + j, 5, CAPSULE_COLOURS[(i * 3) % CAPSULE_COLOURS.length], (i % 3 - 1) * 0.55 + j * 0.2 + a);
   });
   c.restore();
   c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 1.4; ellipse(c, 0, -16, 18, 18); c.stroke();
@@ -158,7 +163,7 @@ const machine = (c, knob = 0, jiggle = 0, t = 0) => {
 const gachaDialog = document.getElementById('gacha');
 const gSpin = document.getElementById('gacha-spin'), gCard = document.getElementById('gacha-card');
 const gTags = document.getElementById('gacha-tags'), gBox = document.getElementById('gacha-machine');
-const gNote = document.getElementById('gacha-note'), gTurn = document.getElementById('gacha-turn');
+const gNote = document.getElementById('gacha-note');
 const gDish = document.getElementById('gacha-dish'), gBy = document.getElementById('gacha-by');
 const gName = document.getElementById('gacha-name'), gMeta = document.getElementById('gacha-meta');
 const gNeed = document.getElementById('gacha-need'), gSteps = document.getElementById('gacha-steps');
@@ -167,19 +172,19 @@ const gCardNote = document.getElementById('gacha-card-note'), gNeedN = document.
 // What's left out stays left out on this phone.
 const gOut = new Set((() => { try { return JSON.parse(saved.get('gachaOut')) || []; } catch { return []; } })());
 const inMachine = () => RECIPES.filter((r) => !r.tags.some((tag) => gOut.has(tag)));
-// rest → turn (the handle goes round) → drop (a capsule tumbles out) → wait (tap it) → open.
-const gTurnFor = 0.9, gDropFor = 0.75, gOpenFor = 0.55;
-const gState = { phase: 'rest', start: 0, recipe: null, last: null };
+// rest → wind (a finger turning the knob) or turn (it turns itself, after a tap or a half-done wind)
+// → drop (a capsule tumbles out) → wait (tap it) → open. A wind let go too early goes back.
+const gTurnFor = 1.1, gBackFor = 0.35, gDropFor = 0.75, gOpenFor = 0.55;
+const gState = { phase: 'rest', start: 0, recipe: null, last: null, wind: 0, from: 0 };
 let gLoop = 0, gShown = null;
 const madeCount = () => Object.values(gacha.made).filter((m) => m && m.n > 0).length;
 const gCount = () => {
   const n = inMachine().length, made = madeCount();
   const busy = gState.phase !== 'rest';
   gTags.classList.toggle('busy', busy);
-  gTurn.classList.toggle('ready', gState.phase === 'wait');
-  if (busy) { gNote.textContent = gState.phase === 'wait' ? 'Something for two' : '\u00a0'; gTurn.disabled = gState.phase !== 'wait'; return; }
-  gNote.textContent = !n ? 'Everything’s left out' : `${n} ${n === 1 ? 'dish' : 'dishes'} inside${made ? ` · ${made} made together` : ''}`;
-  gTurn.disabled = !n;
+  gBox.setAttribute('aria-label', gState.phase === 'wait' ? 'Open the capsule' : 'Turn the capsule machine');
+  if (busy) { gNote.textContent = gState.phase === 'wait' ? 'Tap the capsule to open it' : '\u00a0'; return; }
+  gNote.textContent = !n ? 'Everything’s left out' : `Turn the knob · ${n} ${n === 1 ? 'dish' : 'dishes'} inside${made ? ` · ${made} made together` : ''}`;
 };
 const renderGachaTags = () => {
   gTags.replaceChildren(...GACHA_TAGS.map(([tag, label]) => {
@@ -213,11 +218,30 @@ const bounce = (u) => {
 };
 // Where the capsule rests once it's out: rolled a little way out to the side of the stand.
 const REST = { x: 25, y: 27, r: 7 };
+// The knob's middle, in the machine's units (see machine()).
+const KNOB = { x: -5.5, y: 17.5 };
+const easeInOut = (u) => (u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2);
+// How far round the knob is just now: one whole turn is TAU.
+const knobAngle = (t) => {
+  const u = t - gState.start, ph = gState.phase;
+  if (ph === 'wind') return gState.wind;
+  if (ph === 'turn') {
+    const k = Math.min(1, u / (gTurnFor * (1 - gState.from / TAU) + 0.15));
+    return gState.from + (TAU - gState.from) * (gState.from ? easeOut(k) : easeInOut(k));
+  }
+  if (ph === 'back') return gState.from * (1 - easeOut(Math.min(1, u / gBackFor)));
+  return 0;
+};
 const drawGachaBox = (t) => {
   const c = sizeBox(gBox, 240, 236), u = t - gState.start, ph = gState.phase;
   c.translate(120, 118); c.scale(3, 3);
-  const k = ph === 'turn' ? Math.min(1, u / gTurnFor) : 0;
-  machine(c, ph === 'turn' ? (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2) * TAU : 0, ph === 'turn' ? 1.3 * Math.sin(k * Math.PI) : 0, t);
+  const knob = knobAngle(t), turning = knob / TAU;
+  machine(c, knob, turning ? 0.25 + 1.1 * Math.sin(turning * Math.PI) : 0, t, turning);
+  // Resting, a soft ring breathes round the knob, to say it can be turned.
+  if (ph === 'rest' && inMachine().length) {
+    c.strokeStyle = `rgba(255,143,177,${(0.35 + 0.3 * Math.sin(t * 3)).toFixed(3)})`; c.lineWidth = 1;
+    ellipse(c, KNOB.x, KNOB.y, 7.6 + Math.sin(t * 3) * 0.6, 7.6 + Math.sin(t * 3) * 0.6); c.stroke();
+  }
   const col = gState.recipe ? capsuleColour(gState.recipe) : CAPSULE_COLOURS[0];
   const shadow = (x, r) => { c.fillStyle = 'rgba(30,15,30,.22)'; ellipse(c, x, REST.y + REST.r - 0.6, r, r * 0.22); c.fill(); };
   if (ph === 'drop') {
@@ -227,9 +251,10 @@ const drawGachaBox = (t) => {
     shadow(x, r * e);
     capsule(c, x, y, r, col, -0.4 + e * 2.2);
   } else if (ph === 'wait') {
-    const w = Math.sin(t * 3.2) * 0.12;
-    shadow(REST.x, REST.r);
-    capsule(c, REST.x, REST.y, REST.r, col, 1.8 + w);
+    // It sits there with a little hop now and then, waiting to be tapped.
+    const w = Math.sin(t * 3.2) * 0.12, hop = Math.max(0, Math.sin(t * 4)) ** 8 * 2.2;
+    shadow(REST.x, REST.r * (1 - hop * 0.06));
+    capsule(c, REST.x, REST.y - hop, REST.r, col, 1.8 + w);
   } else if (ph === 'open') {
     const o = Math.min(1, u / gOpenFor), e = easeOut(o);
     c.globalAlpha = 1 - o;
@@ -268,8 +293,9 @@ const gachaFrame = () => {
   const t = now();
   if (!gSpin.hidden) {
     const u = t - gState.start;
-    if (gState.phase === 'turn' && u >= gTurnFor) { gState.phase = 'drop'; gState.start = t; }
-    else if (gState.phase === 'drop' && u >= gDropFor) { gState.phase = 'wait'; gState.start = t; gTurn.textContent = 'Open it'; gCount(); }
+    if (gState.phase === 'turn' && knobAngle(t) >= TAU - 1e-3) dropCapsule();
+    else if (gState.phase === 'back' && u >= gBackFor) { gState.phase = 'rest'; gCount(); }
+    else if (gState.phase === 'drop' && u >= gDropFor) { gState.phase = 'wait'; gState.start = t; gCount(); }
     else if (gState.phase === 'open' && u >= gOpenFor) { showRecipe(gState.recipe); }
     drawGachaBox(t);
   }
@@ -280,27 +306,83 @@ const runGacha = () => { if (!gLoop && !reduce) gLoop = requestAnimationFrame(ga
 const showMachine = () => {
   gState.phase = 'rest'; gState.recipe = null;
   gCard.hidden = true; gSpin.hidden = false; gShown = null;
-  gTurn.textContent = 'Turn';
   renderGachaTags();
   drawGachaBox(now());
   gachaDialog.scrollTop = 0;
 };
-// Turn the handle (or, once a capsule is out, open it).
-const turnGacha = () => {
-  if (gState.phase === 'wait') { gState.phase = 'open'; gState.start = now(); gCount(); if (reduce) showRecipe(gState.recipe); return; }
-  if (gState.phase !== 'rest') return;
+// What's in the capsule is picked as it drops: never the same one twice in a row, when there's
+// anything else.
+const pickRecipe = () => {
   const left = inMachine();
-  if (!left.length) return;
-  // Never the same one twice in a row, when there's anything else.
   const pool = left.length > 1 ? left.filter((r) => r.key !== gState.last) : left;
   gState.recipe = pool[Math.floor(Math.random() * pool.length)];
   gState.last = gState.recipe.key;
-  if (reduce) { showRecipe(gState.recipe); return; }
-  gState.phase = 'turn'; gState.start = now();
+};
+const dropCapsule = () => {
+  pickRecipe();
+  gState.phase = 'drop'; gState.start = now();
+  try { navigator.vibrate?.(12); } catch {}
   gCount();
 };
-gTurn.addEventListener('click', turnGacha);
-gBox.addEventListener('click', turnGacha);
+// Let go of the knob, or tap the machine: it finishes the turn itself (or, barely started, goes back).
+const turnOn = (from) => {
+  gState.from = from; gState.phase = 'turn'; gState.start = now();
+  gCount();
+};
+const openCapsule = () => {
+  gState.phase = 'open'; gState.start = now();
+  gCount();
+  if (reduce) showRecipe(gState.recipe);
+};
+// A tap, or Enter or Space on the machine.
+const tapMachine = () => {
+  if (gState.phase === 'wait') { openCapsule(); return; }
+  if (gState.phase !== 'rest' || !inMachine().length) return;
+  if (reduce) { pickRecipe(); showRecipe(gState.recipe); return; }
+  turnOn(0);
+};
+// Turning the knob with a finger: it follows round, clockwise, and once it's gone all the way round,
+// out comes a capsule.
+const unitsAt = (e) => {
+  const box = gBox.getBoundingClientRect();
+  return { x: ((e.clientX - box.left) * (240 / box.width) - 120) / 3, y: ((e.clientY - box.top) * (236 / box.height) - 118) / 3 };
+};
+let held = null;
+gBox.addEventListener('pointerdown', (e) => {
+  const p = unitsAt(e);
+  held = { x: e.clientX, y: e.clientY, moved: false, a: Math.atan2(p.y - KNOB.y, p.x - KNOB.x) };
+  const onKnob = Math.hypot(p.x - KNOB.x, p.y - KNOB.y) < 13;
+  if (onKnob && gState.phase === 'rest' && inMachine().length && !reduce) {
+    gState.phase = 'wind'; gState.wind = 0; gState.start = now();
+    gCount();
+  }
+  try { gBox.setPointerCapture(e.pointerId); } catch {}
+});
+gBox.addEventListener('pointermove', (e) => {
+  if (!held) return;
+  if (Math.hypot(e.clientX - held.x, e.clientY - held.y) > 6) held.moved = true;
+  if (gState.phase !== 'wind') return;
+  const p = unitsAt(e), a = Math.atan2(p.y - KNOB.y, p.x - KNOB.x);
+  let d = a - held.a;
+  if (d > Math.PI) d -= TAU; else if (d < -Math.PI) d += TAU;
+  held.a = a;
+  gState.wind = Math.max(0, Math.min(TAU, gState.wind + d));
+  if (gState.wind >= TAU - 0.05) { held = null; dropCapsule(); }
+});
+const letGo = () => {
+  if (!held) return;
+  const tapped = !held.moved;
+  held = null;
+  if (gState.phase === 'wind') {
+    if (tapped || gState.wind > 0.9) turnOn(gState.wind);
+    else { gState.from = gState.wind; gState.phase = 'back'; gState.start = now(); }
+    return;
+  }
+  if (tapped) tapMachine();
+};
+gBox.addEventListener('pointerup', letGo);
+gBox.addEventListener('pointercancel', () => { held = null; if (gState.phase === 'wind') { gState.from = gState.wind; gState.phase = 'back'; gState.start = now(); } });
+gBox.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tapMachine(); } });
 const li = (text) => { const el = document.createElement('li'); el.textContent = text; return el; };
 // Each thing you'll need can be ticked off while you gather it (just on this phone, for now).
 const needLi = (text) => {
@@ -371,7 +453,7 @@ gGo.addEventListener('click', async () => {
 });
 gachaDialog.addEventListener('click', (e) => { if (e.target === gachaDialog) gachaDialog.close(); });
 document.getElementById('gacha-later').addEventListener('click', () => gachaDialog.close());
-gachaDialog.addEventListener('close', () => { gState.phase = 'rest'; if (gLoop) cancelAnimationFrame(gLoop); gLoop = 0; });
+gachaDialog.addEventListener('close', () => { gState.phase = 'rest'; held = null; if (gLoop) cancelAnimationFrame(gLoop); gLoop = 0; });
 const openGacha = () => {
   if (gachaDialog.open) return;
   if (!paired()) { openPair(); return; }
@@ -383,6 +465,17 @@ const openGacha = () => {
 // The Dinner card: what's been picked, on both phones; once it's made, that it was, until morning;
 // otherwise a way to pick something.
 const dinnerBox = document.getElementById('dinner');
+// A little capsule machine on the card, which gives a wiggle now and then.
+const MINI_MACHINE = `<span class="mini" aria-hidden="true"><svg viewBox="0 0 32 40">
+  <ellipse cx="16" cy="38.2" rx="11" ry="1.5" fill="rgba(30,15,30,.25)"/>
+  <rect x="5" y="20" width="22" height="17" rx="5" fill="#ec97b8"/><rect x="5" y="20" width="22" height="15" rx="5" fill="#f6b3cb"/>
+  <rect x="8" y="24" width="16" height="9" rx="3" fill="#fff6f1"/>
+  <circle cx="12.5" cy="28.5" r="2.7" fill="#fff" stroke="#f3c1d3" stroke-width=".6"/><rect x="10.5" y="27.8" width="4" height="1.4" rx=".7" fill="#ec97b8"/>
+  <rect x="17.5" y="26.6" width="4.2" height="4" rx="1.5" fill="#5e3f58"/>
+  <circle cx="16" cy="11.5" r="10" fill="#e8f2ff" stroke="#fff" stroke-width="1"/>
+  <circle cx="11.5" cy="14" r="3.1" fill="#f7a8c4"/><circle cx="18.5" cy="15.2" r="3.1" fill="#9fd8cb"/><circle cx="14.5" cy="8.2" r="3.1" fill="#ffd36e"/><circle cx="20.5" cy="9.2" r="2.7" fill="#c9b2f5"/>
+  <rect x="6" y="19" width="20" height="3.4" rx="1.7" fill="#ec97b8"/><rect x="13" y=".6" width="6" height="2.6" rx="1.3" fill="#ec97b8"/>
+</svg></span>`;
 let dinnerShown = null;
 const renderDinner = () => {
   const pick = tonight(gacha.pick), r = pick && recipeOf(pick.recipe);
@@ -398,10 +491,9 @@ const renderDinner = () => {
           <i class="dot cap" style="--cap:${capsuleColour(d)}"></i><span class="title">Dinner</span>
           <span class="detail">Made <b>${esc(d.name)}</b> tonight<i class="love" aria-label="with love"></i></span><span class="side chev" aria-hidden="true">›</span>
         </button></article>`
-    : `<article class="card brief dinner"><div class="strip">
-          <i class="dot cap"></i><span class="title">Dinner</span><span class="detail">What are we having?</span>
-          <button type="button" class="go" data-dinner="in">Pick</button>
-        </div></article>`;
+    : `<article class="card brief dinner"><button type="button" class="strip" data-dinner="in" aria-label="Dinner: what are we having? Open the capsule machine">
+          <i class="dot cap"></i><span class="title">Dinner</span><span class="detail">What are we having?</span>${MINI_MACHINE}
+        </button></article>`;
   if (html === dinnerShown) return;
   dinnerShown = html; dinnerBox.innerHTML = html; dinnerBox.hidden = !html;
 };
