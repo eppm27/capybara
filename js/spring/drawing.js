@@ -1,0 +1,445 @@
+// ---------- Drawing ----------
+const mandarinBody = () => {
+  const g = ctx.createRadialGradient(-5, -6, 2, 0, 0, 16);
+  g.addColorStop(0, '#ffd394'); g.addColorStop(1, '#f2893a');
+  ctx.fillStyle = g; ellipse(ctx, 0, 0, 15, 15); ctx.fill();
+  ctx.fillStyle = 'rgba(255,236,200,.4)';
+  for (let i = 0; i < 6; i++) { ellipse(ctx, Math.cos(i * 2.2) * 8, Math.sin(i * 2.2) * 8, 0.9, 0.9); ctx.fill(); }
+  ctx.fillStyle = '#8fcf72'; ellipse(ctx, 5, -6, 6, 3, -0.6); ctx.fill();
+  ctx.fillStyle = '#5f9a4a'; ellipse(ctx, 1, -2, 1.8, 1.8); ctx.fill();
+};
+
+// Where something meets the water: a soft bright lip that hugs its outline and wobbles a little,
+// and now and then a faint ring easing outward. Drawn around the origin of the current transform.
+const waterline = (x, rx, ry, t, phase) => {
+  ctx.save();
+  ctx.translate(x, 0);
+  ctx.scale(rx, ry);
+  const g = ctx.createRadialGradient(0, 0, 0.82, 0, 0, 1.28);
+  g.addColorStop(0, 'rgba(255,255,255,0)');
+  g.addColorStop(0.3, 'rgba(255,255,255,.32)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  for (let i = 0; i <= 40; i++) {
+    const a = (i / 40) * TAU;
+    const w = 1.28 + 0.05 * Math.sin(a * 5 + t * 2.1 + phase) + 0.04 * Math.sin(a * 3 - t * 1.6);
+    if (i) ctx.lineTo(Math.cos(a) * w, Math.sin(a) * w); else ctx.moveTo(Math.cos(a) * w, Math.sin(a) * w);
+  }
+  ctx.fill();
+  const k = (t * 0.32 + phase) % 1;
+  ctx.strokeStyle = `rgba(255,255,255,${(0.2 * Math.sin(k * Math.PI)).toFixed(3)})`;
+  ctx.lineWidth = 1.2 / rx;
+  ellipse(ctx, 0, 0, 1.05 + k * 0.55, 1.05 + k * 0.55);
+  ctx.stroke();
+  ctx.restore();
+};
+
+// Each has their own coat: Jonny a deeper chestnut, Ellis a lighter golden brown.
+const FUR = {
+  Jonny: { main: '#a86f43', rgb: '168,111,67', muzzle: '#ba8255', ear: '#7a4c2c', tuft: '#84552f', deep: '120,76,44' },
+  Ellis: { main: '#cc965f', rgb: '204,150,95', muzzle: '#dcaa74', ear: '#9c6a40', tuft: '#a87445', deep: '150,100,58' },
+};
+const furOf = (c) => FUR[c.name] || FUR.Jonny;
+
+// The body, front at the origin and rump behind: narrow shoulders, round wide hips, like a pear.
+const pearBody = (f) => {
+  ctx.save();
+  ctx.translate(-37, 0); ctx.scale(f, f); ctx.translate(37, 0);
+  ctx.beginPath();
+  ctx.moveTo(14, 0);
+  ctx.bezierCurveTo(14, 17, -2, 22, -24, 28);
+  ctx.bezierCurveTo(-52, 37, -91, 38, -91, 0);
+  ctx.bezierCurveTo(-91, -38, -52, -37, -24, -28);
+  ctx.bezierCurveTo(-2, -22, 14, -17, 14, 0);
+  ctx.closePath();
+  ctx.restore();
+};
+
+// Pyjamas and wedding clothes, worn on the back. Each is drawn over the fur, clipped to the body,
+// with anything that trails (tails, a train, a veil) outside it.
+const moon = (x, y, r, col, base) => {
+  ctx.fillStyle = col; ellipse(ctx, x, y, r, r); ctx.fill();
+  ctx.fillStyle = base; ellipse(ctx, x + r * 0.45, y - r * 0.35, r * 0.82, r * 0.82); ctx.fill();
+};
+const wornOnBody = (kind, her, wc) => {
+  const clipBody = () => { pearBody(0.97); ctx.clip(); };
+  if (kind === 'pjs' && !her) {
+    // Jonny's pyjama bottoms: long striped pants with little moons, and a drawstring at the waist.
+    ctx.save(); clipBody();
+    ctx.fillStyle = '#8e9be0'; ctx.fillRect(-112, -50, 64, 100);
+    ctx.strokeStyle = 'rgba(255,255,255,.32)'; ctx.lineWidth = 2.2;
+    for (let y = -42; y <= 42; y += 7) { ctx.beginPath(); ctx.moveTo(-112, y); ctx.lineTo(-48, y); ctx.stroke(); }
+    for (const [x, y] of [[-60, -17], [-74, 5], [-62, 21], [-84, -9], [-82, 23], [-71, -29]]) moon(x, y, 3, '#ffe08a', '#8e9be0');
+    ctx.fillStyle = '#6f7bc4'; ctx.fillRect(-53, -50, 5.5, 100);
+    ctx.restore();
+    ctx.strokeStyle = '#fffaf2'; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+    for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(-50, s * 1.5); ctx.quadraticCurveTo(-56, s * 5, -60, s * 3); ctx.stroke(); }
+  } else if (kind === 'pjs') {
+    // Ellis's pyjamas: a pink top with white dots and buttons, and short pants with little hearts.
+    ctx.save(); clipBody();
+    ctx.fillStyle = '#ff9fc2'; ctx.fillRect(-112, -50, 64, 100);
+    ctx.fillStyle = 'rgba(255,255,255,.85)';
+    for (const [x, y] of [[-62, -18], [-76, 4], [-64, 20], [-86, -10], [-84, 22], [-72, -30]]) heartPath(ctx, x, y + 2, 5.5), ctx.fill();
+    ctx.fillStyle = '#ffc4da'; ctx.fillRect(-50, -50, 70, 100);
+    ctx.fillStyle = 'rgba(255,255,255,.9)';
+    for (let x = -46; x < 0; x += 8) for (let y = -36 + ((x / 8) % 2 ? 4 : 0); y <= 36; y += 8) { ellipse(ctx, x, y, 1.5, 1.5); ctx.fill(); }
+    ctx.fillStyle = '#fff'; for (let y = -40; y <= 40; y += 5) { ellipse(ctx, -50, y, 2.6, 2.6); ctx.fill(); }
+    ctx.restore();
+    for (const x of [-24, -34, -44]) { ctx.fillStyle = '#fff'; ellipse(ctx, x, 0, 2.2, 2.2); ctx.fill(); ctx.fillStyle = wc.deep; ellipse(ctx, x, 0, 0.8, 0.8); ctx.fill(); }
+  } else if (kind === 'tux') {
+    // A black tailcoat: satin lapels, a white shirt at the collar with a flower in his colour, and
+    // two tails split over the back.
+    for (const s of [-1, 1]) {
+      ctx.fillStyle = 'rgba(30,20,40,.25)'; ctx.beginPath(); ctx.moveTo(-74, s * 2); ctx.lineTo(-74, s * 15); ctx.quadraticCurveTo(-92, s * 18, -107, s * 11); ctx.quadraticCurveTo(-92, s * 4, -74, s * 2); ctx.fill();
+      ctx.fillStyle = '#2b2733'; ctx.beginPath(); ctx.moveTo(-74, s * 1); ctx.lineTo(-74, s * 14); ctx.quadraticCurveTo(-92, s * 17, -106, s * 9.5); ctx.quadraticCurveTo(-92, s * 3, -74, s * 1); ctx.fill();
+    }
+    ctx.save(); clipBody();
+    ctx.fillStyle = '#2b2733'; ctx.fillRect(-80, -50, 100, 100);
+    const g = ctx.createRadialGradient(-44, -14, 2, -44, -14, 34);
+    g.addColorStop(0, 'rgba(255,255,255,.16)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(-80, -50, 100, 100);
+    ctx.strokeStyle = '#17141d'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(-46, 0); ctx.lineTo(-80, 0); ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = '#fffaf5'; ctx.beginPath(); ctx.moveTo(-12, -10); ctx.lineTo(-36, 0); ctx.lineTo(-12, 10); ctx.closePath(); ctx.fill();
+    for (const s of [-1, 1]) { ctx.fillStyle = '#4a4555'; ctx.beginPath(); ctx.moveTo(-12, s * 10); ctx.lineTo(-36, 0); ctx.lineTo(-28, s * 15); ctx.lineTo(-12, s * 19); ctx.closePath(); ctx.fill(); }
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; ctx.fillStyle = wc.main; ellipse(ctx, -24 + Math.cos(a) * 2.2, 13 + Math.sin(a) * 2.2, 1.8, 1.8); ctx.fill(); }
+    ctx.fillStyle = '#ffe08a'; ellipse(ctx, -24, 13, 1.3, 1.3); ctx.fill();
+  } else if (kind === 'gown') {
+    // A white wedding dress with lace at the edges and a pink sash and bow, a train floating out
+    // behind, and a sheer veil from the back of her head over it all.
+    ctx.fillStyle = 'rgba(60,40,50,.12)'; ellipse(ctx, -98, 3, 24, 29); ctx.fill();
+    ctx.fillStyle = 'rgba(255,251,248,.95)'; ellipse(ctx, -100, 0, 24, 29); ctx.fill();
+    ctx.strokeStyle = 'rgba(232,205,218,.95)'; ctx.lineWidth = 1.2; ctx.setLineDash([2, 3]); ellipse(ctx, -100, 0, 21, 26); ctx.stroke(); ctx.setLineDash([]);
+    ctx.save(); clipBody();
+    const g = ctx.createLinearGradient(0, -40, 0, 40);
+    g.addColorStop(0, '#efe4ea'); g.addColorStop(0.3, '#fffbf8'); g.addColorStop(0.7, '#fffbf8'); g.addColorStop(1, '#efe4ea');
+    ctx.fillStyle = g; ctx.fillRect(-112, -50, 132, 100);
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(232,205,218,.95)'; ctx.lineWidth = 1.2; ctx.setLineDash([2, 3]); pearBody(0.9); ctx.stroke(); ctx.setLineDash([]);
+    ctx.save(); clipBody(); ctx.fillStyle = wc.main; ctx.fillRect(-46, -50, 6.5, 100); ctx.restore();
+    ctx.fillStyle = wc.main;
+    for (const s of [-1, 1]) { ellipse(ctx, -43, s * 5, 4, 5.5, s * 0.5); ctx.fill(); }
+    ctx.fillStyle = wc.deep; ellipse(ctx, -43, 0, 2.4, 2.4); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.42)'; ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(-10, -15); ctx.quadraticCurveTo(-62, -48, -122, -28); ctx.quadraticCurveTo(-134, 0, -122, 28); ctx.quadraticCurveTo(-62, 48, -10, 15); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.9)';
+    for (const [x, y] of [[-70, -24], [-92, 12], [-110, -8], [-58, 22], [-104, 26]]) { ellipse(ctx, x, y, 1, 1); ctx.fill(); }
+  }
+};
+// Sleeves and trouser legs on the feet under the water.
+const legWear = (kind, her, hind, side) => {
+  const sleeve = (col, cuff, end) => {
+    ctx.fillStyle = col; rrect(ctx, -7, side > 0 ? -8 : -end, 14, 8 + end, 5); ctx.fill();
+    ctx.fillStyle = cuff; rrect(ctx, -7.4, side > 0 ? end - 2.5 : -end - 0.5, 14.8, 3, 1.5); ctx.fill();
+  };
+  if (kind === 'pjs' && !her && hind) sleeve('rgba(142,155,224,.8)', 'rgba(111,123,196,.9)', 8);
+  else if (kind === 'pjs' && her) sleeve(hind ? 'rgba(255,159,194,.8)' : 'rgba(255,196,218,.8)', 'rgba(255,255,255,.85)', hind ? 1 : 0);
+  else if (kind === 'tux') sleeve('rgba(43,39,51,.75)', hind ? 'rgba(43,39,51,.85)' : 'rgba(255,250,245,.9)', 8);
+};
+
+const capyUnderwater = (c, t) => {
+  const fur = furOf(c), dress = outfitOf(c.name).body, her = c.tag === '#ffc2d5', wc = wearColours(c.tag);
+  ctx.save();
+  ctx.translate(c.x, c.y); ctx.rotate(c.a); ctx.scale(c.k, c.k);
+  // Four feet paddling under the water while they swim, front and back taking turns, and still at rest.
+  // How hard (c.paddle) and how far through a stroke (c.stroke) are kept up to date as they move.
+  const paddle = c.paddle || 0;
+  [-62, -2].forEach((lx, i) => {
+    for (const side of [-1, 1]) {
+      const stroke = (c.stroke || 0) + c.phase + i * Math.PI + (side > 0 ? Math.PI / 2 : 0);
+      const swing = Math.sin(stroke) * 7 * paddle;
+      ctx.save();
+      ctx.translate(lx + swing, side * (i ? 25 : 31));
+      ctx.rotate(side * (0.35 + Math.cos(stroke) * 0.35 * paddle));
+      ctx.fillStyle = `rgba(${fur.deep},.45)`; ellipse(ctx, 0, side * 4, 6.5, 8.5); ctx.fill();
+      ctx.fillStyle = `rgba(${fur.deep},.32)`;
+      for (const toe of [-3.6, 0, 3.6]) { ellipse(ctx, toe, side * 11.5, 2.3, 2.3); ctx.fill(); }
+      if (dress) legWear(dress, her, i === 0, side);
+      ctx.restore();
+    }
+  });
+  // The part under the water, soft and blurred.
+  ctx.fillStyle = `rgba(${fur.deep},.42)`; pearBody(1.06); ctx.fill();
+  // Where the back meets the water.
+  waterline(-38, 48, 25, t, c.phase + 1.3);
+  // The back above the water: the same fur as the head, fading out into the water at its edges.
+  for (let i = 0; i < 7; i++) { ctx.fillStyle = `rgba(${fur.rgb},${i < 6 ? 0.16 : 0.75})`; pearBody(0.97 - i * 0.022); ctx.fill(); }
+  // A darker stripe down the spine, little strokes of fur, and soft light along the back.
+  ctx.lineCap = 'round';
+  for (const [w, a] of [[10, 0.08], [6, 0.1], [3, 0.12]]) {
+    ctx.strokeStyle = `rgba(${fur.deep},${a})`; ctx.lineWidth = w;
+    ctx.beginPath(); ctx.moveTo(-72, 0); ctx.quadraticCurveTo(-42, 1, -12, 0); ctx.stroke();
+  }
+  ctx.strokeStyle = `rgba(${fur.deep},.35)`; ctx.lineWidth = 1.5;
+  for (const [x, y] of [[-72, -16], [-58, -22], [-44, -22], [-30, -18], [-66, 16], [-52, 22], [-38, 21], [-24, 16]]) {
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x - 3, y * 1.08, x - 6, y * 1.02); ctx.stroke();
+  }
+  const shine = ctx.createRadialGradient(-44, -13, 2, -44, -13, 30);
+  shine.addColorStop(0, 'rgba(255,238,210,.42)'); shine.addColorStop(1, 'rgba(255,238,210,0)');
+  ctx.fillStyle = shine; pearBody(0.82); ctx.fill();
+  if (dress) wornOnBody(dress, her, wc);
+  ctx.restore();
+};
+
+const capyHead = (c, t) => {
+  ctx.save();
+  ctx.translate(c.x, c.y); ctx.rotate(c.a); ctx.scale(c.k, c.k);
+  // The water only meets the head round the front: behind it is the back.
+  ctx.save(); ctx.beginPath(); ctx.rect(-4, -70, 120, 140); ctx.clip();
+  waterline(10, 30, 24, t, c.phase);
+  ctx.restore();
+  // Cooking: a little sway, and now and then a lean forward to take a bite from the tray.
+  if (activity === 'cook' && c.snug) ctx.translate(Math.sin(t * 3.2 + c.phase) * 1.5 + biteLean(c, t) * 13, 0);
+  const gaming = activity === 'game' && c.snug;
+  if (gaming) { ctx.translate(0, gameLean(t) * 3.5); ctx.rotate(gameLean(t) * 0.07); }
+  // At the gym the head pushes up out of the water with every lift.
+  const lift = activity === 'gym' && c.snug ? repLift(c, t) : 0;
+  const boing = Math.sin(c.squish * Math.PI) * 0.08;
+  // Asleep, each breathes slowly in and out.
+  const breath = activity === 'nap' ? Math.sin(t * 1.4 + c.phase) * 0.025 * (c.rest || 0) : 0;
+  ctx.scale((1 + boing) * (1 + lift * 0.05 + breath), (1 - boing) * (1 + lift * 0.05 + breath));
+  const worn = outfitOf(c.name), fur = furOf(c);
+  wornAtNeck(worn.neck, c.tag);
+  for (const s of [-1, 1]) {
+    ctx.fillStyle = fur.ear; ellipse(ctx, -12, s * 20, 6.5, 4.8); ctx.fill();
+    ctx.fillStyle = '#f2a7b6'; ellipse(ctx, -12, s * 20, 3.4, 2.5); ctx.fill();
+  }
+  ctx.fillStyle = fur.main; rrect(ctx, -18, -21, 56, 42, 19); ctx.fill();
+  ctx.fillStyle = fur.muzzle; ellipse(ctx, 27, 0, 13, 18); ctx.fill();
+  // Soft light across the top of the head, fading out rather than a hard-edged patch.
+  const sheen = ctx.createRadialGradient(2, -9, 2, 2, -9, 30);
+  sheen.addColorStop(0, 'rgba(255,232,200,.3)'); sheen.addColorStop(1, 'rgba(255,232,200,0)');
+  ctx.fillStyle = sheen; rrect(ctx, -18, -21, 56, 42, 19); ctx.fill();
+  // A little tuft of hair on top.
+  ctx.strokeStyle = fur.tuft; ctx.lineWidth = 2; ctx.lineCap = 'round';
+  for (const s of [-1, 0, 1]) { ctx.beginPath(); ctx.moveTo(-9, s * 4); ctx.quadraticCurveTo(-3, s * 5.5, 0, s * 3); ctx.stroke(); }
+  if (activity === 'gym' && c.snug) {
+    // A sweatband in their colour.
+    ctx.fillStyle = c.tag; rrect(ctx, -2, -22.5, 7.5, 45, 3.5); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(1.75, -20); ctx.lineTo(1.75, 20); ctx.stroke();
+  }
+  ctx.fillStyle = '#5a3a26'; rrect(ctx, 33, -10, 7, 20, 3.5); ctx.fill();
+  for (const s of [-1, 1]) {
+    ctx.fillStyle = `rgba(255,140,170,${0.5 + 0.4 * c.happy})`;
+    ellipse(ctx, 19, s * 17, 5 + c.happy * 1.5, 3.2); ctx.fill();
+    // Closed while snuggled or napping, and squeezed shut at the top of a lift; open to watch the pot or between reps.
+    if (c.eyes === 'closed' || lift >= 0.7 || (c.snug && activity !== 'cook' && activity !== 'gym' && activity !== 'game')) {
+      ctx.strokeStyle = '#3e2818'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(7, s * 13.5); ctx.quadraticCurveTo(11, s * 16.5, 15, s * 13.5); ctx.stroke();
+    } else {
+      // A quick, natural blink every seven seconds or so.
+      const local = (t + c.phase) % 7;
+      const open = local < 0.16 ? 1 - Math.sin((local / 0.16) * Math.PI) * 0.9 : 1;
+      ctx.fillStyle = '#2e1d12'; ellipse(ctx, 11, s * 14.5, 2.8, 2.8 * open); ctx.fill();
+      if (open > 0.6) { ctx.fillStyle = '#fff'; ellipse(ctx, 12, s * 14.5 - 1, 0.9, 0.9); ctx.fill(); }
+    }
+  }
+  if (activity === 'gym' && c.snug) {
+    // A little dumbbell held overhead: it looks bigger as it comes up toward us, and its shadow falls further away.
+    const sc = 0.78 + lift * 0.42, off = 4 + lift * 10;
+    ctx.save();
+    ctx.rotate(-c.a);
+    softShadow(off, off * 1.3, 20 * sc, 20 * sc, 0.55);
+    ctx.restore();
+    ctx.save();
+    // Held back over the crown so their faces still show.
+    ctx.translate(-12, 0); ctx.scale(sc, sc);
+    ctx.fillStyle = '#a9a3b3'; rrect(ctx, -2.4, -18, 4.8, 36, 2.4); ctx.fill();
+    for (const s of [-1, 1]) {
+      ctx.fillStyle = c.tag; rrect(ctx, -8, s * 18 - 5, 16, 10, 3.5); ctx.fill();
+      ctx.strokeStyle = 'rgba(80,60,110,.3)'; ctx.lineWidth = 1.4; rrect(ctx, -8, s * 18 - 5, 16, 10, 3.5); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  if (gaming) {
+    // The controller in their colour, tipped into the turns and jiggling as the buttons get mashed.
+    ctx.save();
+    ctx.translate(CONTROLLER_REACH + Math.sin(t * 31 + c.phase) * 0.5, Math.sin(t * 23 + c.phase * 2) * 0.5);
+    softShadow(3, 4, 20, 13, 0.6);
+    ctx.rotate(Math.PI / 2 + gameLean(t) * 0.3);
+    ctx.scale(0.82, 0.82);
+    gamepad(ctx, c.tag);
+    ctx.restore();
+  }
+  // Something on their head, seen from above like the rest of them, so it turns with the head. On a
+  // birthday or the anniversary it's a party hat instead. It all comes off for the gym, where the
+  // dumbbell goes overhead.
+  // Up in the air: flying goggles, whatever else is on.
+  const face = airborne(c.name) ? 'goggles' : worn.face;
+  if (face) wornOnFace(face, c.tag);
+  const wear = activity === 'gym' && c.snug ? null : party ? 'party' : worn.head;
+  if (wear) {
+    // Which way is up the screen, in the head's own frame, for the tall hats to lean.
+    hatUp = { x: -Math.sin(c.a), y: -Math.cos(c.a) };
+    wornOnHead(wear, c.tag);
+  }
+  // The tower: each mandarin higher up sits closer to us, so it looks a little bigger, leans up the
+  // screen whichever way the capybara faces (so every layer shows), and sways more.
+  ctx.translate(-2, 0);
+  const up = { x: -Math.sin(c.a), y: -Math.cos(c.a) };
+  c.stack.forEach((item, i) => {
+    const level = i + 1, lift = 1 - item.drop;
+    const sway = Math.sin(t * 1.8 + level * 0.8 + c.phase) * level * (c.toppleAt ? 2.6 : 1.3);
+    const rise = (level - 1) * 6.5;
+    ctx.save();
+    ctx.translate(up.x * rise + sway, up.y * rise + sway * 0.5);
+    softShadow(3, 4, 13, 13, 0.8 * item.drop);
+    ctx.globalAlpha = 0.35 + 0.65 * item.drop;
+    const sc = (0.62 + level * 0.1) * (1 + lift * 0.9);
+    ctx.rotate(item.rot);
+    ctx.scale(sc, sc);
+    mandarinBody();
+    ctx.restore();
+  });
+  ctx.restore();
+};
+
+const nameTag = (c, t) => {
+  const left = c.tagUntil - t;
+  if (left <= 0) return;
+  // Pops in, then fades out over its last half second, however long it's up for.
+  const shown = Math.max(0, t - c.tagFrom), pop = Math.min(1, shown / 0.18), fade = Math.min(1, left / 0.5);
+  const h = toView(headPoint(c));
+  const fs = Math.min(30, 12.5 * pondPerPx);
+  ctx.font = `600 ${fs.toFixed(1)}px Fredoka, Figtree, sans-serif`;
+  const w = ctx.measureText(c.name).width + fs * 1.1, hgt = fs * 1.55;
+  const x = h.x - w / 2, y = h.y + 42 * c.k - (1 - pop) * 8;
+  ctx.globalAlpha = 0.94 * fade * pop;
+  ctx.fillStyle = c.tag;
+  rrect(ctx, x, y, w, hgt, hgt / 2); ctx.fill();
+  ctx.globalAlpha = fade * pop;
+  ctx.fillStyle = c.tagInk;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(c.name, h.x, y + hgt / 2 + fs * 0.04);
+  ctx.globalAlpha = 1;
+};
+
+// On my way, in the pond: whoever's on a train has a little ticket saying how long until they're
+// in, floating over them on a string like a balloon. When the train gets in, it pops off in a sparkle.
+const tickets = {};
+const ticketPath = (x0, y0, w, h, stub) => {
+  const r = h * 0.2, n = h * 0.16, xs = x0 + stub, x1 = x0 + w, y1 = y0 + h;
+  ctx.beginPath();
+  ctx.moveTo(x0 + r, y0); ctx.lineTo(xs - n, y0); ctx.arc(xs, y0, n, Math.PI, 0, true);
+  ctx.lineTo(x1 - r, y0); ctx.arcTo(x1, y0, x1, y0 + r, r); ctx.lineTo(x1, y1 - r); ctx.arcTo(x1, y1, x1 - r, y1, r);
+  ctx.lineTo(xs + n, y1); ctx.arc(xs, y1, n, 0, Math.PI, true);
+  ctx.lineTo(x0 + r, y1); ctx.arcTo(x0, y1, x0, y1 - r, r); ctx.lineTo(x0, y0 + r); ctx.arcTo(x0, y0, x0 + r, y0, r);
+  ctx.closePath();
+};
+// A flight's ticket: when it leaves (or "boarding"), how long is left in the air, then "landed!".
+const airTicket = (name) => {
+  const f = airNow(name);
+  if (!f || f.phase === 'cancelled' || f.phase === 'diverted') return null;
+  const now = Date.now();
+  if (f.phase === 'landed') return now - f.arr.at < 20 * 60e3 ? { key: `${f.number}:${f.date}`, done: true, text: 'landed!' } : null;
+  if (f.phase === 'flying') return { key: `${f.number}:${f.date}`, done: false, text: stayLeft(f.arr.at - now), far: clamp((now - f.dep.at) / Math.max(1, f.arr.at - f.dep.at), 0, 1) };
+  if (f.dep.at - now > 6 * 3600e3) return null;
+  return { key: `${f.number}:${f.date}`, done: false, text: f.phase === 'boarding' ? 'boarding' : f.dep.at - now < 60 * 60e3 ? `in ${Math.max(1, minsUntil(f.dep.at))} min` : flyClock(f.dep.at) };
+};
+// A little plane, nose to the right, r from the middle to the nose.
+const planePath = (g, r) => {
+  g.beginPath();
+  g.moveTo(r, 0);
+  g.quadraticCurveTo(r * 0.9, -r * 0.16, r * 0.55, -r * 0.16);
+  g.lineTo(r * 0.12, -r * 0.16); g.lineTo(-r * 0.32, -r * 0.92); g.lineTo(-r * 0.56, -r * 0.92); g.lineTo(-r * 0.3, -r * 0.16);
+  g.lineTo(-r * 0.7, -r * 0.16); g.lineTo(-r * 0.9, -r * 0.5); g.lineTo(-r * 1.04, -r * 0.5); g.lineTo(-r * 0.92, 0);
+  g.lineTo(-r * 1.04, r * 0.5); g.lineTo(-r * 0.9, r * 0.5); g.lineTo(-r * 0.7, r * 0.16);
+  g.lineTo(-r * 0.3, r * 0.16); g.lineTo(-r * 0.56, r * 0.92); g.lineTo(-r * 0.32, r * 0.92); g.lineTo(r * 0.12, r * 0.16);
+  g.lineTo(r * 0.55, r * 0.16); g.quadraticCurveTo(r * 0.9, r * 0.16, r, 0);
+  g.closePath();
+};
+const travelTicket = (c, t) => {
+  const w = onways[c.name], st = tickets[c.name] || (tickets[c.name] = {});
+  const air = airTicket(c.name);
+  if (!air && (!w || !STATION_NAMES[w.from])) { st.key = null; return; }
+  const live = air ? null : liveWay(w);
+  if (live?.cancelled) return;
+  const key = air ? air.key : `${w.from}:${w.to}:${w.leaves}`, m = air ? (air.done ? 0 : 1) : minsUntil(live.arrives);
+  // Already in when it's first seen (the app was opened after): nothing to pop.
+  if (st.key !== key) Object.assign(st, { key, from: t, popAt: m <= 0 ? -1 : 0, burst: false });
+  if (st.popAt === -1 || (st.popAt && t - st.popAt > 0.6)) return;
+  const fs = Math.min(26, 11 * pondPerPx), text = air ? air.text : m >= 60 ? clock(live.arrives) : m > 0 ? `${m} min` : 'here!';
+  ctx.font = `600 ${fs.toFixed(1)}px Fredoka, Figtree, sans-serif`;
+  const stub = fs * 1.55, tw = stub + ctx.measureText(text).width + fs * 1.05, th = fs * (air && air.far !== undefined ? 2 : 1.75);
+  // Floating just over her back on a little string, whichever way she's facing (or just under,
+  // when she's up against the top of the pond). The middle of her, nose to tail, and how far she
+  // reaches up or down the screen from there.
+  const mid = toView({ x: c.x - Math.cos(c.a) * 25 * c.k, y: c.y - Math.sin(c.a) * 25 * c.k });
+  const reach = Math.hypot(70 * Math.sin(c.a), 36 * Math.cos(c.a)) * c.k;
+  const lift = reach + 9 * c.k + th / 2, bob = Math.sin(t * 1.8 + c.phase) * 1.6;
+  const up = mid.y - lift > th / 2 + 6;
+  const x = clamp(mid.x, tw / 2 + 8, VW - tw / 2 - 8);
+  const y = (up ? mid.y - lift : Math.min(mid.y + lift, VH - th / 2 - 8)) + bob;
+  if (m <= 0 && !st.popAt) st.popAt = t;
+  if (st.popAt && !st.burst) {
+    st.burst = true;
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU + rand(-0.2, 0.2), v = rand(60, 100); sparkles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0 }); }
+  }
+  const pop = st.popAt ? (t - st.popAt) / 0.6 : 0;
+  const scale = st.popAt ? 1 + pop * 0.5 : backOut(Math.min(1, (t - st.from) / 0.4));
+  // The string, from her back up to the ticket.
+  if (!st.popAt) {
+    const end = up ? y + th / 2 : y - th / 2, start = up ? mid.y - reach + 2 * c.k : mid.y + reach - 2 * c.k;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, (t - st.from) / 0.4);
+    ctx.strokeStyle = c.tagInk; ctx.lineWidth = Math.max(1, 1.2 * pondPerPx); ctx.lineCap = 'round'; ctx.setLineDash([2.5, 3]);
+    ctx.beginPath(); ctx.moveTo(mid.x, start); ctx.quadraticCurveTo(mid.x + (x - mid.x) * 0.3 + Math.sin(t * 1.4 + c.phase) * 3, (start + end) / 2, x, end); ctx.stroke();
+    ctx.restore();
+  }
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(Math.sin(t * 1.2 + c.phase) * 0.06); ctx.scale(scale, scale);
+  ctx.globalAlpha = 1 - pop;
+  ctx.shadowColor = 'rgba(60,40,70,.2)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
+  ctx.fillStyle = 'rgba(255,255,255,.96)';
+  ticketPath(-tw / 2, -th / 2, tw, th, stub); ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.save(); ctx.clip(); ctx.fillStyle = c.tag; ctx.fillRect(-tw / 2, -th / 2, stub, th); ctx.restore();
+  // The tear line, and a little train on the stub.
+  ctx.strokeStyle = 'rgba(90,60,100,.25)'; ctx.lineWidth = 1; ctx.setLineDash([2, 2]);
+  ctx.beginPath(); ctx.moveTo(-tw / 2 + stub, -th / 2 + th * 0.2); ctx.lineTo(-tw / 2 + stub, th / 2 - th * 0.2); ctx.stroke();
+  ctx.setLineDash([]);
+  const u = fs / 13;
+  if (air) {
+    // A little plane on the stub instead of the train.
+    ctx.save(); ctx.translate(-tw / 2 + stub / 2, 0); ctx.rotate(-Math.PI / 4); ctx.fillStyle = c.tagInk;
+    planePath(ctx, 5.4 * u); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = c.tagInk; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, -tw / 2 + stub + (tw - stub) / 2, air.far !== undefined ? -fs * 0.16 : fs * 0.05);
+    // In the air: a tiny line along the bottom, filling in their colour as the flight goes.
+    if (air.far !== undefined) {
+      const lx0 = -tw / 2 + stub + fs * 0.45, lx1 = tw / 2 - fs * 0.45, ly = th / 2 - fs * 0.3, lw = Math.max(1.5, fs * 0.13);
+      ctx.lineCap = 'round'; ctx.lineWidth = lw;
+      ctx.strokeStyle = 'rgba(90,60,100,.14)'; ctx.beginPath(); ctx.moveTo(lx0, ly); ctx.lineTo(lx1, ly); ctx.stroke();
+      ctx.strokeStyle = c.tag; ctx.beginPath(); ctx.moveTo(lx0, ly); ctx.lineTo(lx0 + (lx1 - lx0) * Math.max(0.04, air.far), ly); ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
+  ctx.save(); ctx.translate(-tw / 2 + stub / 2, -u * 0.6);
+  ctx.fillStyle = c.tagInk; rrect(ctx, -4.6 * u, -4.4 * u, 9.2 * u, 8 * u, 2.4 * u); ctx.fill();
+  ctx.fillStyle = c.tag; rrect(ctx, -3.1 * u, -3 * u, 6.2 * u, 2.8 * u, 0.9 * u); ctx.fill();
+  ctx.fillStyle = c.tagInk;
+  ellipse(ctx, -2.4 * u, 4.6 * u, 1.2 * u, 1.2 * u); ctx.fill();
+  ellipse(ctx, 2.4 * u, 4.6 * u, 1.2 * u, 1.2 * u); ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = c.tagInk; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, -tw / 2 + stub + (tw - stub) / 2, fs * 0.05);
+  ctx.restore();
+};
+
+const mandarin = (m, t) => {
+  const lift = 1 - m.drop;
+  const bob = Math.sin(t * 1.6 + m.bob) * 1.5;
+  const sc = 1 + lift * 0.9;
+  ctx.save();
+  ctx.globalAlpha = m.alpha * (0.35 + 0.65 * m.drop);
+  ctx.translate(m.x, m.y - lift * 46 + bob * 0.4);
+  ctx.rotate(m.rot);
+  ctx.scale(sc, sc);
+  if (m.drop >= 1) waterline(0, 14.5, 14.5, t, m.bob);
+  mandarinBody();
+  ctx.restore();
+};

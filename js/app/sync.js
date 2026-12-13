@@ -1,0 +1,157 @@
+// Closing or putting the spring away here means this phone is no longer there.
+const leave = () => {
+  if (!paired()) return;
+  try {
+    fetch('api/spring', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'leave', token }) }).catch(() => {});
+  } catch {}
+};
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { leave(); lastLook = 0; } });
+addEventListener('pagehide', leave);
+// While it's open it checks in now and then, which is also how each phone knows the other is there.
+setInterval(() => { if (document.visibilityState === 'visible') checkInbox(); }, 20000);
+
+// Notifications come through a service worker; browsers without one can still send.
+const canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const worker = 'serviceWorker' in navigator ? navigator.serviceWorker.register('sw.js').catch(() => null) : Promise.resolve(null);
+const keyBytes = (b64) => {
+  const raw = atob((b64 + '='.repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(raw, (ch) => ch.charCodeAt(0));
+};
+// Makes sure the server knows where to reach this phone. Asked again each time the app opens,
+// since a phone's address for notifications can change.
+const syncPush = async () => {
+  if (!canPush || !paired()) return 'unsupported';
+  const reg = await worker;
+  if (!reg) return 'unsupported';
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) {
+    if (Notification.permission !== 'granted') return Notification.permission;
+    const key = saved.get('pushKey');
+    if (!key) return 'unsupported';
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
+  }
+  await api('subscribe', { subscription: sub.toJSON() });
+  return 'granted';
+};
+
+// Their heart arrives: hearts rise from whoever is thinking of you, with their name.
+const receiveLove = (from, at) => {
+  const c = capyNamed(from);
+  if (!c) return;
+  if (at) saved.set('seen', String(at));
+  const t = now(), h = headPoint(c);
+  c.happy = 1;
+  c.tagFrom = t; c.tagUntil = t + TAG_SECONDS + 1;
+  for (let i = 0; i < 10; i++) hearts.push({ ...viewAt(h, rand(-18, 18), -(6)), vx: rand(-16, 16), age: -i * 0.16, big: i % 3 === 0 });
+  if (reduce) draw(t);
+};
+// Opening the app shows a heart that came while it was closed, once.
+let lastLook = 0, notesSeenOnce = false, news = null;
+// Whichever trip each of you said you're on (see "On my way" with the trains).
+let onways = { Jonny: null, Ellis: null };
+// And the flights either of you has lined up (see "Flights" with the trains), soonest first; the
+// pond shows the next one up.
+let airLists = { Jonny: [], Ellis: [] };
+const flightKey = (f) => f.id || `${f.number}:${f.date}`;
+const takeFlights = (all) => {
+  for (const name of ['Jonny', 'Ellis']) {
+    const v = all[name], list = (Array.isArray(v) ? v : v ? [v] : []).filter((f) => f && f.dep && f.arr);
+    airLists[name] = list.sort((a, b) => a.dep.sched - b.dep.sched);
+  }
+};
+// The one up next: the first not yet down (or only just down), else whichever is still showing.
+const airNow = (name) => {
+  const showing = airLists[name].filter(flyShowing), now = Date.now();
+  return showing.find((f) => ['soon', 'boarding', 'flying'].includes(f.phase) || (f.phase === 'landed' && now - f.arr.at < 20 * 60e3)) || showing[0] || null;
+};
+// A little pastel plane, drawn like the weather pictures. Its two wings mirror each other,
+// one above the body and one below, so they lean the same way.
+const PLANE_ICON = '<svg viewBox="0 0 40 40" aria-hidden="true">'
+  + '<path d="M16.5 23.5l-4.6 8.2c-.5.9.5 1.8 1.4 1.3l10.2-7.6z" fill="#d6c8ff" stroke="rgba(120,100,140,.4)" stroke-width="1.3" stroke-linejoin="round"/>'
+  + '<path d="M15.8 20.8l-4.6-8.2c-.5-.9.5-1.8 1.4-1.3l10.2 7.6z" fill="#ffc2d5" stroke="rgba(120,100,140,.4)" stroke-width="1.3" stroke-linejoin="round"/>'
+  + '<path d="M5.5 18.8c0-1.1 1-1.6 1.9-1.2l2.4 1.1h16.4c4.6 0 8.1 1.9 8.6 3.9.5 2.1-2.9 3.9-8.6 3.9H11c-2.6 0-4.4-1.4-5-3.6z" fill="#fffaff" stroke="rgba(120,100,140,.4)" stroke-width="1.3" stroke-linejoin="round"/>'
+  + '<path d="M29.6 20.1c1.9.3 3.2 1 3.7 1.9h-4.6z" fill="#8cc4ee"/>'
+  + '<g fill="#8cc4ee"><circle cx="16" cy="22" r="1.25"/><circle cx="20" cy="22" r="1.25"/><circle cx="24" cy="22" r="1.25"/></g>'
+  + '<path d="M3 30.5h5M5.5 34h6" stroke="#c9c2d6" stroke-width="1.8" stroke-linecap="round"/></svg>';
+// Up in the air right now (by the clock too, between one look at the flight and the next).
+const airborne = (name) => {
+  const f = airNow(name);
+  if (!f || !['soon', 'boarding', 'flying'].includes(f.phase)) return false;
+  const now = Date.now();
+  return f.phase === 'flying' ? now < f.arr.at + 30 * 60e3 : now > f.dep.at + 15 * 60e3 && now < f.arr.at;
+};
+// Flight times are in this phone's own time, with am/pm (and the day, when it isn't today).
+const flyClock = (ms, withDay = true) => {
+  const d = new Date(ms), time = d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }).replace(/\s+/g, '').toLowerCase();
+  return withDay && d.toDateString() !== new Date().toDateString() ? `${d.toLocaleDateString('en-AU', { weekday: 'short' })} ${time}` : time;
+};
+const stayLeft = (ms) => {
+  const m = Math.max(1, Math.round(ms / 60e3));
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
+};
+const checkInbox = async () => {
+  if (!paired() || Date.now() - lastLook < 5000) return;
+  lastLook = Date.now();
+  try {
+    const data = await api('inbox');
+    const { last, spin, who, key, moods: fresh, together: both, notes, outfits: dressed, news: count } = data;
+    if (Number.isFinite(count)) news = count;
+    if (data.weathers) { forecasts = data.weathers; renderSkies(); }
+    if (data.onways) { onways = data.onways; renderTrips(); }
+    if (data.flights) { takeFlights(data.flights); renderTrips(); }
+    if (data.gacha) takeGacha(data.gacha);
+    // The server has the last word on whose phone this is.
+    if (who && who !== me) { me = who; saved.set('me', me); }
+    flushOutbox();
+    if (fresh) takeMoods(fresh);
+    if (notes) { takeNotes(notes, notesSeenOnce); notesSeenOnce = true; }
+    if (dressed) takeOutfits(dressed);
+    // The other one just opened the spring (or already had it open): they give a splash.
+    if (both && !together) hello(me === 'Jonny' ? 'Ellis' : 'Jonny');
+    together = Boolean(both);
+    checkGoodnight();
+    if (key) saved.set('pushKey', key);
+    if (last && last.at > Number(saved.get('seen') || 0)) receiveLove(last.from, last.at);
+    // A spin from just now plays out, as it would have from a notification.
+    if (spin && spin.by !== me && spin.at > Number(saved.get('seenSpin') || 0)) seeSpin(spin, document.visibilityState === 'visible' && Date.now() - spin.at < 20000);
+  } catch (err) {
+    if (err.reason === 'device') openPair();
+  }
+};
+// The server sends no notification to a phone with the spring open, so while both are here each
+// spring checks every few seconds whether anything has been sent, and if so looks in the inbox.
+setInterval(async () => {
+  if (!together || !paired() || document.visibilityState !== 'visible' || !navigator.onLine) return;
+  try {
+    const { news: count, together: both } = await api('ping');
+    if (news !== null && count !== news) { lastLook = 0; checkInbox(); }
+    news = count;
+    if (!both) together = false;
+  } catch {}
+}, 5000);
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if (e.data && e.data.kind === 'love' && e.data.from !== me) receiveLove(e.data.from, e.data.at);
+    if (e.data && e.data.kind === 'spin' && e.data.by !== me) seeSpin(e.data, document.visibilityState === 'visible');
+    // A boat is on its way: fetch it, and it sails in.
+    if (e.data && e.data.kind === 'note' && e.data.from !== me) { lastLook = 0; checkInbox(); }
+    // They're on their way: the inbox says which trip.
+    if (e.data && e.data.kind === 'onway' && e.data.from !== me) { lastLook = 0; checkInbox(); }
+    if (e.data && e.data.kind === 'flight' && e.data.from !== me) { lastLook = 0; checkInbox(); }
+    if (e.data && e.data.kind === 'mood' && e.data.from !== me) { lastLook = 0; checkInbox(); }
+    if (e.data && e.data.kind === 'gacha' && e.data.from !== me) { lastLook = 0; checkInbox(); }
+  });
+}
+// Where to send notifications is checked on opening, and again on coming back to the app if it's
+// been a while: a phone can drop it while the app sits in the background, and this signs it up again.
+let pushSynced = 0;
+const resyncPush = () => {
+  if (!paired() || Date.now() - pushSynced < 10 * 60e3) return;
+  pushSynced = Date.now();
+  syncPush().catch(() => {});
+};
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { checkInbox(); resyncPush(); } });
+if (paired()) {
+  checkInbox();
+  resyncPush();
+}
