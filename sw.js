@@ -65,67 +65,80 @@ self.addEventListener('fetch', (event) => {
 
 const PEOPLE = ['Jonny', 'Ellis'];
 const named = (name) => (PEOPLE.includes(name) ? name : null);
+const short = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+const someone = (m) => m.from || 'Someone';
+// When they'll get in, in Sydney time (where the trains are).
+const sydneyClock = (ms) => new Date(ms).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', timeZone: 'Australia/Sydney' });
+// A flight's times are in this phone's own time, with the day when it isn't today.
+const flightClock = (ms) => {
+  const d = new Date(ms), time = d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }).replace(/\s+/g, '').toLowerCase();
+  return d.toDateString() === new Date().toDateString() ? time : `${d.toLocaleDateString('en-AU', { weekday: 'short' })} ${time}`;
+};
+
+// Every kind of notification the server sends, one entry each: which parts of the message are kept
+// (only what's expected, cut to size), and the title and line shown. To add a kind, add an entry.
+const KINDS = {
+  love: {
+    keep: (d) => ({ from: named(d.from), at: d.at }),
+    title: (m) => `${someone(m)} is thinking of you 💕`,
+  },
+  spin: {
+    keep: (d) => ({ by: named(d.by), winner: named(d.winner), at: d.at }),
+    title: (m) => `The mandarin picked ${m.winner || 'one of you'} 🍊`,
+  },
+  // A note's words aren't sent here: they stay folded in the boat until it's tapped in the spring.
+  note: {
+    keep: (d) => ({ from: named(d.from), id: typeof d.id === 'string' ? d.id.slice(0, 40) : null, at: d.at }),
+    title: (m) => `${someone(m)} sent you a paper boat ⛵`,
+  },
+  mood: {
+    keep: (d) => ({ from: named(d.from), mood: d.mood === 'pooping' ? 'pooping' : null, at: d.at }),
+    title: (m) => `${someone(m)}'s pooping 💩`,
+  },
+  onway: {
+    keep: (d) => ({ from: named(d.from), to: short(d.to, 20), line: short(d.line, 40), arrives: Number(d.arrives) || null }),
+    title: (m) => `${someone(m)} is on the way 🚆`,
+    body: (m) => (m.arrives ? [m.line, `at ${m.to || 'the station'} ${sydneyClock(m.arrives)}`].filter(Boolean).join(' · ') : undefined),
+  },
+  flight: {
+    keep: (d) => ({
+      from: named(d.from), event: ['added', 'off', 'late', 'landed', 'cancelled', 'diverted'].includes(d.event) ? d.event : 'added',
+      number: short(d.number, 10), to: short(d.to, 30), at: Number(d.at) || null, late: Math.max(0, Math.min(1440, Number(d.late) || 0)),
+    }),
+    title: (m) => ({
+      added: `${someone(m)} is flying${m.to ? ` to ${m.to}` : ''} ✈️`,
+      off: `${someone(m)} took off ✈️`,
+      late: `${someone(m)}'s flight is running late`,
+      landed: `${someone(m)} landed${m.to ? ` in ${m.to}` : ''} 🛬`,
+      cancelled: `${someone(m)}'s flight was cancelled`,
+      diverted: `${someone(m)}'s flight was diverted`,
+    })[m.event],
+    body: (m) => [m.number, m.at && {
+      added: `leaves ${flightClock(m.at)}`,
+      off: `lands${m.to ? ` in ${m.to}` : ''} ${flightClock(m.at)}${m.late >= 30 ? ` (${m.late} min late)` : ''}`,
+      late: `now lands ${flightClock(m.at)}${m.late ? ` (${m.late} min late)` : ''}`,
+    }[m.event]].filter(Boolean).join(' · ') || undefined,
+  },
+  gacha: {
+    keep: (d) => ({ from: named(d.from), recipe: short(d.recipe, 30), name: short(d.name, 40), at: d.at }),
+    title: (m) => `${someone(m)} picked dinner 🍳`,
+    body: (m) => m.name || undefined,
+  },
+};
 
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { data = {}; }
-  const kind = ['spin', 'note', 'onway', 'flight', 'mood', 'gacha'].includes(data.kind) ? data.kind : 'love';
-  const short = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
-  const message = kind === 'spin'
-    ? { kind, by: named(data.by), winner: named(data.winner), at: data.at }
-    : kind === 'onway'
-      ? { kind, from: named(data.from), to: short(data.to, 20), line: short(data.line, 40), arrives: Number(data.arrives) || null }
-    : kind === 'flight'
-      ? { kind, from: named(data.from), event: ['added', 'off', 'late', 'landed', 'cancelled', 'diverted'].includes(data.event) ? data.event : 'added',
-        number: short(data.number, 10), to: short(data.to, 30), at: Number(data.at) || null, late: Math.max(0, Math.min(1440, Number(data.late) || 0)) }
-    : kind === 'mood'
-      ? { kind, from: named(data.from), mood: data.mood === 'pooping' ? 'pooping' : null, at: data.at }
-    : kind === 'gacha'
-      ? { kind, from: named(data.from), recipe: short(data.recipe, 30), name: short(data.name, 40), at: data.at }
-    : kind === 'note'
-      ? { kind, from: named(data.from), id: typeof data.id === 'string' ? data.id.slice(0, 40) : null, at: data.at }
-      : { kind, from: named(data.from), at: data.at };
-  // A note's words aren't sent here: they stay folded in the boat until it's tapped in the spring.
-  // When they'll get in, in Sydney time (where the trains are).
-  const clock = (ms) => new Date(ms).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', timeZone: 'Australia/Sydney' });
-  // A flight's times are in this phone's own time, with the day when it isn't today.
-  const flightClock = (ms) => {
-    const d = new Date(ms), time = d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }).replace(/\s+/g, '').toLowerCase();
-    return d.toDateString() === new Date().toDateString() ? time : `${d.toLocaleDateString('en-AU', { weekday: 'short' })} ${time}`;
-  };
-  const who = message.from || 'Someone';
-  const flightTitle = kind !== 'flight' ? '' : {
-    added: `${who} is flying${message.to ? ` to ${message.to}` : ''} ✈️`,
-    off: `${who} took off ✈️`,
-    late: `${who}'s flight is running late`,
-    landed: `${who} landed${message.to ? ` in ${message.to}` : ''} 🛬`,
-    cancelled: `${who}'s flight was cancelled`,
-    diverted: `${who}'s flight was diverted`,
-  }[message.event];
-  const flightBody = kind !== 'flight' ? '' : [message.number, message.at && {
-    added: `leaves ${flightClock(message.at)}`,
-    off: `lands${message.to ? ` in ${message.to}` : ''} ${flightClock(message.at)}${message.late >= 30 ? ` (${message.late} min late)` : ''}`,
-    late: `now lands ${flightClock(message.at)}${message.late ? ` (${message.late} min late)` : ''}`,
-  }[message.event]].filter(Boolean).join(' · ');
-  const title = kind === 'flight' ? flightTitle : kind === 'spin'
-    ? `The mandarin picked ${message.winner || 'one of you'} 🍊`
-    : kind === 'onway'
-      ? `${message.from || 'Someone'} is on the way 🚆`
-    : kind === 'mood'
-      ? `${message.from || 'Someone'}'s pooping 💩`
-    : kind === 'gacha'
-      ? `${message.from || 'Someone'} picked dinner 🍳`
-    : kind === 'note'
-      ? `${message.from || 'Someone'} sent you a paper boat ⛵`
-      : `${message.from || 'Someone'} is thinking of you 💕`;
+  // Anything unknown shows as a heart.
+  const kind = Object.prototype.hasOwnProperty.call(KINDS, data.kind) ? data.kind : 'love';
+  const shape = KINDS[kind];
+  const message = { kind, ...shape.keep(data) };
+  const title = shape.title(message);
   event.waitUntil((async () => {
     // The notification first, straight away. An iPhone counts a push that doesn't show one in time as
     // a silent push, and after a few of those it stops sending any until the app is opened again; and
     // an app left in the background is frozen there, so waiting on it first could take too long.
-    const body = kind === 'onway' && message.arrives
-      ? [message.line, `at ${message.to || 'the station'} ${clock(message.arrives)}`].filter(Boolean).join(' · ')
-      : kind === 'flight' ? flightBody || undefined
-      : kind === 'gacha' ? message.name || undefined : undefined;
+    const body = shape.body ? shape.body(message) : undefined;
     const shown = self.registration.showNotification(title, {
       body,
       icon: 'icon-192.png',
