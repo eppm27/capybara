@@ -100,6 +100,7 @@ const checkInbox = async () => {
     if (data.onways) { onways = data.onways; renderTrips(); }
     if (data.flights) { takeFlights(data.flights); renderTrips(); }
     if (data.gacha) takeGacha(data.gacha);
+    if (data.bouquets) takeFlowers(data);
     // The server has the last word on whose phone this is.
     if (who && who !== me) { me = who; saved.set('me', me); }
     flushOutbox();
@@ -140,6 +141,8 @@ if ('serviceWorker' in navigator) {
     if (e.data && e.data.kind === 'flight' && e.data.from !== me) { lastLook = 0; checkInbox(); }
     if (e.data && e.data.kind === 'mood' && e.data.from !== me) { lastLook = 0; checkInbox(); }
     if (e.data && e.data.kind === 'gacha' && e.data.from !== me) { lastLook = 0; checkInbox(); }
+    // Flowers came (or one was sent back): the inbox has the jar.
+    if (e.data && (e.data.kind === 'flowers' || e.data.kind === 'flowerback') && e.data.from !== me) { lastLook = 0; checkInbox(); }
   });
 }
 // Where to send notifications is checked on opening, and again on coming back to the app if it's

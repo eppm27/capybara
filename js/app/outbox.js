@@ -19,12 +19,13 @@ const flushOutbox = async () => {
       try { await api('read', { id }); sentReads.push(id); }
       catch (err) { if (err.reason === 'offline' || err.reason === 'device') { cut = true; break; } sentReads.push(id); }
     }
-    for (const kind of cut ? [] : ['mood', 'outfit', 'heart']) {
+    for (const kind of cut ? [] : ['mood', 'outfit', 'heart', 'bouquet']) {
       const item = waiting[kind];
       if (!item) continue;
       if (Date.now() - item.at > OUTBOX_MAX_AGE) { gone[kind] = item.at; continue; }
       try {
         if (kind === 'heart') await api('send');
+        else if (kind === 'bouquet') await api('bouquet', item);
         else if (kind === 'outfit') await api('outfit', { head: item.head, face: item.face, neck: item.neck, body: item.body, until: item.until, day: item.day });
         else await api('mood', { mood: item.mood, at: item.at });
         gone[kind] = item.at;

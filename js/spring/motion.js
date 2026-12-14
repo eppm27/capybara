@@ -490,6 +490,7 @@ const draw = (t) => {
   basket(t);
   drawSign();
   drawNotepad(t);
+  drawJars(t);
   drawWardrobe(t);
   drawSuitcase(t);
   drawBunting(t);

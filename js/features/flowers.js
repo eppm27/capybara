@@ -1,0 +1,538 @@
+// ---------- Flowers ----------
+// Tap the notepad and choose Flowers: a meadow grows there each day, a little different every day and
+// season. Pick up to nine, wrap them, add a tag, and they go to the other one, where they wait in a jar
+// on the rocks until midnight (or longer, if they're watered). Each flower given is pressed into their
+// book, some mixes are secret bouquets with names of their own, and one stem can be sent back.
+
+// Every flower there is: when it grows (any time, its own season, or now and then), and what it says.
+const FLOWERS = [
+  ['daisy', 'Daisy', 'any', 'you make me smile'], ['tulip', 'Tulip', 'any', 'I’m yours'],
+  ['rose', 'Rose', 'any', 'I love you'], ['babys', 'Baby’s breath', 'any', 'always'],
+  ['carnation', 'Carnation', 'any', 'you’re lovely'], ['forgetmenot', 'Forget-me-not', 'any', 'don’t forget me'],
+  ['sunflower', 'Sunflower', 'summer', 'you’re my sunshine'], ['frangipani', 'Frangipani', 'summer', 'summer with you'],
+  ['cosmos', 'Cosmos', 'summer', 'you calm me'], ['lavender', 'Lavender', 'summer', 'thinking of you'],
+  ['hibiscus', 'Hibiscus', 'summer', 'you’re gorgeous'], ['zinnia', 'Zinnia', 'summer', 'missing you'],
+  ['chrysanthemum', 'Chrysanthemum', 'autumn', 'you make me laugh'], ['dahlia', 'Dahlia', 'autumn', 'forever yours'],
+  ['aster', 'Aster', 'autumn', 'my favourite'], ['marigold', 'Marigold', 'autumn', 'warm thoughts'],
+  ['camellia', 'Camellia', 'winter', 'longing for you'], ['wattle', 'Wattle', 'winter', 'home is you'],
+  ['pansy', 'Pansy', 'winter', 'you’re on my mind'], ['snowdrop', 'Snowdrop', 'winter', 'hope'],
+  ['jacaranda', 'Jacaranda', 'spring', 'new beginnings'], ['cherry', 'Cherry blossom', 'spring', 'this moment with you'],
+  ['peony', 'Peony', 'spring', 'happy together'], ['sweetpea', 'Sweet pea', 'spring', 'thank you'],
+  ['waratah', 'Waratah', 'rare', 'brave heart'], ['clover', 'Four-leaf clover', 'rare', 'lucky me'],
+].map(([kind, name, grows, says]) => ({ kind, name, grows, says }));
+const flowerOf = (k) => FLOWERS.find((f) => f.kind === k) || FLOWERS[0];
+const FLOWER_GROUPS = [['any', 'Any time'], ['summer', 'Summer'], ['autumn', 'Autumn'], ['winter', 'Winter'], ['spring', 'Spring'], ['rare', 'Rare']];
+// Hidden mixes: a bouquet with at least these many of each has a name of its own (the server keeps
+// the same list, to know which ones have been found).
+const FLOWER_SECRETS = [
+  { name: 'Sunday morning', needs: { sunflower: 1, daisy: 1, babys: 1 }, hint: 'a bright, easy start to the day' },
+  { name: 'Big romance', needs: { rose: 2, tulip: 1 }, hint: 'all the classics, twice over' },
+  { name: 'Island holiday', needs: { frangipani: 2, cosmos: 1 }, hint: 'feels like a beach trip' },
+  { name: 'Lavender fields', needs: { lavender: 3 }, hint: 'lots of one purple flower' },
+  { name: 'Daydream', needs: { cosmos: 1, lavender: 1, babys: 1 }, hint: 'soft and dreamy' },
+];
+const secretOfStems = (stems) => {
+  const n = {};
+  for (const s of stems) n[s.k] = (n[s.k] || 0) + 1;
+  return FLOWER_SECRETS.find((x) => Object.entries(x.needs).every(([k, c]) => (n[k] || 0) >= c)) || null;
+};
+const WRAPS = {
+  kraft: ['Kraft', '#ecd2ae', '#ddb98b'], blush: ['Blush', '#ffd9e4', '#ffc0d3'], lilac: ['Lilac', '#e6dafd', '#d4c2fa'],
+  mint: ['Mint', '#d6f2e4', '#bfe7d3'], cream: ['Cream', '#fff3de', '#f5e2c0'],
+};
+const RIBBONS = { pink: ['Pink', '#f28bb0'], lavender: ['Lavender', '#a68ee6'], red: ['Red', '#d9506b'], cream: ['Cream', '#f6e7cf'] };
+const STEMS_MAX = 9;
+// Where each stem goes, in the order they're picked: [lean in degrees, stem length with the flower].
+const STEM_SLOTS = [[0, 152], [-14, 140], [14, 140], [-6, 124], [7, 122], [-25, 128], [25, 128], [-2, 168], [3, 114]];
+
+// Each flower, drawn flat and pastel like the rest of the spring, in a 60 by 60 box round (0, 0).
+const FLOWER_ART = {
+  daisy: "<g fill=\"#fffaf2\" stroke=\"#eadbd0\" stroke-width=\"1\"><ellipse cx=\"0\" cy=\"-14\" rx=\"5.5\" ry=\"11\" transform=\"rotate(0)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"5.5\" ry=\"11\" transform=\"rotate(36)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"5.5\" ry=\"11\" transform=\"rotate(72)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"5.5\" ry=\"11\" transform=\"rotate(108)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"5.5\" ry=\"11\" transform=\"rotate(144)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"5.5\" ry=\"11\" transform=\"rotate(180)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"5.5\" ry=\"11\" transform=\"rotate(216)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"5.5\" ry=\"11\" transform=\"rotate(252)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"5.5\" ry=\"11\" transform=\"rotate(288)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"5.5\" ry=\"11\" transform=\"rotate(324)\"/></g><circle r=\"8\" fill=\"#ffcf5c\" stroke=\"#f0b63e\" stroke-width=\"1.2\"/><circle cx=\"-2.5\" cy=\"-2.5\" r=\"2.2\" fill=\"#ffe7a3\"/>",
+  tulip: "<path d=\"M-15 -8 Q-16 16 0 18 Q16 16 15 -8 Q9 2 4 -14 Q0 -4 -4 -14 Q-9 2 -15 -8Z\" fill=\"#ff9fb8\" stroke=\"#f08aa6\" stroke-width=\"1\"/><path d=\"M-5 -16 Q0 -24 5 -16 Q3 8 0 10 Q-3 8 -5 -16Z\" fill=\"#ffc2d3\"/><path d=\"M-10 4 Q-6 12 0 13\" fill=\"none\" stroke=\"#ffd6e1\" stroke-width=\"2\" stroke-linecap=\"round\"/>",
+  rose: "<circle r=\"17\" fill=\"#f48aa4\" stroke=\"#e0718e\" stroke-width=\"1\"/><path d=\"M0 -2 a3 3 0 1 1 3 3 a6 6 0 1 1 -6 -6 a9 9 0 1 1 9 9 a12 12 0 0 1 -12 -8\" fill=\"none\" stroke=\"#c9536f\" stroke-width=\"2.2\" stroke-linecap=\"round\"/><circle cx=\"-6\" cy=\"-9\" r=\"3\" fill=\"#f9adc0\"/>",
+  sunflower: "<g fill=\"#ffc93c\" stroke=\"#f0ae22\" stroke-width=\"0.8\"><path d=\"M0 -9 Q6 -19 0 -28 Q-6 -19 0 -9Z\" transform=\"rotate(0)\"/><path d=\"M0 -9 Q6 -19 0 -28 Q-6 -19 0 -9Z\" transform=\"rotate(24)\"/><path d=\"M0 -9 Q6 -19 0 -28 Q-6 -19 0 -9Z\" transform=\"rotate(48)\"/><path d=\"M0 -9 Q6 -19 0 -28 Q-6 -19 0 -9Z\" transform=\"rotate(72)\"/><path d=\"M0 -9 Q6 -19 0 -28 Q-6 -19 0 -9Z\" transform=\"rotate(96)\"/><path d=\"M0 -9 Q6 -19 0 -28 Q-6 -19 0 -9Z\" transform=\"rotate(120)\"/><path d=\"M0 -9 Q6 -19 0 -28 Q-6 -19 0 -9Z\" transform=\"rotate(144)\"/><path d=\"M0 -9 Q6 -19 0 -28 Q-6 -19 0 -9Z\" transform=\"rotate(168)\"/><path d=\"M0 -9 Q6 -19 0 -28 Q-6 -19 0 -9Z\" transform=\"rotate(192)\"/><path d=\"M0 -9 Q6 -19 0 -28 Q-6 -19 0 -9Z\" transform=\"rotate(216)\"/><path d=\"M0 -9 Q6 -19 0 -28 Q-6 -19 0 -9Z\" transform=\"rotate(240)\"/><path d=\"M0 -9 Q6 -19 0 -28 Q-6 -19 0 -9Z\" transform=\"rotate(264)\"/><path d=\"M0 -9 Q6 -19 0 -28 Q-6 -19 0 -9Z\" transform=\"rotate(288)\"/><path d=\"M0 -9 Q6 -19 0 -28 Q-6 -19 0 -9Z\" transform=\"rotate(312)\"/><path d=\"M0 -9 Q6 -19 0 -28 Q-6 -19 0 -9Z\" transform=\"rotate(336)\"/></g><circle r=\"11\" fill=\"#8a5a3c\"/><g fill=\"#6b432c\"><circle cx=\"-4\" cy=\"-3\" r=\"1.4\"/><circle cx=\"3\" cy=\"-5\" r=\"1.4\"/><circle cx=\"5\" cy=\"2\" r=\"1.4\"/><circle cx=\"-1\" cy=\"4\" r=\"1.4\"/><circle cx=\"-6\" cy=\"3\" r=\"1.4\"/><circle cx=\"1\" cy=\"-1\" r=\"1.4\"/></g>",
+  frangipani: "<g fill=\"#fffaf0\" stroke=\"#eadfca\" stroke-width=\"0.9\"><path d=\"M0 0 C-11 -4 -10 -25 2 -26 C12 -23 9 -6 0 0Z\" transform=\"rotate(0)\"/><path d=\"M0 0 C-11 -4 -10 -25 2 -26 C12 -23 9 -6 0 0Z\" transform=\"rotate(72)\"/><path d=\"M0 0 C-11 -4 -10 -25 2 -26 C12 -23 9 -6 0 0Z\" transform=\"rotate(144)\"/><path d=\"M0 0 C-11 -4 -10 -25 2 -26 C12 -23 9 -6 0 0Z\" transform=\"rotate(216)\"/><path d=\"M0 0 C-11 -4 -10 -25 2 -26 C12 -23 9 -6 0 0Z\" transform=\"rotate(288)\"/></g><g fill=\"#ffd36e\"><path d=\"M0 0 C-5 -2 -4 -12 1 -13 C6 -11 4 -3 0 0Z\" transform=\"rotate(0)\"/><path d=\"M0 0 C-5 -2 -4 -12 1 -13 C6 -11 4 -3 0 0Z\" transform=\"rotate(72)\"/><path d=\"M0 0 C-5 -2 -4 -12 1 -13 C6 -11 4 -3 0 0Z\" transform=\"rotate(144)\"/><path d=\"M0 0 C-5 -2 -4 -12 1 -13 C6 -11 4 -3 0 0Z\" transform=\"rotate(216)\"/><path d=\"M0 0 C-5 -2 -4 -12 1 -13 C6 -11 4 -3 0 0Z\" transform=\"rotate(288)\"/></g><circle r=\"2.6\" fill=\"#f2b93f\"/>",
+  cosmos: "<g fill=\"#f7a6cf\" stroke=\"#e88bbb\" stroke-width=\"0.8\"><path d=\"M0 -6 C-9 -10 -9 -24 -4 -26 L0 -23 L4 -26 C9 -24 9 -10 0 -6Z\" transform=\"rotate(0)\"/><path d=\"M0 -6 C-9 -10 -9 -24 -4 -26 L0 -23 L4 -26 C9 -24 9 -10 0 -6Z\" transform=\"rotate(45)\"/><path d=\"M0 -6 C-9 -10 -9 -24 -4 -26 L0 -23 L4 -26 C9 -24 9 -10 0 -6Z\" transform=\"rotate(90)\"/><path d=\"M0 -6 C-9 -10 -9 -24 -4 -26 L0 -23 L4 -26 C9 -24 9 -10 0 -6Z\" transform=\"rotate(135)\"/><path d=\"M0 -6 C-9 -10 -9 -24 -4 -26 L0 -23 L4 -26 C9 -24 9 -10 0 -6Z\" transform=\"rotate(180)\"/><path d=\"M0 -6 C-9 -10 -9 -24 -4 -26 L0 -23 L4 -26 C9 -24 9 -10 0 -6Z\" transform=\"rotate(225)\"/><path d=\"M0 -6 C-9 -10 -9 -24 -4 -26 L0 -23 L4 -26 C9 -24 9 -10 0 -6Z\" transform=\"rotate(270)\"/><path d=\"M0 -6 C-9 -10 -9 -24 -4 -26 L0 -23 L4 -26 C9 -24 9 -10 0 -6Z\" transform=\"rotate(315)\"/></g><circle r=\"6\" fill=\"#ffd36e\" stroke=\"#f0b63e\" stroke-width=\"1\"/>",
+  lavender: "<line x1=\"0\" y1=\"28\" x2=\"0\" y2=\"-24\" stroke=\"#7fb77e\" stroke-width=\"2\" stroke-linecap=\"round\"/><g fill=\"#a78bdc\"><ellipse cx=\"-3.5\" cy=\"20\" rx=\"3.4\" ry=\"4.4\"/><ellipse cx=\"3.5\" cy=\"16\" rx=\"3.4\" ry=\"4.4\"/><ellipse cx=\"-3.5\" cy=\"11\" rx=\"3.4\" ry=\"4.4\"/><ellipse cx=\"3.5\" cy=\"6\" rx=\"3.4\" ry=\"4.4\"/><ellipse cx=\"-3.5\" cy=\"1\" rx=\"3.4\" ry=\"4.4\"/><ellipse cx=\"3.5\" cy=\"-4\" rx=\"3.4\" ry=\"4.4\"/><ellipse cx=\"-3\" cy=\"-9\" rx=\"3\" ry=\"4\"/><ellipse cx=\"3\" cy=\"-14\" rx=\"3\" ry=\"4\"/></g><g fill=\"#c7b3f0\"><ellipse cx=\"-2.5\" cy=\"-19\" rx=\"2.6\" ry=\"3.4\"/><ellipse cx=\"1.5\" cy=\"-23\" rx=\"2.2\" ry=\"3\"/></g>",
+  babys: "<g fill=\"none\" stroke=\"#8fbf8a\" stroke-width=\"1.3\" stroke-linecap=\"round\"><path d=\"M0 28 L0 4 L-12 -10\"/><path d=\"M0 4 L10 -14\"/><path d=\"M0 10 L-18 4\"/><path d=\"M0 12 L17 2\"/><path d=\"M-6 -2 L-3 -20\"/><path d=\"M5 -5 L18 -10\"/></g><g fill=\"#fffaf5\" stroke=\"#e3d6d2\" stroke-width=\"0.8\"><circle cx=\"-12\" cy=\"-10\" r=\"3.2\"/><circle cx=\"-15\" cy=\"-15\" r=\"2.6\"/><circle cx=\"-8\" cy=\"-14\" r=\"2.4\"/><circle cx=\"10\" cy=\"-14\" r=\"3.2\"/><circle cx=\"14\" cy=\"-19\" r=\"2.6\"/><circle cx=\"6\" cy=\"-19\" r=\"2.4\"/><circle cx=\"-18\" cy=\"4\" r=\"3\"/><circle cx=\"-21\" cy=\"-1\" r=\"2.4\"/><circle cx=\"17\" cy=\"2\" r=\"3\"/><circle cx=\"21\" cy=\"-3\" r=\"2.4\"/><circle cx=\"-3\" cy=\"-20\" r=\"3\"/><circle cx=\"0\" cy=\"-25\" r=\"2.4\"/><circle cx=\"18\" cy=\"-10\" r=\"2.6\"/><circle cx=\"2\" cy=\"-9\" r=\"2.2\"/></g>",
+  carnation: "<circle cx=\"0.0\" cy=\"-13.0\" r=\"6\" fill=\"#ff8fab\"/><circle cx=\"7.6\" cy=\"-10.5\" r=\"6\" fill=\"#ff8fab\"/><circle cx=\"12.4\" cy=\"-4.0\" r=\"6\" fill=\"#ff8fab\"/><circle cx=\"12.4\" cy=\"4.0\" r=\"6\" fill=\"#ff8fab\"/><circle cx=\"7.6\" cy=\"10.5\" r=\"6\" fill=\"#ff8fab\"/><circle cx=\"0.0\" cy=\"13.0\" r=\"6\" fill=\"#ff8fab\"/><circle cx=\"-7.6\" cy=\"10.5\" r=\"6\" fill=\"#ff8fab\"/><circle cx=\"-12.4\" cy=\"4.0\" r=\"6\" fill=\"#ff8fab\"/><circle cx=\"-12.4\" cy=\"-4.0\" r=\"6\" fill=\"#ff8fab\"/><circle cx=\"-7.6\" cy=\"-10.5\" r=\"6\" fill=\"#ff8fab\"/><circle r=\"12\" fill=\"#ffb3c6\"/><circle cx=\"0.0\" cy=\"-6.0\" r=\"4\" fill=\"#ffc9d6\"/><circle cx=\"5.7\" cy=\"-1.9\" r=\"4\" fill=\"#ffc9d6\"/><circle cx=\"3.5\" cy=\"4.9\" r=\"4\" fill=\"#ffc9d6\"/><circle cx=\"-3.5\" cy=\"4.9\" r=\"4\" fill=\"#ffc9d6\"/><circle cx=\"-5.7\" cy=\"-1.9\" r=\"4\" fill=\"#ffc9d6\"/><circle r=\"3\" fill=\"#ff8fab\"/>",
+  forgetmenot: "<g fill=\"none\" stroke=\"#8fbf8a\" stroke-width=\"1.3\"><path d=\"M0 28 L0 8 L-9 -4 M0 8 L8 -7 M0 14 L12 7 M0 16 L-11 9\"/></g><g transform=\"translate(-9 -6)\"><circle r=\"5.6\" fill=\"#8fc3f2\"/><path d=\"M0 0 L0 -6 M0 0 L5.7 -1.9 M0 0 L3.5 4.9 M0 0 L-3.5 4.9 M0 0 L-5.7 -1.9\" stroke=\"#ffffff\" stroke-width=\"1\"/><circle r=\"1.7\" fill=\"#ffe07a\"/></g><g transform=\"translate(8 -9)\"><circle r=\"5.6\" fill=\"#8fc3f2\"/><path d=\"M0 0 L0 -6 M0 0 L5.7 -1.9 M0 0 L3.5 4.9 M0 0 L-3.5 4.9 M0 0 L-5.7 -1.9\" stroke=\"#ffffff\" stroke-width=\"1\"/><circle r=\"1.7\" fill=\"#ffe07a\"/></g><g transform=\"translate(0 6)\"><circle r=\"5.6\" fill=\"#8fc3f2\"/><path d=\"M0 0 L0 -6 M0 0 L5.7 -1.9 M0 0 L3.5 4.9 M0 0 L-3.5 4.9 M0 0 L-5.7 -1.9\" stroke=\"#ffffff\" stroke-width=\"1\"/><circle r=\"1.7\" fill=\"#ffe07a\"/></g><g transform=\"translate(12 7)\"><circle r=\"5.6\" fill=\"#8fc3f2\"/><path d=\"M0 0 L0 -6 M0 0 L5.7 -1.9 M0 0 L3.5 4.9 M0 0 L-3.5 4.9 M0 0 L-5.7 -1.9\" stroke=\"#ffffff\" stroke-width=\"1\"/><circle r=\"1.7\" fill=\"#ffe07a\"/></g><g transform=\"translate(-11 9)\"><circle r=\"5.6\" fill=\"#8fc3f2\"/><path d=\"M0 0 L0 -6 M0 0 L5.7 -1.9 M0 0 L3.5 4.9 M0 0 L-3.5 4.9 M0 0 L-5.7 -1.9\" stroke=\"#ffffff\" stroke-width=\"1\"/><circle r=\"1.7\" fill=\"#ffe07a\"/></g><g transform=\"translate(-1 -17)\"><circle r=\"5.6\" fill=\"#8fc3f2\"/><path d=\"M0 0 L0 -6 M0 0 L5.7 -1.9 M0 0 L3.5 4.9 M0 0 L-3.5 4.9 M0 0 L-5.7 -1.9\" stroke=\"#ffffff\" stroke-width=\"1\"/><circle r=\"1.7\" fill=\"#ffe07a\"/></g>",
+  hibiscus: "<path d=\"M0 0 C-14 -6 -12 -26 0 -25 C12 -26 14 -6 0 0Z\" fill=\"#ff6f8e\" stroke=\"#ea5577\" stroke-width=\"0.8\" transform=\"rotate(0)\"/><path d=\"M0 0 C-14 -6 -12 -26 0 -25 C12 -26 14 -6 0 0Z\" fill=\"#ff6f8e\" stroke=\"#ea5577\" stroke-width=\"0.8\" transform=\"rotate(72)\"/><path d=\"M0 0 C-14 -6 -12 -26 0 -25 C12 -26 14 -6 0 0Z\" fill=\"#ff6f8e\" stroke=\"#ea5577\" stroke-width=\"0.8\" transform=\"rotate(144)\"/><path d=\"M0 0 C-14 -6 -12 -26 0 -25 C12 -26 14 -6 0 0Z\" fill=\"#ff6f8e\" stroke=\"#ea5577\" stroke-width=\"0.8\" transform=\"rotate(216)\"/><path d=\"M0 0 C-14 -6 -12 -26 0 -25 C12 -26 14 -6 0 0Z\" fill=\"#ff6f8e\" stroke=\"#ea5577\" stroke-width=\"0.8\" transform=\"rotate(288)\"/><circle r=\"5\" fill=\"#b8335a\"/><path d=\"M0 0 L9 -15\" stroke=\"#ffd36e\" stroke-width=\"2\" stroke-linecap=\"round\"/><circle cx=\"9\" cy=\"-16\" r=\"2.2\" fill=\"#ffd36e\"/>",
+  zinnia: "<ellipse cx=\"0\" cy=\"-15\" rx=\"4.2\" ry=\"9\" fill=\"#ff9a62\" transform=\"rotate(0)\"/><ellipse cx=\"0\" cy=\"-15\" rx=\"4.2\" ry=\"9\" fill=\"#ff9a62\" transform=\"rotate(30)\"/><ellipse cx=\"0\" cy=\"-15\" rx=\"4.2\" ry=\"9\" fill=\"#ff9a62\" transform=\"rotate(60)\"/><ellipse cx=\"0\" cy=\"-15\" rx=\"4.2\" ry=\"9\" fill=\"#ff9a62\" transform=\"rotate(90)\"/><ellipse cx=\"0\" cy=\"-15\" rx=\"4.2\" ry=\"9\" fill=\"#ff9a62\" transform=\"rotate(120)\"/><ellipse cx=\"0\" cy=\"-15\" rx=\"4.2\" ry=\"9\" fill=\"#ff9a62\" transform=\"rotate(150)\"/><ellipse cx=\"0\" cy=\"-15\" rx=\"4.2\" ry=\"9\" fill=\"#ff9a62\" transform=\"rotate(180)\"/><ellipse cx=\"0\" cy=\"-15\" rx=\"4.2\" ry=\"9\" fill=\"#ff9a62\" transform=\"rotate(210)\"/><ellipse cx=\"0\" cy=\"-15\" rx=\"4.2\" ry=\"9\" fill=\"#ff9a62\" transform=\"rotate(240)\"/><ellipse cx=\"0\" cy=\"-15\" rx=\"4.2\" ry=\"9\" fill=\"#ff9a62\" transform=\"rotate(270)\"/><ellipse cx=\"0\" cy=\"-15\" rx=\"4.2\" ry=\"9\" fill=\"#ff9a62\" transform=\"rotate(300)\"/><ellipse cx=\"0\" cy=\"-15\" rx=\"4.2\" ry=\"9\" fill=\"#ff9a62\" transform=\"rotate(330)\"/><ellipse cx=\"0\" cy=\"-8\" rx=\"3.6\" ry=\"6\" fill=\"#ffb27f\" transform=\"rotate(22)\"/><ellipse cx=\"0\" cy=\"-8\" rx=\"3.6\" ry=\"6\" fill=\"#ffb27f\" transform=\"rotate(67)\"/><ellipse cx=\"0\" cy=\"-8\" rx=\"3.6\" ry=\"6\" fill=\"#ffb27f\" transform=\"rotate(112)\"/><ellipse cx=\"0\" cy=\"-8\" rx=\"3.6\" ry=\"6\" fill=\"#ffb27f\" transform=\"rotate(157)\"/><ellipse cx=\"0\" cy=\"-8\" rx=\"3.6\" ry=\"6\" fill=\"#ffb27f\" transform=\"rotate(202)\"/><ellipse cx=\"0\" cy=\"-8\" rx=\"3.6\" ry=\"6\" fill=\"#ffb27f\" transform=\"rotate(247)\"/><ellipse cx=\"0\" cy=\"-8\" rx=\"3.6\" ry=\"6\" fill=\"#ffb27f\" transform=\"rotate(292)\"/><ellipse cx=\"0\" cy=\"-8\" rx=\"3.6\" ry=\"6\" fill=\"#ffb27f\" transform=\"rotate(337)\"/><circle r=\"4.5\" fill=\"#ffd36e\"/><circle cx=\"-1.5\" cy=\"-1\" r=\"0.9\" fill=\"#e8a33a\"/><circle cx=\"1.6\" cy=\"1\" r=\"0.9\" fill=\"#e8a33a\"/>",
+  chrysanthemum: "<ellipse cx=\"0\" cy=\"-14\" rx=\"2.7\" ry=\"12\" fill=\"#ffc857\" transform=\"rotate(0)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"2.7\" ry=\"12\" fill=\"#ffc857\" transform=\"rotate(22.5)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"2.7\" ry=\"12\" fill=\"#ffc857\" transform=\"rotate(45)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"2.7\" ry=\"12\" fill=\"#ffc857\" transform=\"rotate(67.5)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"2.7\" ry=\"12\" fill=\"#ffc857\" transform=\"rotate(90)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"2.7\" ry=\"12\" fill=\"#ffc857\" transform=\"rotate(112.5)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"2.7\" ry=\"12\" fill=\"#ffc857\" transform=\"rotate(135)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"2.7\" ry=\"12\" fill=\"#ffc857\" transform=\"rotate(157.5)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"2.7\" ry=\"12\" fill=\"#ffc857\" transform=\"rotate(180)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"2.7\" ry=\"12\" fill=\"#ffc857\" transform=\"rotate(202.5)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"2.7\" ry=\"12\" fill=\"#ffc857\" transform=\"rotate(225)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"2.7\" ry=\"12\" fill=\"#ffc857\" transform=\"rotate(247.5)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"2.7\" ry=\"12\" fill=\"#ffc857\" transform=\"rotate(270)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"2.7\" ry=\"12\" fill=\"#ffc857\" transform=\"rotate(292.5)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"2.7\" ry=\"12\" fill=\"#ffc857\" transform=\"rotate(315)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"2.7\" ry=\"12\" fill=\"#ffc857\" transform=\"rotate(337.5)\"/><ellipse cx=\"0\" cy=\"-8\" rx=\"2.5\" ry=\"8\" fill=\"#ffdb85\" transform=\"rotate(18)\"/><ellipse cx=\"0\" cy=\"-8\" rx=\"2.5\" ry=\"8\" fill=\"#ffdb85\" transform=\"rotate(54)\"/><ellipse cx=\"0\" cy=\"-8\" rx=\"2.5\" ry=\"8\" fill=\"#ffdb85\" transform=\"rotate(90)\"/><ellipse cx=\"0\" cy=\"-8\" rx=\"2.5\" ry=\"8\" fill=\"#ffdb85\" transform=\"rotate(126)\"/><ellipse cx=\"0\" cy=\"-8\" rx=\"2.5\" ry=\"8\" fill=\"#ffdb85\" transform=\"rotate(162)\"/><ellipse cx=\"0\" cy=\"-8\" rx=\"2.5\" ry=\"8\" fill=\"#ffdb85\" transform=\"rotate(198)\"/><ellipse cx=\"0\" cy=\"-8\" rx=\"2.5\" ry=\"8\" fill=\"#ffdb85\" transform=\"rotate(234)\"/><ellipse cx=\"0\" cy=\"-8\" rx=\"2.5\" ry=\"8\" fill=\"#ffdb85\" transform=\"rotate(270)\"/><ellipse cx=\"0\" cy=\"-8\" rx=\"2.5\" ry=\"8\" fill=\"#ffdb85\" transform=\"rotate(306)\"/><ellipse cx=\"0\" cy=\"-8\" rx=\"2.5\" ry=\"8\" fill=\"#ffdb85\" transform=\"rotate(342)\"/><circle r=\"3.6\" fill=\"#f0a92e\"/>",
+  dahlia: "<path d=\"M0 -6 Q4.5 -16 0 -27 Q-4.5 -16 0 -6Z\" fill=\"#e8578a\" transform=\"rotate(0)\"/><path d=\"M0 -6 Q4.5 -16 0 -27 Q-4.5 -16 0 -6Z\" fill=\"#e8578a\" transform=\"rotate(30)\"/><path d=\"M0 -6 Q4.5 -16 0 -27 Q-4.5 -16 0 -6Z\" fill=\"#e8578a\" transform=\"rotate(60)\"/><path d=\"M0 -6 Q4.5 -16 0 -27 Q-4.5 -16 0 -6Z\" fill=\"#e8578a\" transform=\"rotate(90)\"/><path d=\"M0 -6 Q4.5 -16 0 -27 Q-4.5 -16 0 -6Z\" fill=\"#e8578a\" transform=\"rotate(120)\"/><path d=\"M0 -6 Q4.5 -16 0 -27 Q-4.5 -16 0 -6Z\" fill=\"#e8578a\" transform=\"rotate(150)\"/><path d=\"M0 -6 Q4.5 -16 0 -27 Q-4.5 -16 0 -6Z\" fill=\"#e8578a\" transform=\"rotate(180)\"/><path d=\"M0 -6 Q4.5 -16 0 -27 Q-4.5 -16 0 -6Z\" fill=\"#e8578a\" transform=\"rotate(210)\"/><path d=\"M0 -6 Q4.5 -16 0 -27 Q-4.5 -16 0 -6Z\" fill=\"#e8578a\" transform=\"rotate(240)\"/><path d=\"M0 -6 Q4.5 -16 0 -27 Q-4.5 -16 0 -6Z\" fill=\"#e8578a\" transform=\"rotate(270)\"/><path d=\"M0 -6 Q4.5 -16 0 -27 Q-4.5 -16 0 -6Z\" fill=\"#e8578a\" transform=\"rotate(300)\"/><path d=\"M0 -6 Q4.5 -16 0 -27 Q-4.5 -16 0 -6Z\" fill=\"#e8578a\" transform=\"rotate(330)\"/><path d=\"M0 -3 Q3.4 -11 0 -18 Q-3.4 -11 0 -3Z\" fill=\"#f27fa6\" transform=\"rotate(15)\"/><path d=\"M0 -3 Q3.4 -11 0 -18 Q-3.4 -11 0 -3Z\" fill=\"#f27fa6\" transform=\"rotate(45)\"/><path d=\"M0 -3 Q3.4 -11 0 -18 Q-3.4 -11 0 -3Z\" fill=\"#f27fa6\" transform=\"rotate(75)\"/><path d=\"M0 -3 Q3.4 -11 0 -18 Q-3.4 -11 0 -3Z\" fill=\"#f27fa6\" transform=\"rotate(105)\"/><path d=\"M0 -3 Q3.4 -11 0 -18 Q-3.4 -11 0 -3Z\" fill=\"#f27fa6\" transform=\"rotate(135)\"/><path d=\"M0 -3 Q3.4 -11 0 -18 Q-3.4 -11 0 -3Z\" fill=\"#f27fa6\" transform=\"rotate(165)\"/><path d=\"M0 -3 Q3.4 -11 0 -18 Q-3.4 -11 0 -3Z\" fill=\"#f27fa6\" transform=\"rotate(195)\"/><path d=\"M0 -3 Q3.4 -11 0 -18 Q-3.4 -11 0 -3Z\" fill=\"#f27fa6\" transform=\"rotate(225)\"/><path d=\"M0 -3 Q3.4 -11 0 -18 Q-3.4 -11 0 -3Z\" fill=\"#f27fa6\" transform=\"rotate(255)\"/><path d=\"M0 -3 Q3.4 -11 0 -18 Q-3.4 -11 0 -3Z\" fill=\"#f27fa6\" transform=\"rotate(285)\"/><path d=\"M0 -3 Q3.4 -11 0 -18 Q-3.4 -11 0 -3Z\" fill=\"#f27fa6\" transform=\"rotate(315)\"/><path d=\"M0 -3 Q3.4 -11 0 -18 Q-3.4 -11 0 -3Z\" fill=\"#f27fa6\" transform=\"rotate(345)\"/><circle r=\"4\" fill=\"#f9b3cb\"/>",
+  aster: "<ellipse cx=\"0\" cy=\"-14\" rx=\"2.3\" ry=\"10.5\" fill=\"#b49af0\" transform=\"rotate(0)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"2.3\" ry=\"10.5\" fill=\"#b49af0\" transform=\"rotate(22.5)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"2.3\" ry=\"10.5\" fill=\"#b49af0\" transform=\"rotate(45)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"2.3\" ry=\"10.5\" fill=\"#b49af0\" transform=\"rotate(67.5)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"2.3\" ry=\"10.5\" fill=\"#b49af0\" transform=\"rotate(90)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"2.3\" ry=\"10.5\" fill=\"#b49af0\" transform=\"rotate(112.5)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"2.3\" ry=\"10.5\" fill=\"#b49af0\" transform=\"rotate(135)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"2.3\" ry=\"10.5\" fill=\"#b49af0\" transform=\"rotate(157.5)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"2.3\" ry=\"10.5\" fill=\"#b49af0\" transform=\"rotate(180)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"2.3\" ry=\"10.5\" fill=\"#b49af0\" transform=\"rotate(202.5)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"2.3\" ry=\"10.5\" fill=\"#b49af0\" transform=\"rotate(225)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"2.3\" ry=\"10.5\" fill=\"#b49af0\" transform=\"rotate(247.5)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"2.3\" ry=\"10.5\" fill=\"#b49af0\" transform=\"rotate(270)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"2.3\" ry=\"10.5\" fill=\"#b49af0\" transform=\"rotate(292.5)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"2.3\" ry=\"10.5\" fill=\"#b49af0\" transform=\"rotate(315)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"2.3\" ry=\"10.5\" fill=\"#b49af0\" transform=\"rotate(337.5)\"/><circle r=\"6.5\" fill=\"#ffcf5c\" stroke=\"#f0b63e\" stroke-width=\"1\"/>",
+  marigold: "<circle r=\"15\" fill=\"#ff9f3d\"/><circle cx=\"0.0\" cy=\"-13.0\" r=\"5.5\" fill=\"#ffaa4f\"/><circle cx=\"7.6\" cy=\"-10.5\" r=\"5.5\" fill=\"#ffaa4f\"/><circle cx=\"12.4\" cy=\"-4.0\" r=\"5.5\" fill=\"#ffaa4f\"/><circle cx=\"12.4\" cy=\"4.0\" r=\"5.5\" fill=\"#ffaa4f\"/><circle cx=\"7.6\" cy=\"10.5\" r=\"5.5\" fill=\"#ffaa4f\"/><circle cx=\"0.0\" cy=\"13.0\" r=\"5.5\" fill=\"#ffaa4f\"/><circle cx=\"-7.6\" cy=\"10.5\" r=\"5.5\" fill=\"#ffaa4f\"/><circle cx=\"-12.4\" cy=\"4.0\" r=\"5.5\" fill=\"#ffaa4f\"/><circle cx=\"-12.4\" cy=\"-4.0\" r=\"5.5\" fill=\"#ffaa4f\"/><circle cx=\"-7.6\" cy=\"-10.5\" r=\"5.5\" fill=\"#ffaa4f\"/><circle cx=\"3.0\" cy=\"-5.2\" r=\"4\" fill=\"#ffbe63\"/><circle cx=\"6.0\" cy=\"-0.0\" r=\"4\" fill=\"#ffbe63\"/><circle cx=\"3.0\" cy=\"5.2\" r=\"4\" fill=\"#ffbe63\"/><circle cx=\"-3.0\" cy=\"5.2\" r=\"4\" fill=\"#ffbe63\"/><circle cx=\"-6.0\" cy=\"0.0\" r=\"4\" fill=\"#ffbe63\"/><circle cx=\"-3.0\" cy=\"-5.2\" r=\"4\" fill=\"#ffbe63\"/><circle r=\"3\" fill=\"#e8771e\"/>",
+  camellia: "<circle cx=\"0.0\" cy=\"-10.5\" r=\"9.5\" fill=\"#f58fb1\" stroke=\"#e97aa0\" stroke-width=\"0.8\"/><circle cx=\"9.1\" cy=\"-5.3\" r=\"9.5\" fill=\"#f58fb1\" stroke=\"#e97aa0\" stroke-width=\"0.8\"/><circle cx=\"9.1\" cy=\"5.2\" r=\"9.5\" fill=\"#f58fb1\" stroke=\"#e97aa0\" stroke-width=\"0.8\"/><circle cx=\"0.0\" cy=\"10.5\" r=\"9.5\" fill=\"#f58fb1\" stroke=\"#e97aa0\" stroke-width=\"0.8\"/><circle cx=\"-9.1\" cy=\"5.3\" r=\"9.5\" fill=\"#f58fb1\" stroke=\"#e97aa0\" stroke-width=\"0.8\"/><circle cx=\"-9.1\" cy=\"-5.3\" r=\"9.5\" fill=\"#f58fb1\" stroke=\"#e97aa0\" stroke-width=\"0.8\"/><circle cx=\"2.9\" cy=\"-4.0\" r=\"6.5\" fill=\"#f9b0c8\"/><circle cx=\"4.8\" cy=\"1.5\" r=\"6.5\" fill=\"#f9b0c8\"/><circle cx=\"0.0\" cy=\"5.0\" r=\"6.5\" fill=\"#f9b0c8\"/><circle cx=\"-4.8\" cy=\"1.5\" r=\"6.5\" fill=\"#f9b0c8\"/><circle cx=\"-2.9\" cy=\"-4.0\" r=\"6.5\" fill=\"#f9b0c8\"/><circle r=\"3.6\" fill=\"#ffd36e\"/>",
+  wattle: "<path d=\"M-2 28 Q0 6 -6 -12 M0 10 Q8 2 14 -8 M-1 0 Q-12 -4 -18 -2\" fill=\"none\" stroke=\"#8fbf8a\" stroke-width=\"1.6\" stroke-linecap=\"round\"/><circle cx=\"-6\" cy=\"-14\" r=\"4.6\" fill=\"#ffd84d\" stroke=\"#f0c02f\" stroke-width=\"0.9\"/><circle cx=\"-1\" cy=\"-21\" r=\"3.8\" fill=\"#ffd84d\" stroke=\"#f0c02f\" stroke-width=\"0.9\"/><circle cx=\"-10\" cy=\"-6\" r=\"4\" fill=\"#ffd84d\" stroke=\"#f0c02f\" stroke-width=\"0.9\"/><circle cx=\"14\" cy=\"-9\" r=\"4.6\" fill=\"#ffd84d\" stroke=\"#f0c02f\" stroke-width=\"0.9\"/><circle cx=\"9\" cy=\"-16\" r=\"3.8\" fill=\"#ffd84d\" stroke=\"#f0c02f\" stroke-width=\"0.9\"/><circle cx=\"18\" cy=\"-2\" r=\"3.6\" fill=\"#ffd84d\" stroke=\"#f0c02f\" stroke-width=\"0.9\"/><circle cx=\"-18\" cy=\"-3\" r=\"4.2\" fill=\"#ffd84d\" stroke=\"#f0c02f\" stroke-width=\"0.9\"/><circle cx=\"-14\" cy=\"4\" r=\"3.6\" fill=\"#ffd84d\" stroke=\"#f0c02f\" stroke-width=\"0.9\"/><circle cx=\"5\" cy=\"-3\" r=\"4\" fill=\"#ffd84d\" stroke=\"#f0c02f\" stroke-width=\"0.9\"/><circle cx=\"-3\" cy=\"-6\" r=\"3.4\" fill=\"#ffd84d\" stroke=\"#f0c02f\" stroke-width=\"0.9\"/>",
+  pansy: "<ellipse cx=\"-7\" cy=\"-10\" rx=\"10\" ry=\"11\" fill=\"#7d63c9\"/><ellipse cx=\"7\" cy=\"-10\" rx=\"10\" ry=\"11\" fill=\"#8a71d6\"/><ellipse cx=\"-12\" cy=\"3\" rx=\"9\" ry=\"8\" fill=\"#b49af0\"/><ellipse cx=\"12\" cy=\"3\" rx=\"9\" ry=\"8\" fill=\"#b49af0\"/><ellipse cx=\"0\" cy=\"10\" rx=\"11\" ry=\"10\" fill=\"#ffd84d\"/><path d=\"M0 2 L-4 12 M0 2 L0 14 M0 2 L4 12\" stroke=\"#5b3f9e\" stroke-width=\"1.5\" stroke-linecap=\"round\"/><circle cy=\"2\" r=\"2.6\" fill=\"#fff3a8\"/>",
+  snowdrop: "<path d=\"M-6 30 Q-8 -8 4 -16 L9 -13\" fill=\"none\" stroke=\"#7fb77e\" stroke-width=\"2\" stroke-linecap=\"round\"/><path d=\"M-6 16 Q-14 8 -16 -2\" fill=\"none\" stroke=\"#9fd18f\" stroke-width=\"3\" stroke-linecap=\"round\"/><g fill=\"#ffffff\" stroke=\"#b9cbbf\" stroke-width=\"1.2\"><ellipse cx=\"5\" cy=\"0\" rx=\"5\" ry=\"11\" transform=\"rotate(14 5 0)\"/><ellipse cx=\"15\" cy=\"0\" rx=\"5\" ry=\"11\" transform=\"rotate(-14 15 0)\"/><ellipse cx=\"10\" cy=\"2\" rx=\"4.5\" ry=\"11\"/></g><circle cx=\"10\" cy=\"-10\" r=\"3\" fill=\"#9fd18f\"/><path d=\"M8 10 Q10 12 12 10\" fill=\"none\" stroke=\"#9fd18f\" stroke-width=\"1.4\"/>",
+  jacaranda: "<path d=\"M-20 -18 Q0 -22 8 -6 Q14 8 10 26 M2 -16 Q-4 0 -8 14\" fill=\"none\" stroke=\"#8a6f5a\" stroke-width=\"1.6\" stroke-linecap=\"round\"/><ellipse cx=\"-18\" cy=\"-14\" rx=\"3.3\" ry=\"4.4\" fill=\"#a98be8\"/><ellipse cx=\"-13\" cy=\"-12\" rx=\"3.3\" ry=\"4.4\" fill=\"#c4aef2\"/><ellipse cx=\"-8\" cy=\"-15\" rx=\"3.3\" ry=\"4.4\" fill=\"#a98be8\"/><ellipse cx=\"-3\" cy=\"-12\" rx=\"3.3\" ry=\"4.4\" fill=\"#b99cf0\"/><ellipse cx=\"5\" cy=\"-10\" rx=\"3.3\" ry=\"4.4\" fill=\"#a98be8\"/><ellipse cx=\"10\" cy=\"-4\" rx=\"3.3\" ry=\"4.4\" fill=\"#c4aef2\"/><ellipse cx=\"14\" cy=\"2\" rx=\"3.3\" ry=\"4.4\" fill=\"#a98be8\"/><ellipse cx=\"12\" cy=\"9\" rx=\"3.3\" ry=\"4.4\" fill=\"#b99cf0\"/><ellipse cx=\"6\" cy=\"4\" rx=\"3.3\" ry=\"4.4\" fill=\"#a98be8\"/><ellipse cx=\"-3\" cy=\"-4\" rx=\"3.3\" ry=\"4.4\" fill=\"#c4aef2\"/><ellipse cx=\"-6\" cy=\"4\" rx=\"3.3\" ry=\"4.4\" fill=\"#a98be8\"/><ellipse cx=\"-9\" cy=\"11\" rx=\"3.3\" ry=\"4.4\" fill=\"#b99cf0\"/><ellipse cx=\"-12\" cy=\"-6\" rx=\"3.3\" ry=\"4.4\" fill=\"#a98be8\"/><ellipse cx=\"1\" cy=\"-20\" rx=\"3.3\" ry=\"4.4\" fill=\"#c4aef2\"/>",
+  cherry: "<path d=\"M0 0 C-9 -4 -10 -20 -3.5 -23 L0 -19 L3.5 -23 C10 -20 9 -4 0 0Z\" fill=\"#ffd6e3\" stroke=\"#f5b3c8\" stroke-width=\"0.9\" transform=\"rotate(0)\"/><path d=\"M0 0 C-9 -4 -10 -20 -3.5 -23 L0 -19 L3.5 -23 C10 -20 9 -4 0 0Z\" fill=\"#ffd6e3\" stroke=\"#f5b3c8\" stroke-width=\"0.9\" transform=\"rotate(72)\"/><path d=\"M0 0 C-9 -4 -10 -20 -3.5 -23 L0 -19 L3.5 -23 C10 -20 9 -4 0 0Z\" fill=\"#ffd6e3\" stroke=\"#f5b3c8\" stroke-width=\"0.9\" transform=\"rotate(144)\"/><path d=\"M0 0 C-9 -4 -10 -20 -3.5 -23 L0 -19 L3.5 -23 C10 -20 9 -4 0 0Z\" fill=\"#ffd6e3\" stroke=\"#f5b3c8\" stroke-width=\"0.9\" transform=\"rotate(216)\"/><path d=\"M0 0 C-9 -4 -10 -20 -3.5 -23 L0 -19 L3.5 -23 C10 -20 9 -4 0 0Z\" fill=\"#ffd6e3\" stroke=\"#f5b3c8\" stroke-width=\"0.9\" transform=\"rotate(288)\"/><circle r=\"3.4\" fill=\"#f27fa6\"/><circle cx=\"3.8\" cy=\"-5.3\" r=\"1.2\" fill=\"#e0577f\"/><circle cx=\"6.2\" cy=\"2.0\" r=\"1.2\" fill=\"#e0577f\"/><circle cx=\"0.0\" cy=\"6.5\" r=\"1.2\" fill=\"#e0577f\"/><circle cx=\"-6.2\" cy=\"2.0\" r=\"1.2\" fill=\"#e0577f\"/><circle cx=\"-3.8\" cy=\"-5.3\" r=\"1.2\" fill=\"#e0577f\"/>",
+  peony: "<circle r=\"17\" fill=\"#ffb0c8\"/><circle cx=\"0.0\" cy=\"-13.0\" r=\"7\" fill=\"#ff9fbc\"/><circle cx=\"9.2\" cy=\"-9.2\" r=\"7\" fill=\"#ff9fbc\"/><circle cx=\"13.0\" cy=\"-0.0\" r=\"7\" fill=\"#ff9fbc\"/><circle cx=\"9.2\" cy=\"9.2\" r=\"7\" fill=\"#ff9fbc\"/><circle cx=\"0.0\" cy=\"13.0\" r=\"7\" fill=\"#ff9fbc\"/><circle cx=\"-9.2\" cy=\"9.2\" r=\"7\" fill=\"#ff9fbc\"/><circle cx=\"-13.0\" cy=\"0.0\" r=\"7\" fill=\"#ff9fbc\"/><circle cx=\"-9.2\" cy=\"-9.2\" r=\"7\" fill=\"#ff9fbc\"/><circle cx=\"3.5\" cy=\"-6.1\" r=\"5.5\" fill=\"#ffc2d4\"/><circle cx=\"7.0\" cy=\"-0.0\" r=\"5.5\" fill=\"#ffc2d4\"/><circle cx=\"3.5\" cy=\"6.1\" r=\"5.5\" fill=\"#ffc2d4\"/><circle cx=\"-3.5\" cy=\"6.1\" r=\"5.5\" fill=\"#ffc2d4\"/><circle cx=\"-7.0\" cy=\"0.0\" r=\"5.5\" fill=\"#ffc2d4\"/><circle cx=\"-3.5\" cy=\"-6.1\" r=\"5.5\" fill=\"#ffc2d4\"/><circle r=\"4\" fill=\"#ffd9e4\"/>",
+  sweetpea: "<path d=\"M2 26 Q4 14 0 8 M4 18 Q14 16 14 8 Q14 3 10 4\" fill=\"none\" stroke=\"#7fb77e\" stroke-width=\"1.6\" stroke-linecap=\"round\"/><ellipse cx=\"0\" cy=\"-7\" rx=\"15\" ry=\"13\" fill=\"#e9a6f0\" stroke=\"#d98fe2\" stroke-width=\"0.8\"/><ellipse cx=\"-5\" cy=\"5\" rx=\"8\" ry=\"7\" fill=\"#f2c4f5\" transform=\"rotate(-20 -5 5)\"/><ellipse cx=\"4\" cy=\"7\" rx=\"5.5\" ry=\"4.2\" fill=\"#fbe3fc\"/><path d=\"M-8 -12 Q0 -16 8 -12\" fill=\"none\" stroke=\"#f6d3f8\" stroke-width=\"2\" stroke-linecap=\"round\"/>",
+  waratah: "<path d=\"M0 6 Q6 16 3 27 Q-2 16 0 6Z\" fill=\"#c92f42\" transform=\"rotate(-75)\"/><path d=\"M0 6 Q6 16 3 27 Q-2 16 0 6Z\" fill=\"#c92f42\" transform=\"rotate(-23.5714)\"/><path d=\"M0 6 Q6 16 3 27 Q-2 16 0 6Z\" fill=\"#c92f42\" transform=\"rotate(27.8571)\"/><path d=\"M0 6 Q6 16 3 27 Q-2 16 0 6Z\" fill=\"#c92f42\" transform=\"rotate(79.2857)\"/><path d=\"M0 6 Q6 16 3 27 Q-2 16 0 6Z\" fill=\"#c92f42\" transform=\"rotate(130.714)\"/><path d=\"M0 6 Q6 16 3 27 Q-2 16 0 6Z\" fill=\"#c92f42\" transform=\"rotate(182.143)\"/><path d=\"M0 6 Q6 16 3 27 Q-2 16 0 6Z\" fill=\"#c92f42\" transform=\"rotate(233.571)\"/><ellipse cx=\"0\" cy=\"-5\" rx=\"11\" ry=\"15\" fill=\"#e2445a\"/><circle cx=\"-5\" cy=\"-14\" r=\"2.1\" fill=\"#ff8594\"/><circle cx=\"0\" cy=\"-16\" r=\"2.1\" fill=\"#ff8594\"/><circle cx=\"5\" cy=\"-14\" r=\"2.1\" fill=\"#ff8594\"/><circle cx=\"-7\" cy=\"-8\" r=\"2.1\" fill=\"#ff8594\"/><circle cx=\"-2\" cy=\"-9\" r=\"2.1\" fill=\"#ff8594\"/><circle cx=\"3\" cy=\"-9\" r=\"2.1\" fill=\"#ff8594\"/><circle cx=\"7\" cy=\"-7\" r=\"2.1\" fill=\"#ff8594\"/><circle cx=\"-6\" cy=\"-2\" r=\"2.1\" fill=\"#ff8594\"/><circle cx=\"-1\" cy=\"-3\" r=\"2.1\" fill=\"#ff8594\"/><circle cx=\"4\" cy=\"-2\" r=\"2.1\" fill=\"#ff8594\"/><circle cx=\"-3\" cy=\"4\" r=\"2.1\" fill=\"#ff8594\"/><circle cx=\"2\" cy=\"4\" r=\"2.1\" fill=\"#ff8594\"/>",
+  clover: "<path d=\"M0 2 Q7 14 3 28\" fill=\"none\" stroke=\"#5fae5c\" stroke-width=\"2.2\" stroke-linecap=\"round\"/><path d=\"M0 0 C-2 -6 -12 -8 -12 -14 C-12 -20 -4 -21 0 -15 C4 -21 12 -20 12 -14 C12 -8 2 -6 0 0Z\" fill=\"#7cc47a\" stroke=\"#5fae5c\" stroke-width=\"1\" transform=\"rotate(45)\"/><path d=\"M0 0 C-2 -6 -12 -8 -12 -14 C-12 -20 -4 -21 0 -15 C4 -21 12 -20 12 -14 C12 -8 2 -6 0 0Z\" fill=\"#7cc47a\" stroke=\"#5fae5c\" stroke-width=\"1\" transform=\"rotate(135)\"/><path d=\"M0 0 C-2 -6 -12 -8 -12 -14 C-12 -20 -4 -21 0 -15 C4 -21 12 -20 12 -14 C12 -8 2 -6 0 0Z\" fill=\"#7cc47a\" stroke=\"#5fae5c\" stroke-width=\"1\" transform=\"rotate(225)\"/><path d=\"M0 0 C-2 -6 -12 -8 -12 -14 C-12 -20 -4 -21 0 -15 C4 -21 12 -20 12 -14 C12 -8 2 -6 0 0Z\" fill=\"#7cc47a\" stroke=\"#5fae5c\" stroke-width=\"1\" transform=\"rotate(315)\"/><circle r=\"2\" fill=\"#5fae5c\"/>",
+};
+const flowerSvg = (k, size, cls = '') => `<svg class="${cls}" width="${size}" height="${size}" viewBox="-30 -30 60 60" aria-hidden="true">${FLOWER_ART[k] || ''}</svg>`;
+const LADYBIRD = '<g transform="rotate(30)"><circle cx="0" cy="-6" r="3.2" fill="#3b2a2f"/><ellipse rx="7" ry="6.5" fill="#e8484f"/><line x1="0" y1="-6" x2="0" y2="6.5" stroke="#3b2a2f" stroke-width="1"/><circle cx="-3.5" cy="-1" r="1.4" fill="#3b2a2f"/><circle cx="3.5" cy="-1" r="1.4" fill="#3b2a2f"/><circle cx="-3" cy="3.5" r="1.4" fill="#3b2a2f"/><circle cx="3" cy="3.5" r="1.4" fill="#3b2a2f"/></g>';
+const SPARK = 'M0 -9 L2.6 -2.6 L9 0 L2.6 2.6 L0 9 L-2.6 2.6 L-9 0 L-2.6 -2.6Z';
+
+// A bouquet as a picture. Wrapped (as it's made): paper behind and in front, a bow where the stems
+// meet. In a jar (once it's arrived): the stems stand in water, drooping a little if they're thirsty.
+// Each flower carries data-i, so a tap on it can say which.
+const bouquetSvg = ({ stems, paper, ribbon, jar = false, droop = false, popLast = false, waterLow = false, tappable = false }) => {
+  const H = jar ? 252 : 220, tie = jar ? 222 : 190, extra = jar ? 20 : 0;
+  const [, back, front] = WRAPS[paper] || WRAPS.blush;
+  const bow = (RIBBONS[ribbon] || RIBBONS.pink)[1];
+  const order = stems.map((s, i) => i).sort((a, b) => STEM_SLOTS[b][1] - STEM_SLOTS[a][1]);
+  let out = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 354 ${H}" width="354" height="${H}" role="img" aria-label="${stems.length ? `A bouquet of ${stems.map((s) => flowerOf(s.k).name.toLowerCase()).join(', ')}` : 'An empty bouquet'}">`;
+  if (!jar) out += `<path d="M92 58 L130 84 L177 52 L224 84 L262 58 L188 196 L166 196 Z" fill="${back}"/><path d="M166 196 L156 216 L198 216 L188 196 Z" fill="${back}"/>`;
+  for (const i of order) {
+    const s = stems[i];
+    let [lean, len] = STEM_SLOTS[i];
+    len += extra;
+    let nod = 0;
+    if (droop) { lean = lean * 1.8 + (lean < 0 ? -7 : 7) + (i === 0 ? 9 : 0); len -= 16; nod = lean < 0 ? -24 : 24; }
+    const reach = len - 27;
+    const name = flowerOf(s.k).name.toLowerCase();
+    const tap = tappable ? ` role="button" tabindex="0" aria-label="${name}"` : '';
+    out += `<g transform="translate(177 ${tie}) rotate(${lean})"><line x1="0" y1="0" x2="0" y2="${-reach}" stroke="${droop ? '#93b88a' : '#7fb77e'}" stroke-width="4" stroke-linecap="round"/>`
+      + `<g transform="translate(0 ${-reach}) rotate(${nod})" data-i="${i}"${tap}><g class="${popLast && i === stems.length - 1 ? 'bloom-pop' : ''}">`
+      + `<svg x="-27" y="-27" width="54" height="54" viewBox="-30 -30 60 60">${FLOWER_ART[s.k] || ''}</svg>`
+      + (s.b ? `<g transform="translate(9 -17) scale(.8)">${LADYBIRD}</g>` : '')
+      + '</g></g></g>';
+  }
+  if (jar) {
+    out += `<rect x="137" y="168" width="80" height="76" rx="18" fill="#e6f4f7" fill-opacity=".78" stroke="#c3dfe5" stroke-width="2"/>`
+      + `<rect x="141" y="${waterLow ? 222 : 196}" width="72" height="${waterLow ? 18 : 44}" rx="14" fill="#a9d8e3" fill-opacity=".75"/>`
+      + `<rect x="131" y="160" width="92" height="12" rx="6" fill="#ddeff3" stroke="#c3dfe5" stroke-width="2"/>`
+      + '<path d="M149 182 L149 226" stroke="#fff" stroke-opacity=".8" stroke-width="4" stroke-linecap="round"/>'
+      + `<g transform="translate(177 168)"><ellipse cx="-9" cy="-2" rx="9" ry="5" fill="${bow}" transform="rotate(-20 -9 -2)"/><ellipse cx="9" cy="-2" rx="9" ry="5" fill="${bow}" transform="rotate(20 9 -2)"/><circle r="3.6" fill="${bow}"/></g>`;
+  } else {
+    out += `<path d="M108 112 L145 130 L177 114 L209 130 L246 112 L189 198 L165 198 Z" fill="${front}"/>`
+      + '<path d="M120 118 L145 130 L150 127" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="2" stroke-linecap="round"/>'
+      + `<ellipse cx="165" cy="191" rx="12" ry="7" fill="${bow}" transform="rotate(-20 165 191)"/><ellipse cx="189" cy="191" rx="12" ry="7" fill="${bow}" transform="rotate(20 189 191)"/>`
+      + `<path d="M175 195 L167 214 L173 211 Z" fill="${bow}"/><path d="M179 195 L188 213 L182 211 Z" fill="${bow}"/>`
+      + `<circle cx="177" cy="193" r="5" fill="${bow}" stroke="#fff" stroke-opacity=".5" stroke-width="1.2"/>`;
+  }
+  return `${out}</svg>`;
+};
+// What a bouquet says: what each kind of flower in it means, in the order they were picked.
+const bouquetSays = (stems) => {
+  const said = [];
+  for (const s of stems) { const w = flowerOf(s.k).says; if (!said.includes(w)) said.push(w); }
+  return said.length ? `It says: ${said.slice(0, 3).join(' · ')}${said.length > 3 ? ' …' : ''}` : 'Each flower says something';
+};
+
+// ---------- The day's meadow ----------
+const dayString = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const dayAfter = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const midnightAfter = (ms) => { const d = new Date(ms); d.setHours(24, 0, 0, 0); return d.getTime(); };
+// The seasons, the Australian way.
+const seasonOf = (d) => { const m = d.getMonth(); return m === 11 || m <= 1 ? 'summer' : m <= 4 ? 'autumn' : m <= 7 ? 'winter' : 'spring'; };
+// The meadow's spots, left to right: where a flower's head is and how big.
+const MEADOW_SPOTS = [[40, 66, 44], [84, 36, 34], [122, 84, 44], [164, 24, 34], [200, 62, 44], [242, 34, 34], [280, 78, 44],
+  [322, 28, 34], [360, 68, 44], [404, 14, 40], [444, 52, 44], [482, 28, 34], [518, 74, 44], [556, 38, 34],
+  [594, 80, 44], [632, 26, 34], [668, 64, 44], [704, 34, 34], [740, 72, 44], [776, 28, 34], [810, 68, 44]];
+// Today's meadow: three any-time flowers and four of the season's, each in a patch of two to four;
+// about one day in five a rare one grows too (and always, the day after the bee leaves a seed). The
+// same day grows the same meadow on both phones; only the bee's seed is your own.
+const meadowFor = (date, seeded) => {
+  const day = dayString(date), season = seasonOf(date);
+  let s = 0;
+  for (const ch of `${day} meadow`) s = (s * 31 + ch.charCodeAt(0)) >>> 0;
+  const rnd = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const shuffle = (xs) => { const a = xs.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const of = (g) => FLOWERS.filter((f) => f.grows === g).map((f) => f.kind);
+  const kinds = shuffle([...shuffle(of('any')).slice(0, 3), ...shuffle(of(season)).slice(0, 4)]);
+  const rareRoll = rnd(), rareKind = shuffle(of('rare'))[0], bugRoll = rnd();
+  const rare = rareRoll < 0.2 || seeded ? rareKind : null;
+  const counts = kinds.map(() => 2);
+  for (let n = MEADOW_SPOTS.length - (rare ? 1 : 0) - counts.length * 2; n > 0; n--) counts[Math.floor(rnd() * counts.length)] += 1;
+  const order = [];
+  kinds.forEach((k, i) => { for (let c = 0; c < counts[i]; c++) order.push(k); });
+  if (rare) order.splice(10, 0, rare);
+  const spots = MEADOW_SPOTS.map(([x, y, size], i) => ({ id: `${day}-${i}`, k: order[i], x, y, size, rare: order[i] === rare }));
+  // Some days a ladybird is sitting on one of them; whoever picks that one takes it along.
+  const bugAt = bugRoll < 0.5 ? spots[Math.floor(bugRoll * 2 * spots.length)] : null;
+  if (bugAt && !bugAt.rare) bugAt.bug = true;
+  return { day, season, spots };
+};
+
+// ---------- Making a bouquet ----------
+const bloomDialog = document.getElementById('bloom');
+const bloomArt = document.getElementById('bloom-art');
+const bloomChip = document.getElementById('bloom-chip');
+const bloomSays = document.getElementById('bloom-says');
+const bloomTrack = document.getElementById('bloom-track');
+const bloomNote = document.getElementById('bloom-note');
+const bloomTag = document.getElementById('bloom-tag');
+const bloomSend = document.getElementById('bloom-send');
+let bloom = { stems: [], paper: 'blush', ribbon: 'pink', popLast: false, meadow: null, bee: true };
+// What's been picked and sent today is gone from the meadow until midnight.
+const pickedToday = () => {
+  try { const p = JSON.parse(saved.get('flowers.picked') || 'null'); return p && p.day === dayString(new Date()) ? p.ids : []; } catch { return []; }
+};
+const keepPicked = (ids) => saved.set('flowers.picked', JSON.stringify({ day: dayString(new Date()), ids }));
+let seedDay = null, flowerBouquets = { Jonny: null, Ellis: null }, pressedKinds = [], foundSecrets = [];
+
+const renderBloomStage = () => {
+  const secret = secretOfStems(bloom.stems);
+  bloomArt.innerHTML = bouquetSvg({ stems: bloom.stems, paper: bloom.paper, ribbon: bloom.ribbon, popLast: bloom.popLast, tappable: true });
+  bloom.popLast = false;
+  bloomArt.closest('.stage').classList.toggle('secret', !!secret);
+  bloomChip.innerHTML = secret ? `<svg width="13" height="13" viewBox="-10 -10 20 20" aria-hidden="true"><path d="${SPARK}"/></svg>${secret.name}`
+    : bloom.stems.length ? `${bloom.stems.length} of ${STEMS_MAX} stems` : 'Tap a flower to pick it';
+  bloomSays.textContent = bouquetSays(bloom.stems);
+  bloomSend.disabled = !bloom.stems.length;
+};
+const renderMeadow = () => {
+  const gone = new Set([...pickedToday(), ...bloom.stems.map((s) => s.spot)]);
+  const full = bloom.stems.length >= STEMS_MAX;
+  let html = '<svg class="hills" width="840" height="166" viewBox="0 0 840 166" aria-hidden="true">'
+    + '<path class="far" d="M0 60 Q90 30 190 52 T400 44 T610 50 T840 40 L840 166 L0 166 Z"/>'
+    + '<path class="near" d="M0 104 Q120 80 250 98 T520 92 T840 96 L840 166 L0 166 Z"/>'
+    + '<g class="cloud"><ellipse cx="120" cy="22" rx="26" ry="9"/><ellipse cx="140" cy="16" rx="16" ry="9"/><ellipse cx="560" cy="18" rx="24" ry="8"/><ellipse cx="578" cy="13" rx="14" ry="8"/></g></svg>';
+  bloom.meadow.spots.forEach((m, i) => {
+    if (gone.has(m.id)) return;
+    const name = flowerOf(m.k).name.toLowerCase();
+    html += `<button type="button" class="grow${m.size > 40 ? ' front' : ''}" data-spot="${m.id}" ${full ? 'disabled ' : ''}aria-label="Pick ${m.rare ? 'the rare' : 'a'} ${name}${m.bug ? ', with a ladybird on it' : ''}"`
+      + ` style="left:${m.x - 22}px;top:${m.y - (44 - m.size) / 2}px;height:${150 - m.y + (44 - m.size) / 2}px;--head:${m.size}px;animation-delay:-${((i * 0.37) % 3.2).toFixed(2)}s">`
+      + `<span class="stem"></span><span class="leaf${i % 2 ? ' flip' : ''}"></span>${flowerSvg(m.k, m.size, 'head')}`
+      + (m.bug ? `<svg class="bug" width="15" height="15" viewBox="-10 -10 20 20" aria-hidden="true">${LADYBIRD}</svg>` : '')
+      + (m.rare ? `<svg class="spark" width="14" height="14" viewBox="-10 -10 20 20" aria-hidden="true"><path d="${SPARK}"/></svg>` : '')
+      + '</button>';
+  });
+  html += '<svg class="grass" width="840" height="166" viewBox="0 0 840 166" aria-hidden="true"><path d="M0 148 Q200 136 420 146 T840 142 L840 166 L0 166 Z"/>'
+    + '<path class="tufts" d="M30 152 l-3 -10 M34 152 l2 -12 M38 152 l5 -9 M150 150 l-4 -9 M154 150 l1 -12 M158 150 l4 -8 M290 152 l-3 -10 M294 152 l2 -11 M298 152 l5 -8 M430 150 l-4 -9 M434 150 l1 -12 M438 150 l4 -9 M590 152 l-3 -10 M594 152 l2 -12 M598 152 l5 -9 M730 150 l-4 -9 M734 150 l1 -12 M738 150 l4 -8"/></svg>';
+  if (bloom.bee) {
+    html += '<button type="button" class="bee" id="bloom-bee" aria-label="Catch the bee"><svg width="30" height="30" viewBox="-15 -15 30 30" aria-hidden="true">'
+      + '<ellipse cx="-3" cy="-8" rx="6" ry="4.5" fill="#eaf6ff" stroke="#c9e2f2" transform="rotate(-25 -3 -8)"/><ellipse cx="4" cy="-8" rx="5" ry="4" fill="#eaf6ff" stroke="#c9e2f2" transform="rotate(20 4 -8)"/>'
+      + '<ellipse rx="10" ry="7" fill="#ffd84d" stroke="#e8b52e"/><path d="M-3 -6.5 Q-1 0 -3 6.5 M3 -6.8 Q5 0 3 6.8" stroke="#5e3d2c" stroke-width="2.2" fill="none"/><circle cx="8" cy="-1.5" r="1.3" fill="#3b2a2f"/></svg></button>';
+  }
+  bloomTrack.innerHTML = html;
+  bloomNote.textContent = full ? 'Your hands are full' : bloom.seedNote || 'Grows back at midnight';
+};
+const renderSwatches = () => {
+  document.getElementById('bloom-papers').innerHTML = Object.entries(WRAPS).map(([key, [name, , front]]) =>
+    `<button type="button" data-paper="${key}" aria-label="${name} paper" aria-pressed="${key === bloom.paper}"><span style="background:${front}"></span></button>`).join('');
+  document.getElementById('bloom-ribbons').innerHTML = Object.entries(RIBBONS).map(([key, [name, colour]]) =>
+    `<button type="button" data-ribbon="${key}" aria-label="${name} ribbon" aria-pressed="${key === bloom.ribbon}"><span style="background:${colour}"></span></button>`).join('');
+};
+const openBloom = () => {
+  if (!paired()) { openPair(); return; }
+  if (bloomDialog.open) return;
+  const today = new Date();
+  // A new day grows a new meadow (and puts back anything half-picked from yesterday's).
+  if (!bloom.meadow || bloom.meadow.day !== dayString(today)) {
+    bloom.meadow = meadowFor(today, seedDay === dayString(today));
+    bloom.stems = []; bloom.bee = Math.random() < 0.6 && seedDay !== dayString(dayAfter(today, 1)); bloom.seedNote = '';
+  }
+  const other = me === 'Jonny' ? 'Ellis' : 'Jonny';
+  document.getElementById('bloom-title').textContent = `Flowers for ${other}`;
+  document.getElementById('bloom-day').textContent = `${today.toLocaleDateString('en-AU', { weekday: 'long' })}’s field · ${bloom.meadow.season}`;
+  renderBloomStage(); renderMeadow(); renderSwatches();
+  openPanel(bloomDialog);
+  bloomTrack.parentElement.scrollLeft = 0;
+};
+bloomTrack.addEventListener('click', (e) => {
+  if (e.target.closest('#bloom-bee')) {
+    // The bee leaves a seed: something rare grows in your meadow tomorrow.
+    bloom.bee = false;
+    bloom.seedNote = 'The bee left you a seed';
+    const tomorrow = dayString(dayAfter(new Date(), 1));
+    seedDay = tomorrow;
+    api('seed', { day: tomorrow }).catch(() => {});
+    if (navigator.vibrate) navigator.vibrate(10);
+    renderMeadow();
+    return;
+  }
+  const b = e.target.closest('[data-spot]');
+  if (!b || bloom.stems.length >= STEMS_MAX) return;
+  const m = bloom.meadow.spots.find((x) => x.id === b.dataset.spot);
+  if (!m) return;
+  bloom.stems.push({ k: m.k, spot: m.id, b: m.bug ? 1 : 0 });
+  bloom.popLast = true;
+  if (navigator.vibrate) navigator.vibrate(8);
+  renderBloomStage(); renderMeadow();
+});
+// A flower tapped in the bouquet goes back where it grew.
+const putBack = (e) => {
+  const g = e.target.closest('[data-i]');
+  if (!g) return;
+  bloom.stems.splice(Number(g.dataset.i), 1);
+  renderBloomStage(); renderMeadow();
+};
+bloomArt.addEventListener('click', putBack);
+bloomArt.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); putBack(e); } });
+document.getElementById('bloom-papers').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-paper]');
+  if (b) { bloom.paper = b.dataset.paper; renderBloomStage(); renderSwatches(); }
+});
+document.getElementById('bloom-ribbons').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-ribbon]');
+  if (b) { bloom.ribbon = b.dataset.ribbon; renderBloomStage(); renderSwatches(); }
+});
+document.getElementById('bloom-later').addEventListener('click', () => bloomDialog.close());
+bloomDialog.addEventListener('click', (e) => { if (e.target === bloomDialog) bloomDialog.close(); });
+const sendBouquet = (payload) => api('bouquet', payload).then((r) => {
+  if (r.secret && !foundSecrets.includes(r.secret)) foundSecrets.push(r.secret);
+}).catch((err) => {
+  // No signal: it waits on this phone, and goes once there is.
+  if (err.reason === 'offline') { queue('bouquet', { ...payload, at: payload.at }); return; }
+  const t = now();
+  for (let i = 0; i < 3; i++) hearts.push({ ...viewAt(NOTEPAD, rand(-12, 12), 60), vx: rand(-6, 6), age: -i * 0.15, grey: true, sink: true });
+  if (reduce) draw(t);
+});
+bloomSend.addEventListener('click', () => {
+  if (!bloom.stems.length) return;
+  const other = me === 'Jonny' ? 'Ellis' : 'Jonny';
+  const payload = { id: noteId(), stems: bloom.stems.map((s) => (s.b ? { k: s.k, b: 1 } : { k: s.k })), paper: bloom.paper, ribbon: bloom.ribbon,
+    tag: bloomTag.value.trim().slice(0, 60) || null, at: Date.now() };
+  keepPicked([...pickedToday(), ...bloom.stems.map((s) => s.spot)]);
+  bloom.stems = [];
+  bloomTag.value = '';
+  bloomDialog.close();
+  // It shows in their jar straight away, on this phone too.
+  const secret = secretOfStems(payload.stems);
+  flowerBouquets[other] = { ...payload, from: me, secret: secret ? secret.name : null, days: 0, fresh: true };
+  jarArrives(other, now());
+  if (navigator.vibrate) navigator.vibrate(15);
+  sendBouquet(payload);
+});
+
+// ---------- Something for them: a paper boat or flowers ----------
+const sendWhatDialog = document.getElementById('sendwhat');
+const openSendWhat = () => {
+  if (!paired()) { openPair(); return; }
+  if (sendWhatDialog.open) return;
+  document.getElementById('sendwhat-title').textContent = `Something for ${me === 'Jonny' ? 'Ellis' : 'Jonny'}`;
+  openPanel(sendWhatDialog);
+};
+document.getElementById('sendwhat-boat').addEventListener('click', () => { sendWhatDialog.close(); openBoat(); });
+document.getElementById('sendwhat-flowers').addEventListener('click', () => { sendWhatDialog.close(); openBloom(); });
+document.getElementById('sendwhat-book').addEventListener('click', () => { sendWhatDialog.close(); openPressed(); });
+sendWhatDialog.addEventListener('click', (e) => { if (e.target === sendWhatDialog) sendWhatDialog.close(); });
+
+// ---------- In a jar on the rocks ----------
+// Each one's jar, on the rocks on the right: it's there on the day the flowers came (until midnight
+// on the phone looking), and a day more for each day they're watered. Late on their last day they get
+// a little thirsty.
+const JARS = { Jonny: onLayout({ x: 842, y: 214, hit: 44 }), Ellis: onLayout({ x: 878, y: 226, hit: 44 }) };
+const bouquetUntil = (b) => midnightAfter(b.at) + (b.days || 0) * 864e5;
+const bouquetFresh = (b) => b && Date.now() < bouquetUntil(b);
+const bouquetThirsty = (b) => bouquetUntil(b) - Date.now() < 6 * 36e5;
+const jarImages = new Map();
+// The jar is drawn from the same picture as the box's, made into an image once for each look.
+const jarImage = (b) => {
+  const droop = bouquetThirsty(b);
+  const key = `${b.id}:${b.stems.map((s) => s.k).join(',')}:${droop}`;
+  let img = jarImages.get(key);
+  if (!img) {
+    img = new Image();
+    const svg = bouquetSvg({ stems: b.stems, paper: b.paper, ribbon: b.ribbon, jar: true, droop, waterLow: droop }).replace('viewBox="0 0 354 252" width="354" height="252"', 'viewBox="77 0 200 252" width="200" height="252"');
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    jarImages.set(key, img);
+    if (jarImages.size > 8) jarImages.delete(jarImages.keys().next().value);
+  }
+  return img;
+};
+let jarPops = {};
+const jarArrives = (name, t) => {
+  jarPops[name] = t;
+  const at = JARS[name];
+  for (let i = 0; i < 8; i++) sparkles.push({ ...viewAt(at, rand(-20, 20), -30), vx: rand(-50, 50), vy: rand(-70, -10), age: 0 });
+  if (reduce) draw(t);
+};
+const drawJars = (t) => {
+  for (const name of ['Jonny', 'Ellis']) {
+    const b = flowerBouquets[name];
+    if (!bouquetFresh(b)) continue;
+    const img = jarImage(b);
+    if (!img.complete || !img.naturalWidth) continue;
+    const { x, y } = JARS[name];
+    const grow = jarPops[name] ? Math.min(1, (t - jarPops[name]) / 0.6) : 1;
+    const pop = grow < 1 ? 1 + Math.sin(grow * Math.PI) * 0.12 : 1;
+    softShadow(x + 4, y + 8, 30, 14, 0.6 * grow);
+    ctx.save();
+    ctx.translate(x, y + 12);
+    ctx.scale(pop * grow, pop * grow);
+    ctx.rotate(Math.sin(t * 1.1 + (name === 'Jonny' ? 0 : 2)) * 0.02);
+    ctx.drawImage(img, -40, -101, 80, 101);
+    ctx.restore();
+  }
+};
+const jarAt = (p) => ['Jonny', 'Ellis'].find((n) => bouquetFresh(flowerBouquets[n]) && Math.hypot(p.x - JARS[n].x, p.y - (JARS[n].y - 36)) < JARS[n].hit) || null;
+
+// Whoever got flowers has a sniff: roses make them blush, baby's breath makes them sneeze, and a
+// frangipani goes behind an ear for as long as the flowers last.
+const sniffFlowers = (name, b, t) => {
+  const c = capyNamed(name);
+  if (!c) return;
+  const kinds = new Set(b.stems.map((s) => s.k));
+  const h = headPoint(c);
+  c.happy = 1;
+  if (kinds.has('rose')) for (let i = 0; i < 6; i++) hearts.push({ ...viewAt(h, rand(-16, 16), -6), vx: rand(-14, 14), age: -i * 0.14 });
+  if (kinds.has('babys')) {
+    const nose = { x: c.x + Math.cos(c.a) * 24 * c.k, y: c.y + Math.sin(c.a) * 24 * c.k };
+    for (let i = 0; i < 7; i++) sparkles.push({ ...viewAt(nose, 0, 0), vx: Math.cos(c.a) * rand(40, 90) + rand(-20, 20), vy: Math.sin(c.a) * rand(40, 90) + rand(-20, 20), age: 0 });
+  }
+  if (reduce) draw(t);
+};
+const earFlowerImg = new Image();
+earFlowerImg.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60" viewBox="-30 -30 60 60">${FLOWER_ART.frangipani}</svg>`)}`;
+// Called while drawing each head, in the head's own frame (the snout along +x, the ears at (-12, ±20)).
+const earFlower = (c) => {
+  const b = flowerBouquets[c.name];
+  if (!bouquetFresh(b) || !b.stems.some((s) => s.k === 'frangipani') || !earFlowerImg.complete) return;
+  ctx.drawImage(earFlowerImg, -24, 12, 17, 17);
+};
+
+// Opening a jar.
+const vaseDialog = document.getElementById('vase');
+const vaseArt = document.getElementById('vase-art');
+let vaseFor = null, vaseMode = 'look';
+const renderVase = () => {
+  const b = flowerBouquets[vaseFor];
+  if (!b) { vaseDialog.close(); return; }
+  const mine = vaseFor === me, droop = bouquetThirsty(b);
+  document.getElementById('vase-title').textContent = mine ? (b.back ? `A flower from ${b.from}` : `Flowers from ${b.from}`) : `Your flowers for ${vaseFor}`;
+  vaseArt.innerHTML = bouquetSvg({ stems: b.stems, paper: b.paper, ribbon: b.ribbon, jar: true, droop, waterLow: droop });
+  const chip = document.getElementById('vase-chip');
+  chip.hidden = !b.secret && !b.back;
+  chip.innerHTML = b.secret ? `<svg width="13" height="13" viewBox="-10 -10 20 20" aria-hidden="true"><path d="${SPARK}"/></svg>${b.secret}` : b.back ? 'One back' : '';
+  vaseArt.closest('.stage').classList.toggle('secret', !!b.secret);
+  document.getElementById('vase-says').textContent = bouquetSays(b.stems);
+  const tag = document.getElementById('vase-tag');
+  tag.hidden = !b.tag;
+  tag.querySelector('span').textContent = b.tag || '';
+  // The last day they're in the jar (they go at the midnight after it).
+  const until = new Date(bouquetUntil(b) - 1);
+  const lastDay = dayString(new Date()) === dayString(until);
+  const fresh = document.getElementById('vase-fresh');
+  fresh.textContent = droop ? (mine ? 'Getting a little thirsty' : `Getting a little thirsty in ${vaseFor}’s jar`)
+    : lastDay ? (b.days ? 'Watered: they’ll stay until midnight' : 'In the jar until midnight')
+      : `Watered: they’ll stay until ${until.toLocaleDateString('en-AU', { weekday: 'long' })} night`;
+  fresh.classList.toggle('thirsty', droop);
+  const water = document.getElementById('vase-water'), back = document.getElementById('vase-back');
+  const wateredToday = b.watered === dayString(new Date());
+  water.hidden = !mine || vaseMode !== 'look';
+  water.disabled = wateredToday || (b.days || 0) >= 3;
+  water.textContent = wateredToday ? 'Watered' : 'Water them';
+  back.hidden = !mine || b.back || !!b.sentBack || b.stems.length < 2 || vaseMode !== 'look';
+  document.getElementById('vase-actions').hidden = !mine || vaseMode !== 'look';
+  const pick = document.getElementById('vase-pick');
+  pick.hidden = vaseMode !== 'choose';
+  if (vaseMode === 'choose') {
+    document.getElementById('vase-pick-list').innerHTML = [...new Set(b.stems.map((s) => s.k))].map((k) =>
+      `<button type="button" data-back="${k}">${flowerSvg(k, 34)}<span>${flowerOf(k).name}</span></button>`).join('');
+  }
+  const sent = document.getElementById('vase-sent');
+  sent.hidden = !(mine && b.sentBack && vaseMode === 'sent');
+  sent.textContent = b.sentBack ? `The ${flowerOf(b.sentBack).name.toLowerCase()} is on its way back to ${b.from}` : '';
+};
+const openVase = (name) => {
+  if (vaseDialog.open || !flowerBouquets[name]) return;
+  vaseFor = name; vaseMode = 'look';
+  renderVase();
+  openPanel(vaseDialog);
+};
+document.getElementById('vase-water').addEventListener('click', () => {
+  const b = flowerBouquets[me];
+  if (!b) return;
+  const day = dayString(new Date());
+  b.watered = day; b.days = Math.min(3, (b.days || 0) + 1);
+  renderVase();
+  vaseArt.insertAdjacentHTML('beforeend', '<span class="drop"></span><span class="drop"></span><span class="drop"></span>');
+  if (navigator.vibrate) navigator.vibrate(10);
+  api('water', { day }).then((r) => { b.days = r.days; renderVase(); }).catch(() => {});
+});
+document.getElementById('vase-back').addEventListener('click', () => { vaseMode = 'choose'; renderVase(); });
+document.getElementById('vase-pick-cancel').addEventListener('click', () => { vaseMode = 'look'; renderVase(); });
+document.getElementById('vase-pick-list').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-back]');
+  const b = flowerBouquets[me];
+  if (!btn || !b) return;
+  const k = btn.dataset.back, i = b.stems.findIndex((s) => s.k === k);
+  if (i < 0) return;
+  b.stems.splice(i, 1); b.sentBack = k;
+  // It shows in their jar straight away, on this phone too.
+  const other = me === 'Jonny' ? 'Ellis' : 'Jonny';
+  flowerBouquets[other] = { id: noteId(), from: me, at: Date.now(), stems: [{ k }], paper: null, ribbon: b.ribbon, tag: null, secret: null, days: 0, back: true };
+  jarArrives(other, now());
+  vaseMode = 'sent';
+  renderVase();
+  api('oneback', { k }).catch(() => {});
+});
+document.getElementById('vase-done').addEventListener('click', () => vaseDialog.close());
+document.getElementById('vase-book').addEventListener('click', () => { vaseDialog.close(); openPressed(); });
+vaseDialog.addEventListener('click', (e) => { if (e.target === vaseDialog) vaseDialog.close(); });
+
+// ---------- The pressed flower book ----------
+const pressedDialog = document.getElementById('pressed');
+let pressedTab = null;
+const renderPressed = () => {
+  const have = new Set(pressedKinds);
+  document.getElementById('pressed-total').textContent = `${FLOWERS.filter((f) => have.has(f.kind)).length} of ${FLOWERS.length} pressed`;
+  document.getElementById('pressed-tabs').innerHTML = FLOWER_GROUPS.map(([key, title]) =>
+    `<button type="button" data-tab="${key}" aria-pressed="${key === pressedTab}">${title}</button>`).join('');
+  // The page that's open keeps its tab in sight.
+  const tabs = document.getElementById('pressed-tabs'), on = tabs.querySelector('[aria-pressed=true]');
+  tabs.scrollLeft = Math.max(0, on.offsetLeft - (tabs.clientWidth - on.offsetWidth) / 2);
+  const [, title] = FLOWER_GROUPS.find(([key]) => key === pressedTab);
+  const page = FLOWERS.filter((f) => f.grows === pressedTab);
+  const got = page.filter((f) => have.has(f.kind)).length;
+  document.getElementById('pressed-page-title').textContent = title;
+  document.getElementById('pressed-page-count').textContent = `${got} of ${page.length} pressed`;
+  document.getElementById('pressed-grid').innerHTML = page.map((f, i) => (have.has(f.kind)
+    ? `<li class="got" style="--tilt:${[-8, 6, -3, 9, -6, 4][i % 6]}deg;--tape:${['#ffc2d3', '#d6f2e4', '#e6dafd', '#fff1c9'][i % 4]}">${flowerSvg(f.kind, 48)}<span>${f.name}</span></li>`
+    : '<li><b aria-hidden="true">?</b><span>Not yet</span></li>')).join('');
+  const done = got === page.length;
+  document.getElementById('pressed-done').hidden = !done;
+  document.getElementById('pressed-done-text').textContent = pressedTab === 'any' ? 'Every any-time flower, pressed' : `Every ${title.toLowerCase()} flower, pressed`;
+  document.getElementById('pressed-progress').hidden = done;
+  document.getElementById('pressed-bar').style.width = `${Math.round((got / page.length) * 100)}%`;
+  document.getElementById('pressed-to-go').textContent = `${page.length - got} to go`;
+  document.getElementById('pressed-secret-count').textContent = `${foundSecrets.length} of ${FLOWER_SECRETS.length} found`;
+  document.getElementById('pressed-secrets').innerHTML = FLOWER_SECRETS.map((s) => {
+    const found = foundSecrets.includes(s.name);
+    const what = Object.entries(s.needs).map(([k, n]) => `${n > 1 ? `${n} ` : ''}${flowerOf(k).name.toLowerCase()}${n > 1 ? 's' : ''}`).join(', ');
+    return `<li class="${found ? 'found' : ''}"><svg width="14" height="14" viewBox="-10 -10 20 20" aria-hidden="true"><path d="${SPARK}"/></svg>`
+      + `<div><b>${found ? s.name : 'Not found yet'}</b><span>${found ? what : `Hint: ${s.hint}`}</span></div></li>`;
+  }).join('');
+};
+const openPressed = () => {
+  if (!paired()) { openPair(); return; }
+  if (pressedDialog.open) return;
+  pressedTab = seasonOf(new Date());
+  renderPressed();
+  openPanel(pressedDialog);
+};
+document.getElementById('pressed-tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tab]');
+  if (b) { pressedTab = b.dataset.tab; renderPressed(); }
+});
+document.getElementById('pressed-close').addEventListener('click', () => pressedDialog.close());
+pressedDialog.addEventListener('click', (e) => { if (e.target === pressedDialog) pressedDialog.close(); });
+
+// ---------- From the inbox ----------
+const takeFlowers = (data) => {
+  if (Array.isArray(data.pressed)) pressedKinds = data.pressed;
+  if (Array.isArray(data.secrets)) foundSecrets = data.secrets;
+  if ('seedDay' in data) seedDay = data.seedDay;
+  const t = now();
+  for (const name of ['Jonny', 'Ellis']) {
+    const b = data.bouquets[name], had = flowerBouquets[name];
+    // A jar sent from this phone a moment ago stays until the server has it.
+    if (!b && had && had.fresh && Date.now() - had.at < 60e3) continue;
+    flowerBouquets[name] = b;
+    if (b && name === me && bouquetFresh(b) && saved.get('flowers.seen') !== b.id) {
+      saved.set('flowers.seen', b.id);
+      jarArrives(name, t);
+      sniffFlowers(name, b, t);
+    }
+  }
+  if (vaseDialog.open) renderVase();
+  if (pressedDialog.open) renderPressed();
+};

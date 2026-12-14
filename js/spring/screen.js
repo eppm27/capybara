@@ -87,6 +87,10 @@ const aboveKeyboard = () => {
     Object.assign(d.style, { margin: sheet ? '0' : '0 auto', bottom: 'auto', maxHeight: `${room}px` });
     const h = Math.min(d.offsetHeight, room);
     d.style.top = `${Math.round(vv.offsetTop + (sheet ? vv.height - h : Math.max(12, (vv.height - h) / 2)))}px`;
+    // A tall box scrolls, so the field being typed in stays in sight (like the flowers' tag).
+    const field = document.activeElement.getBoundingClientRect(), shown = d.getBoundingClientRect();
+    if (field.bottom > shown.bottom - 12) d.scrollTop += field.bottom - shown.bottom + 16;
+    else if (field.top < shown.top + 12) d.scrollTop -= shown.top - field.top + 16;
   }
 };
 const settle = () => {

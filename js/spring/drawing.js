@@ -214,6 +214,8 @@ const capyHead = (c, t) => {
   // A little tuft of hair on top.
   ctx.strokeStyle = fur.tuft; ctx.lineWidth = 2; ctx.lineCap = 'round';
   for (const s of [-1, 0, 1]) { ctx.beginPath(); ctx.moveTo(-9, s * 4); ctx.quadraticCurveTo(-3, s * 5.5, 0, s * 3); ctx.stroke(); }
+  // Given a frangipani: it's tucked behind an ear while the flowers last.
+  earFlower(c);
   if (activity === 'gym' && c.snug) {
     // A sweatband in their colour.
     ctx.fillStyle = c.tag; rrect(ctx, -2, -22.5, 7.5, 45, 3.5); ctx.fill();

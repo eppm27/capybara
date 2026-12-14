@@ -21,8 +21,9 @@ import * as weather from './_features/weather.js';
 import * as trains from './_features/trains.js';
 import * as flights from './_features/flights.js';
 import * as dinner from './_features/dinner.js';
+import * as flowers from './_features/flowers.js';
 
-const FEATURES = [devices, love, lucky, moods, outfits, notes, weather, trains, flights, dinner];
+const FEATURES = [devices, love, lucky, moods, outfits, notes, weather, trains, flights, dinner, flowers];
 const ACTIONS = Object.assign({}, ...FEATURES.map((f) => f.actions));
 
 // Called when the app opens and every 20 seconds while it's on screen: it marks this one as here, says

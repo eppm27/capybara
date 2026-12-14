@@ -151,6 +151,80 @@
   <div class="row"><button type="button" class="go" id="read-done">Close</button></div>
 </dialog>
 
+<dialog id="sendwhat" class="box" aria-labelledby="sendwhat-title" tabindex="-1">
+  <h2 id="sendwhat-title">Something for them</h2>
+  <div class="choices">
+    <button type="button" id="sendwhat-boat"><span class="pic boat" aria-hidden="true"></span>A paper boat<small>A little note</small></button>
+    <button type="button" id="sendwhat-flowers"><span class="pic flowers" aria-hidden="true"></span>Flowers<small>Pick from today’s field</small></button>
+  </div>
+  <button type="button" class="later" id="sendwhat-book">Your pressed flowers</button>
+</dialog>
+
+<dialog id="bloom" class="box" aria-labelledby="bloom-title" tabindex="-1">
+  <h2 id="bloom-title">Flowers</h2>
+  <div class="stage">
+    <span class="chip" id="bloom-chip" aria-live="polite"></span>
+    <span class="twinkles" aria-hidden="true"><i></i><i></i><i></i></span>
+    <div class="art" id="bloom-art"></div>
+  </div>
+  <p class="says" id="bloom-says"></p>
+  <div class="field-head"><span id="bloom-day"></span><span id="bloom-note" aria-live="polite"></span></div>
+  <div class="meadow">
+    <div class="scroll"><div class="track" id="bloom-track"></div></div>
+    <span class="more" aria-hidden="true">Swipe for more</span>
+  </div>
+  <div class="wraps">
+    <div class="swatches"><span>Paper</span><div id="bloom-papers"></div></div>
+    <div class="swatches"><span>Ribbon</span><div id="bloom-ribbons"></div></div>
+  </div>
+  <input type="text" class="tag" id="bloom-tag" maxlength="60" placeholder="Add a tag, if you like" aria-label="A tag for the bouquet" enterkeyhint="done">
+  <div class="row">
+    <button type="button" class="later" id="bloom-later">Not now</button>
+    <button type="button" class="go" id="bloom-send" disabled>Send flowers</button>
+  </div>
+</dialog>
+
+<dialog id="vase" class="box" aria-labelledby="vase-title" tabindex="-1">
+  <h2 id="vase-title">Flowers</h2>
+  <div class="stage">
+    <span class="chip" id="vase-chip" hidden></span>
+    <span class="twinkles" aria-hidden="true"><i></i><i></i><i></i></span>
+    <div class="art" id="vase-art"></div>
+  </div>
+  <p class="tag" id="vase-tag" hidden>“<span></span>”</p>
+  <p class="says" id="vase-says"></p>
+  <p class="fresh" id="vase-fresh"></p>
+  <div class="pick" id="vase-pick" hidden>
+    <p>Which one goes back?</p>
+    <div class="list" id="vase-pick-list"></div>
+    <button type="button" class="later" id="vase-pick-cancel">Keep them all</button>
+  </div>
+  <p class="sent" id="vase-sent" aria-live="polite" hidden></p>
+  <div class="row acts" id="vase-actions">
+    <button type="button" class="soft" id="vase-water">Water them</button>
+    <button type="button" class="soft" id="vase-back">Send one back</button>
+  </div>
+  <div class="row">
+    <button type="button" class="later" id="vase-book">Pressed flowers</button>
+    <button type="button" class="go" id="vase-done">Close</button>
+  </div>
+</dialog>
+
+<dialog id="pressed" class="box" aria-labelledby="pressed-title" tabindex="-1">
+  <h2 id="pressed-title">Pressed flowers</h2>
+  <p class="total" id="pressed-total"></p>
+  <div class="tabs" id="pressed-tabs"></div>
+  <div class="page">
+    <div class="page-head"><b id="pressed-page-title"></b><span id="pressed-page-count"></span></div>
+    <ul class="grid" id="pressed-grid"></ul>
+    <p class="done" id="pressed-done" hidden><svg width="15" height="15" viewBox="-10 -10 20 20" aria-hidden="true"><path d="M0 -9 L2.6 -2.6 L9 0 L2.6 2.6 L0 9 L-2.6 2.6 L-9 0 L-2.6 -2.6Z"/></svg><span id="pressed-done-text"></span></p>
+    <div class="progress" id="pressed-progress"><span class="bar"><i id="pressed-bar"></i></span><span id="pressed-to-go"></span></div>
+  </div>
+  <div class="page-head secrets-head"><b>Secret bouquets</b><span id="pressed-secret-count"></span></div>
+  <ul class="secrets" id="pressed-secrets"></ul>
+  <div class="row"><button type="button" class="go" id="pressed-close">Close</button></div>
+</dialog>
+
 <script>
 // A quick second tap shouldn't zoom in on Safari, since taps here feed the capybaras. Pinching to zoom
 // still works, for a closer look.
@@ -191,6 +265,7 @@
     'js/features/hearts.js',
     'js/features/lucky.js',
     'js/features/notes.js',
+    'js/features/flowers.js',
     'js/features/hello.js',
     'js/features/wardrobe.js',
     'js/features/dinner.js',

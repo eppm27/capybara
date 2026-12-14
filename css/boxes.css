@@ -160,3 +160,144 @@ dialog:focus{outline:none}
 #wear .item[aria-pressed=true]{border-color:var(--sel)}
 #wear .item canvas{width:86%;height:86%;pointer-events:none}
 #wear .row{margin-top:14px}
+
+/* Something for them: a paper boat or flowers. */
+#sendwhat{--box-w:340px;--box-pad:20px 18px 10px;--box-end:10px}
+#sendwhat h2{margin:0 0 14px;font:600 21px/1.2 Fredoka,Figtree,sans-serif}
+#sendwhat .choices{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 8px}
+#sendwhat .choices button{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:0;padding:14px 8px 12px;border-radius:20px;
+  background:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line);font:600 16px/1.25 Fredoka,Figtree,sans-serif}
+#sendwhat .choices small{font:500 12.5px/1.3 Figtree,sans-serif;color:var(--soft)}
+#sendwhat .pic{width:56px;height:56px;margin:0 0 6px;border-radius:50%;background:center/40px no-repeat light-dark(#fff3d6,#4a3a48)}
+#sendwhat .pic.boat{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-24 -24 48 48'%3E%3Cpath d='M-11 -2 0 -21 11 -2Z' fill='%23fff6cf'/%3E%3Cpath d='M0 -21V-2H-11Z' fill='%23fff' fill-opacity='.55'/%3E%3Cpath d='M-22 -3H22L14 8H-14Z' fill='%23ffe58f' stroke='%23fff' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E")}
+#sendwhat .pic.flowers{background-color:light-dark(#ffe9f0,#4a3a48);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-24 -24 48 48'%3E%3Cpath d='M0 20V-2M-9 20-3 2M9 20 3 2' stroke='%237fb77e' stroke-width='2.4' stroke-linecap='round'/%3E%3Cg fill='%23ff9fb8'%3E%3Ccircle cx='0' cy='-9' r='7'/%3E%3C/g%3E%3Cg fill='%23fffaf2' stroke='%23eadbd0'%3E%3Ccircle cx='-10' cy='-1' r='5'/%3E%3Ccircle cx='10' cy='-1' r='5'/%3E%3C/g%3E%3Ccircle cx='-10' cy='-1' r='2' fill='%23ffcf5c'/%3E%3Ccircle cx='10' cy='-1' r='2' fill='%23ffcf5c'/%3E%3Cpath d='M-12 12 0 22 12 12 7 10 0 14-7 10Z' fill='%23ffc0d3'/%3E%3C/svg%3E")}
+@media (hover:hover){#sendwhat .choices button:hover{box-shadow:inset 0 0 0 1.5px var(--pink)}}
+
+/* Flowers: the bouquet so far, what it says, the day's meadow, the wrapping, a tag. */
+#bloom,#vase{--box-w:390px;--box-pad:18px 18px 16px}
+#bloom h2,#vase h2,#pressed h2{margin:0 0 10px;font:600 21px/1.2 Fredoka,Figtree,sans-serif}
+#bloom .stage,#vase .stage{position:relative;height:220px;border-radius:22px;background:light-dark(#fff7f3,#3a2e40);overflow:hidden}
+#vase .stage{height:252px}
+#bloom .stage.secret,#vase .stage.secret{background:light-dark(#fff1f4,#43304a)}
+#bloom .art,#vase .art{position:absolute;left:50%;top:0;width:354px;margin-left:-177px}
+#bloom .art svg,#vase .art svg{display:block}
+#bloom .art [data-i]{cursor:pointer;outline:none}
+#bloom .art [data-i]:focus-visible{filter:drop-shadow(0 0 3px var(--pink))}
+.stage .chip{position:absolute;left:10px;top:10px;z-index:2;display:flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;
+  background:light-dark(#fff,#2e2436);font:600 13px/1.3 Figtree,sans-serif;color:var(--soft)}
+.stage .chip[hidden]{display:none}
+.stage .chip svg{fill:#c2547e}
+.stage.secret .chip{background:light-dark(#ffe3ec,#5a3550);color:light-dark(#8a2f55,#ffc2d5)}
+.stage .twinkles{display:none}
+.stage.secret .twinkles{display:block}
+.stage .twinkles i{position:absolute;z-index:2;width:14px;height:14px;background:#ffcf5c;animation:twinkle 1.6s ease-in-out infinite;
+  clip-path:polygon(50% 0,64% 36%,100% 50%,64% 64%,50% 100%,36% 64%,0 50%,36% 36%)}
+.stage .twinkles i:nth-child(1){left:18%;top:36%}
+.stage .twinkles i:nth-child(2){right:20%;top:22%;width:11px;height:11px;background:#f7a8c4;animation-delay:.5s}
+.stage .twinkles i:nth-child(3){right:26%;top:68%;animation-delay:1s}
+@keyframes twinkle{50%{opacity:.3;transform:scale(.6)}}
+/* The newest stem pops up into the bouquet, with a few petals. */
+.bloom-pop{transform-box:fill-box;transform-origin:50% 100%;animation:bloom-pop .5s cubic-bezier(.2,1.3,.4,1) both}
+@keyframes bloom-pop{0%{transform:translateY(60px) scale(.5);opacity:0}60%{transform:translateY(-5px) scale(1.06);opacity:1}100%{transform:none}}
+#bloom .says,#vase .says{margin:8px 4px 0;font-size:13px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bloom .field-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:10px 4px 6px;font-size:13px;color:var(--soft)}
+#bloom .field-head span:first-child{font-weight:600}
+#bloom .field-head span:last-child{text-align:right}
+/* The meadow: wider than the box, so it scrolls sideways. Each flower sways and pops off when picked. */
+#bloom .meadow{position:relative;height:166px;border-radius:20px;overflow:hidden;background:light-dark(#eef8f1,#2f3d36)}
+#bloom .scroll{height:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+#bloom .scroll::-webkit-scrollbar{display:none}
+#bloom .track{position:relative;width:840px;height:166px}
+#bloom .hills,#bloom .grass{position:absolute;left:0;top:0;pointer-events:none}
+#bloom .hills .far{fill:light-dark(#d8f0d6,#3b5245)}
+#bloom .hills .near{fill:light-dark(#c2e6bb,#46604f)}
+#bloom .hills .cloud{fill:#fff;fill-opacity:.8}
+#bloom .grass{z-index:3}
+#bloom .grass path{fill:light-dark(#acd9a3,#557560)}
+#bloom .grass .tufts{fill:none;stroke:light-dark(#93c98b,#6a8c74);stroke-width:2;stroke-linecap:round}
+#bloom .grow{position:absolute;z-index:1;width:44px;min-height:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;
+  transform-origin:50% 100%;animation:sway 3.2s ease-in-out infinite;-webkit-tap-highlight-color:transparent}
+#bloom .grow.front{z-index:2}
+#bloom .grow[disabled]{opacity:1;cursor:default}
+#bloom .grow .head{position:absolute;left:calc(22px - var(--head) / 2);top:calc(22px - var(--head) / 2);transition:transform .15s}
+#bloom .grow:active:not([disabled]) .head{transform:scale(1.12) translateY(-3px)}
+#bloom .grow:focus-visible{outline:none}
+#bloom .grow:focus-visible .head{filter:drop-shadow(0 0 3px var(--pink))}
+#bloom .grow .stem{position:absolute;left:20.5px;top:22px;bottom:0;width:3px;border-radius:2px;background:#79b277}
+#bloom .grow .leaf{position:absolute;left:22px;bottom:22px;width:12px;height:6px;border-radius:6px 0;background:#8cc489;transform-origin:0 50%;transform:rotate(-35deg)}
+#bloom .grow .leaf.flip{transform:scaleX(-1) rotate(-35deg)}
+#bloom .grow .bug{position:absolute;left:26px;top:calc(22px - var(--head) / 2 + 2px);pointer-events:none}
+#bloom .grow .spark{position:absolute;right:-6px;top:calc(16px - var(--head) / 2);fill:#ffcf5c;pointer-events:none;animation:twinkle 1.6s ease-in-out infinite}
+@keyframes sway{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2.5deg)}}
+#bloom .bee{position:absolute;left:60px;top:6px;z-index:6;width:44px;min-height:44px;padding:0;border:0;background:none;box-shadow:none;animation:drift 11s ease-in-out infinite}
+#bloom .bee svg{animation:buzz .25s ease-in-out infinite}
+@keyframes drift{0%,100%{transform:translate(0,0)}25%{transform:translate(110px,-4px)}50%{transform:translate(250px,24px)}75%{transform:translate(130px,60px)}}
+@keyframes buzz{50%{transform:translateY(-3px) rotate(4deg)}}
+#bloom .meadow::after{content:'';position:absolute;right:0;top:0;bottom:0;z-index:7;width:34px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,light-dark(rgba(238,248,241,.95),rgba(47,61,54,.95)))}
+#bloom .more{position:absolute;right:8px;bottom:8px;z-index:8;padding:3px 9px;border-radius:999px;background:light-dark(rgba(255,255,255,.9),rgba(46,36,54,.9));
+  font:600 12px/1.3 Figtree,sans-serif;color:light-dark(#4f6b55,#bfe3c6);pointer-events:none}
+#bloom .wraps{display:grid;gap:0;margin:8px 0 6px}
+#bloom .swatches{display:flex;align-items:center;gap:2px}
+#bloom .swatches>span{width:58px;padding-left:4px;text-align:left;font:600 13px/1 Figtree,sans-serif;color:var(--soft)}
+#bloom .swatches>div{display:flex;gap:2px}
+#bloom .swatches button{display:grid;place-items:center;width:44px;min-height:44px;padding:0;border:0;background:none;box-shadow:none}
+#bloom .swatches button span{width:30px;height:30px;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(60,40,70,.08)}
+#bloom .swatches [aria-pressed=true] span{box-shadow:0 0 0 2.5px var(--card),0 0 0 4.5px var(--pink)}
+#bloom .tag{box-sizing:border-box;display:block;width:100%;height:46px;margin:0 0 12px;padding:0 14px;border:2px solid var(--line);border-radius:16px;
+  background:var(--bg);color:var(--ink);font:16px Figtree,system-ui,sans-serif;text-align:center;-webkit-user-select:text;user-select:text}
+#bloom .tag::placeholder{color:var(--soft);opacity:.8}
+#bloom .tag:focus{outline:none;border-color:var(--pink)}
+#bloom .go{min-width:150px}
+/* A jar that arrived: its tag, what it says, how long it stays, watering and sending one back. */
+#vase .tag{margin:10px 8px 0;font:500 18px/1.35 Fredoka,Figtree,sans-serif;color:var(--ink);overflow-wrap:anywhere}
+#vase .fresh{margin:6px 0 12px;font-size:13px;color:var(--soft)}
+#vase .fresh.thirsty{color:light-dark(#b0607e,#ffb3cc)}
+#vase .acts{margin:0 0 4px}
+#vase .acts[hidden],#vase .soft[hidden]{display:none}
+#vase .soft{min-height:42px;padding:0 16px;border-radius:999px;background:var(--line);color:var(--ink);box-shadow:none;font:600 14.5px/42px Figtree,sans-serif}
+#vase .soft[disabled]{opacity:.55}
+#vase .pick{margin:0 0 8px;padding:10px 10px 4px;border-radius:20px;background:var(--bg)}
+#vase .pick p{margin:0 0 8px;font:600 15px/1.3 Fredoka,Figtree,sans-serif}
+#vase .pick .list{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+#vase .pick .list button{display:flex;flex-direction:column;align-items:center;gap:2px;width:78px;min-height:0;padding:6px 2px;border-radius:16px;
+  background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line);font:500 12px/1.2 Figtree,sans-serif}
+#vase .sent{margin:0 0 12px;font:600 15px/1.35 Fredoka,Figtree,sans-serif;color:light-dark(#8a2f55,#ffc2d5);animation:card-in .3s ease-out}
+#vase .art .drop{position:absolute;top:60px;width:8px;height:11px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:#8fd0e2;animation:fall 1s ease-in both}
+#vase .art .drop:nth-of-type(1){left:150px}
+#vase .art .drop:nth-of-type(2){left:176px;animation-delay:.18s}
+#vase .art .drop:nth-of-type(3){left:200px;animation-delay:.34s}
+@keyframes fall{0%{transform:translateY(-30px);opacity:0}30%{opacity:1}100%{transform:translateY(70px);opacity:0}}
+/* The pressed flower book: a page for each time of year, and the secret bouquets found. */
+#pressed{--box-w:390px;--box-pad:18px 16px 16px}
+#pressed h2{margin-bottom:2px}
+#pressed .total{margin:0 0 12px;font-size:13px;color:var(--soft)}
+#pressed .tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px}
+#pressed .tabs::-webkit-scrollbar{display:none}
+#pressed .tabs button{flex:none;min-height:34px;padding:0 14px;border-radius:14px 14px 0 0;background:var(--line);color:var(--soft);box-shadow:none;font:600 13.5px/34px Figtree,sans-serif}
+#pressed .tabs [aria-pressed=true]{background:light-dark(#fff6e8,#3e3340);color:var(--ink)}
+#pressed .page{padding:12px 12px 10px;border-radius:0 0 20px 20px;background:light-dark(#fff6e8,#3e3340)}
+#pressed .page-head{display:flex;justify-content:space-between;align-items:baseline;margin:0 4px 10px;font-size:13px;color:var(--soft)}
+#pressed .page-head b{font:600 16px/1.2 Fredoka,Figtree,sans-serif;color:var(--ink)}
+#pressed .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0;padding:0;list-style:none}
+#pressed .grid li{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;aspect-ratio:1;border-radius:14px;
+  background:light-dark(#fffdf8,#342a38);font:500 12px/1.2 Figtree,sans-serif;color:var(--soft);box-shadow:inset 0 0 0 1.5px light-dark(#f0e2cc,#4a3e4e)}
+#pressed .grid li b{font:600 22px/1 Fredoka,Figtree,sans-serif;color:light-dark(#e6d6be,#5a4c5e)}
+#pressed .grid li.got{color:var(--ink);box-shadow:0 2px 6px rgba(60,40,70,.1)}
+#pressed .grid li.got svg{transform:rotate(var(--tilt));opacity:.92}
+#pressed .grid li.got::before{content:'';position:absolute;top:-5px;left:50%;width:34px;height:11px;margin-left:-17px;background:var(--tape);opacity:.85;transform:rotate(-4deg)}
+#pressed .done{display:flex;align-items:center;justify-content:center;gap:6px;margin:12px 0 2px;font:600 14px/1.3 Fredoka,Figtree,sans-serif;color:light-dark(#8a2f55,#ffc2d5)}
+#pressed .done[hidden],#pressed .progress[hidden]{display:none}
+#pressed .done svg{fill:#ffcf5c}
+#pressed .progress{display:flex;align-items:center;gap:10px;margin:12px 4px 2px;font-size:12.5px;color:var(--soft)}
+#pressed .bar{flex:1;height:7px;border-radius:999px;background:light-dark(#f0e2cc,#4a3e4e);overflow:hidden}
+#pressed .bar i{display:block;height:100%;border-radius:inherit;background:var(--pink);transition:width .3s}
+#pressed .secrets-head{margin-top:16px}
+#pressed .secrets{display:grid;gap:6px;margin:0 0 14px;padding:0;list-style:none;text-align:left}
+#pressed .secrets li{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:16px;background:var(--bg)}
+#pressed .secrets svg{flex:none;fill:light-dark(#e6d6be,#5a4c5e)}
+#pressed .secrets .found svg{fill:#ffcf5c}
+#pressed .secrets b{display:block;font:600 14.5px/1.3 Fredoka,Figtree,sans-serif}
+#pressed .secrets li:not(.found) b{color:var(--soft)}
+#pressed .secrets span{font-size:12.5px;color:var(--soft)}
+@media (prefers-reduced-motion:reduce){#bloom .grow,#bloom .bee,#bloom .bee svg,.bloom-pop,.stage .twinkles i,#bloom .grow .spark,#vase .art .drop,#vase .sent{animation:none}}

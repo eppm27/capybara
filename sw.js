@@ -11,7 +11,7 @@ const SHELL = [
   'js/spring/corners.js', 'js/spring/mandarins.js', 'js/spring/drawing.js', 'js/spring/outfits.js', 'js/spring/dishes.js',
   'js/spring/motion.js', 'js/spring/screen.js', 'js/app/boxes.js', 'js/features/letter.js', 'js/app/api.js', 'js/app/outbox.js',
   'js/features/moods.js', 'js/features/goodnight.js', 'js/app/sync.js', 'js/features/hearts.js',
-  'js/features/lucky.js', 'js/features/notes.js', 'js/features/hello.js', 'js/features/wardrobe.js',
+  'js/features/lucky.js', 'js/features/notes.js', 'js/features/flowers.js', 'js/features/hello.js', 'js/features/wardrobe.js',
   'js/features/dinner.js', 'js/features/party.js', 'js/features/weather.js', 'js/cards/weather.js',
   'js/cards/trips.js', 'js/cards/onway.js', 'js/cards/flights.js', 'js/cards/start.js', 'js/app/pairing.js',
   'js/spring/touch.js', 'js/spring/start.js',
@@ -131,6 +131,16 @@ const KINDS = {
       off: `lands${m.to ? ` in ${m.to}` : ''} ${flightClock(m.at)}${m.late >= 30 ? ` (${m.late} min late)` : ''}`,
       late: `now lands ${flightClock(m.at)}${m.late ? ` (${m.late} min late)` : ''}`,
     }[m.event]].filter(Boolean).join(' · ') || undefined,
+  },
+  // Which flowers they are stays a surprise until the jar's opened; a secret bouquet says its name.
+  flowers: {
+    keep: (d) => ({ from: named(d.from), secret: short(d.secret, 30), tag: short(d.tag, 60), at: d.at }),
+    title: (m) => `${someone(m)} picked you flowers 💐`,
+    body: (m) => [m.secret && `A ${m.secret} bouquet`, m.tag].filter(Boolean).join(' · ') || 'They’re in a jar on the rocks',
+  },
+  flowerback: {
+    keep: (d) => ({ from: named(d.from), at: d.at }),
+    title: (m) => `${someone(m)} sent you a flower back 🌸`,
   },
   gacha: {
     keep: (d) => ({ from: named(d.from), recipe: short(d.recipe, 30), name: short(d.name, 40), at: d.at }),

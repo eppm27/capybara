@@ -69,7 +69,8 @@ pond.addEventListener('click', (e) => {
   const p = toPond(e);
   if (picker || performance.now() - pickedAt < 800) return;
   if (onLetter(p, now())) openLetter();
-  else if (near(p, NOTEPAD)) openBoat();
+  else if (near(p, NOTEPAD)) openSendWhat();
+  else if (jarAt(p)) openVase(jarAt(p));
   else if (near(p, SUITCASE)) openFly();
   else if (near(p, WARDROBE)) { if (paired()) openWear(); else openPair(); }
   else { const b = boatAt(p); if (b) openRead(b); }
@@ -87,7 +88,7 @@ pond.addEventListener('pointerdown', (e) => {
   if (near(p, WARDROBE) || near(p, SUITCASE)) return;
   if (party && cakeAt(p, t)) { blowCandles(t); return; }
   if (onLetter(p, t)) return;
-  if (near(p, NOTEPAD) || boatAt(p)) return;
+  if (near(p, NOTEPAD) || boatAt(p) || jarAt(p)) return;
   if (near(p, SIGN)) {
     signUntil = t + SIGN_SECONDS;
     for (let i = 0; i < 5; i++) hearts.push({ ...signHeart(16, -30), vx: rand(-14, 6), age: -i * 0.12 });
