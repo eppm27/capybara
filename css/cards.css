@@ -169,6 +169,29 @@
 .dinner .mini svg{display:block;width:100%;height:100%;transform-origin:50% 95%;animation:mini-wiggle 4s ease-in-out infinite}
 @keyframes mini-wiggle{0%,72%,100%{transform:none}78%{transform:rotate(-7deg)}84%{transform:rotate(6deg)}90%{transform:rotate(-3deg)}}
 @media (prefers-reduced-motion:reduce){.dinner .mini svg{animation:none}}
+/* Flowers: a line to pick some, and under it the jars of flowers given and received, big. */
+.flowers[hidden]{display:none}
+.below .card.flowerbox{padding:8px 8px 8px 14px}
+.flowerbox:has(.sill){padding-bottom:6px}
+.flowerbox .strip{min-height:36px}
+.flowerbox .dot{background:#f7a8c4}
+.flowerbox .mini{flex:none;margin:-6px -2px -6px auto;width:34px;height:42px}
+.flowerbox .mini svg{display:block;width:100%;height:100%;transform-origin:50% 95%;animation:mini-wiggle 4s ease-in-out infinite}
+.flowerbox .sill{display:flex;justify-content:center;gap:8px;margin:8px 6px 0 0;padding:6px 6px 10px;border-radius:18px;background:light-dark(#fff7f3,#3a2e40)}
+.flowerbox .jar{display:flex;flex-direction:column;align-items:center;gap:2px;flex:0 1 190px;min-width:0;min-height:0;padding:0;border-radius:14px;background:none;box-shadow:none;color:var(--ink);text-align:center}
+.flowerbox .jar .art{display:block;width:150px;max-width:100%;aspect-ratio:200 / 252}
+.flowerbox .sill.two .jar .art{width:128px}
+.flowerbox .jar .art svg{display:block;width:100%;height:100%}
+.flowerbox .jar.pop .art{animation:jar-pop .6s cubic-bezier(.2,1.3,.4,1) both}
+@keyframes jar-pop{0%{transform:translateY(24px) scale(.6);opacity:0}60%{transform:scale(1.06);opacity:1}100%{transform:none}}
+.flowerbox .jar .who{font:600 15px/1.25 Fredoka,Figtree,sans-serif}
+.flowerbox .jar .secret{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:light-dark(#ffe3ec,#5a3550);font:600 11.5px/1.4 Figtree,sans-serif;color:light-dark(#8a2f55,#ffc2d5)}
+.flowerbox .jar .secret svg{fill:#c2547e}
+.flowerbox .jar .tag{max-width:100%;font:500 13.5px/1.3 Fredoka,Figtree,sans-serif;overflow-wrap:anywhere}
+.flowerbox .jar .stays{font:500 12px/1.3 Figtree,sans-serif;color:var(--soft)}
+.flowerbox .jar .stays.thirsty{color:light-dark(#b0607e,#ffb3cc)}
+.flowerbox .book{display:block;margin:4px auto 0;min-height:34px;padding:0 12px;background:none;box-shadow:none;color:var(--soft);font:600 13px/34px Figtree,sans-serif}
+@media (prefers-reduced-motion:reduce){.flowerbox .mini svg,.flowerbox .jar.pop .art{animation:none}}
 .dinner .love{display:inline-block;width:12px;height:12px;margin-left:4px;vertical-align:-1px;background:var(--pink);-webkit-mask:var(--heart);mask:var(--heart)}
 /* On my way: one line (who, which train, where and when, how long), with a thin bar filling up as the
    trip goes. Tapped, it shows the rest, and Cancel for your own. */

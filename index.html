@@ -50,11 +50,12 @@
 </div>
 
 <!-- Below the spring on an upright phone: the weather where you are, and trains between your places. -->
-<section class="below" aria-label="Weather, transport and cooking">
+<section class="below" aria-label="Weather, transport, flowers and cooking">
   <div class="skies" id="skies"></div>
   <div class="flights" id="flights" hidden></div>
   <div class="card trips" id="trips"></div>
   <div class="onways" id="onway" hidden></div>
+  <div class="flowers" id="flowers" hidden></div>
   <div class="dinners" id="dinner" hidden></div>
 </section>
 
@@ -151,17 +152,9 @@
   <div class="row"><button type="button" class="go" id="read-done">Close</button></div>
 </dialog>
 
-<dialog id="sendwhat" class="box" aria-labelledby="sendwhat-title" tabindex="-1">
-  <h2 id="sendwhat-title">Something for them</h2>
-  <div class="choices">
-    <button type="button" id="sendwhat-boat"><span class="pic boat" aria-hidden="true"></span>A paper boat<small>A little note</small></button>
-    <button type="button" id="sendwhat-flowers"><span class="pic flowers" aria-hidden="true"></span>Flowers<small>Pick from today’s field</small></button>
-  </div>
-  <button type="button" class="later" id="sendwhat-book">Your pressed flowers</button>
-</dialog>
-
 <dialog id="bloom" class="box" aria-labelledby="bloom-title" tabindex="-1">
   <h2 id="bloom-title">Flowers</h2>
+  <button type="button" class="book" id="bloom-book" aria-label="Your pressed flowers"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 5.5C6.5 4.5 9.5 4.6 12 6c2.5-1.4 5.5-1.5 8-.5v13c-2.5-1-5.5-.9-8 .5-2.5-1.4-5.5-1.5-8-.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 6v13" stroke="currentColor" stroke-width="1.8"/><circle cx="8" cy="10.5" r="1.6" fill="#f7a8c4"/><circle cx="16" cy="11.5" r="1.6" fill="#c9b2f5"/></svg></button>
   <div class="stage">
     <span class="chip" id="bloom-chip" aria-live="polite"></span>
     <span class="twinkles" aria-hidden="true"><i></i><i></i><i></i></span>

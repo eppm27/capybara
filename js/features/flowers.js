@@ -275,15 +275,18 @@ document.getElementById('bloom-ribbons').addEventListener('click', (e) => {
   if (b) { bloom.ribbon = b.dataset.ribbon; renderBloomStage(); renderSwatches(); }
 });
 document.getElementById('bloom-later').addEventListener('click', () => bloomDialog.close());
+document.getElementById('bloom-book').addEventListener('click', () => { bloomDialog.close(); openPressed(); });
 bloomDialog.addEventListener('click', (e) => { if (e.target === bloomDialog) bloomDialog.close(); });
-const sendBouquet = (payload) => api('bouquet', payload).then((r) => {
+const sendBouquet = (payload, other, before) => api('bouquet', payload).then((r) => {
   if (r.secret && !foundSecrets.includes(r.secret)) foundSecrets.push(r.secret);
 }).catch((err) => {
   // No signal: it waits on this phone, and goes once there is.
   if (err.reason === 'offline') { queue('bouquet', { ...payload, at: payload.at }); return; }
-  const t = now();
-  for (let i = 0; i < 3; i++) hearts.push({ ...viewAt(NOTEPAD, rand(-12, 12), 60), vx: rand(-6, 6), age: -i * 0.15, grey: true, sink: true });
-  if (reduce) draw(t);
+  // Anything else: their jar goes back to how it was, and the card says so for a moment.
+  flowerBouquets[other] = before;
+  flowerNote = 'Those didn\u2019t send. Try again';
+  renderFlowerCard();
+  setTimeout(() => { flowerNote = ''; renderFlowerCard(); }, 6000);
 });
 bloomSend.addEventListener('click', () => {
   if (!bloom.stems.length) return;
@@ -295,75 +298,81 @@ bloomSend.addEventListener('click', () => {
   bloomTag.value = '';
   bloomDialog.close();
   // It shows in their jar straight away, on this phone too.
-  const secret = secretOfStems(payload.stems);
+  const secret = secretOfStems(payload.stems), before = flowerBouquets[other];
   flowerBouquets[other] = { ...payload, from: me, secret: secret ? secret.name : null, days: 0, fresh: true };
-  jarArrives(other, now());
+  jarArrives(other);
   if (navigator.vibrate) navigator.vibrate(15);
-  sendBouquet(payload);
+  sendBouquet(payload, other, before);
 });
 
-// ---------- Something for them: a paper boat or flowers ----------
-const sendWhatDialog = document.getElementById('sendwhat');
-const openSendWhat = () => {
-  if (!paired()) { openPair(); return; }
-  if (sendWhatDialog.open) return;
-  document.getElementById('sendwhat-title').textContent = `Something for ${me === 'Jonny' ? 'Ellis' : 'Jonny'}`;
-  openPanel(sendWhatDialog);
-};
-document.getElementById('sendwhat-boat').addEventListener('click', () => { sendWhatDialog.close(); openBoat(); });
-document.getElementById('sendwhat-flowers').addEventListener('click', () => { sendWhatDialog.close(); openBloom(); });
-document.getElementById('sendwhat-book').addEventListener('click', () => { sendWhatDialog.close(); openPressed(); });
-sendWhatDialog.addEventListener('click', (e) => { if (e.target === sendWhatDialog) sendWhatDialog.close(); });
-
-// ---------- In a jar on the rocks ----------
-// Each one's jar, side by side on the rocks along the bottom (where there's the most room): it's there on the day the flowers came (until midnight
-// on the phone looking), and a day more for each day they're watered. Late on their last day they get
-// a little thirsty.
-const JARS = { Jonny: onLayout({ x: 466, y: 560, hit: 44 }), Ellis: onLayout({ x: 510, y: 566, hit: 44 }) };
+// ---------- The flowers card, under the spring ----------
+// A line to pick some for the other one; under it, while there are flowers in a jar, the jars
+// themselves, big: the ones you were given, and the ones you gave. Each stays the day the flowers came
+// (until midnight on the phone looking), and a day more for each day they're watered. Late on their
+// last day they get a little thirsty. Tap a jar to look closer, water it or send one back.
+const flowerCard = document.getElementById('flowers');
 const bouquetUntil = (b) => midnightAfter(b.at) + (b.days || 0) * 864e5;
 const bouquetFresh = (b) => b && Date.now() < bouquetUntil(b);
 const bouquetThirsty = (b) => bouquetUntil(b) - Date.now() < 6 * 36e5;
-const jarImages = new Map();
-// The jar is drawn from the same picture as the box's, made into an image once for each look.
-const jarImage = (b) => {
+// How long they stay, in a few words.
+const bouquetStays = (b) => {
+  if (bouquetThirsty(b)) return 'Getting a little thirsty';
+  const last = new Date(bouquetUntil(b) - 1);
+  return dayString(last) === dayString(new Date()) ? 'Until midnight' : `Until ${last.toLocaleDateString('en-AU', { weekday: 'long' })} night`;
+};
+const MINI_BOUQUET = '<span class="mini" aria-hidden="true"><svg viewBox="0 0 32 40">'
+  + '<path d="M16 30V14M11 30 8 16M21 30l3-14" stroke="#7fb77e" stroke-width="2" stroke-linecap="round"/>'
+  + '<circle cx="16" cy="11" r="5.5" fill="#ff9fb8"/><circle cx="16" cy="11" r="2" fill="#ffd36e"/>'
+  + '<circle cx="8" cy="15" r="4.5" fill="#fffaf2" stroke="#eadbd0" stroke-width=".8"/><circle cx="8" cy="15" r="1.7" fill="#ffcf5c"/>'
+  + '<circle cx="24" cy="15" r="4.5" fill="#c9b2f5"/><circle cx="24" cy="15" r="1.7" fill="#fff6cf"/>'
+  + '<path d="M5 22 16 38 27 22l-6 3-5-3-5 3Z" fill="#ffc0d3"/><circle cx="16" cy="33" r="2.2" fill="#f28bb0"/></svg></span>';
+const jarSvg = (b) => {
   const droop = bouquetThirsty(b);
-  const key = `${b.id}:${b.stems.map((s) => s.k).join(',')}:${droop}`;
-  let img = jarImages.get(key);
-  if (!img) {
-    img = new Image();
-    const svg = bouquetSvg({ stems: b.stems, paper: b.paper, ribbon: b.ribbon, jar: true, droop, waterLow: droop }).replace('viewBox="0 0 354 252" width="354" height="252"', 'viewBox="77 0 200 252" width="200" height="252"');
-    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-    jarImages.set(key, img);
-    if (jarImages.size > 8) jarImages.delete(jarImages.keys().next().value);
+  return bouquetSvg({ stems: b.stems, paper: b.paper, ribbon: b.ribbon, jar: true, droop, waterLow: droop })
+    .replace('viewBox="0 0 354 252" width="354" height="252"', 'viewBox="77 0 200 252" width="200" height="252"');
+};
+let flowerPop = null, flowerShown = null, flowerNote = '';
+const renderFlowerCard = () => {
+  const other = me === 'Jonny' ? 'Ellis' : 'Jonny';
+  const jars = [me, other].filter((n) => bouquetFresh(flowerBouquets[n]));
+  let html = '';
+  if (paired()) {
+    html = `<article class="card brief flowerbox"><button type="button" class="strip" data-flowers="pick" aria-label="Flowers: pick some for ${other}">`
+      + `<i class="dot"></i><span class="title">Flowers</span><span class="detail">${flowerNote ? `<b>${flowerNote}</b>` : `Pick some for ${other}`}</span>${MINI_BOUQUET}</button>`;
+    if (jars.length) {
+      html += `<div class="sill${jars.length > 1 ? ' two' : ''}">`;
+      for (const n of jars) {
+        const b = flowerBouquets[n], mine = n === me;
+        const who = mine ? (b.back ? `One back from ${esc(b.from)}` : `From ${esc(b.from)}`) : `For ${esc(n)}`;
+        html += `<button type="button" class="jar${flowerPop === b.id ? ' pop' : ''}" data-jar="${n}" aria-label="${who}: look closer">`
+          + `<span class="art">${jarSvg(b)}</span>`
+          + `<span class="who">${who}</span>`
+          + (b.secret ? `<span class="secret"><svg width="11" height="11" viewBox="-10 -10 20 20" aria-hidden="true"><path d="${SPARK}"/></svg>${esc(b.secret)}</span>` : '')
+          + (b.tag ? `<span class="tag">\u201c${esc(b.tag)}\u201d</span>` : '')
+          + `<span class="stays${bouquetThirsty(b) ? ' thirsty' : ''}">${bouquetStays(b)}</span></button>`;
+      }
+      html += '</div><button type="button" class="book" data-flowers="book">Pressed flowers \u203a</button>';
+    }
+    html += '</article>';
   }
-  return img;
+  if (html === flowerShown) return;
+  flowerShown = html; flowerCard.innerHTML = html; flowerCard.hidden = !html;
 };
-let jarPops = {};
-const jarArrives = (name, t) => {
-  jarPops[name] = t;
-  const at = JARS[name];
-  for (let i = 0; i < 8; i++) sparkles.push({ ...viewAt(at, rand(-20, 20), -30), vx: rand(-50, 50), vy: rand(-70, -10), age: 0 });
-  if (reduce) draw(t);
+flowerCard.addEventListener('click', (e) => {
+  const jar = e.target.closest('[data-jar]');
+  if (jar) { openVase(jar.dataset.jar); return; }
+  const b = e.target.closest('[data-flowers]');
+  if (b && b.dataset.flowers === 'book') openPressed();
+  else if (b) openBloom();
+});
+// Midnight takes the jars away, and evening makes them thirsty, with or without any news.
+setInterval(() => { if (document.visibilityState === 'visible') renderFlowerCard(); }, 60e3);
+// A new jar pops in.
+const jarArrives = (name) => {
+  const b = flowerBouquets[name];
+  if (b) { flowerPop = b.id; setTimeout(() => { if (flowerPop === b.id) flowerPop = null; }, 1500); }
+  renderFlowerCard();
 };
-const drawJars = (t) => {
-  for (const name of ['Jonny', 'Ellis']) {
-    const b = flowerBouquets[name];
-    if (!bouquetFresh(b)) continue;
-    const img = jarImage(b);
-    if (!img.complete || !img.naturalWidth) continue;
-    const { x, y } = JARS[name];
-    const grow = jarPops[name] ? Math.min(1, (t - jarPops[name]) / 0.6) : 1;
-    const pop = grow < 1 ? 1 + Math.sin(grow * Math.PI) * 0.12 : 1;
-    softShadow(x + 4, y + 8, 30, 14, 0.6 * grow);
-    ctx.save();
-    ctx.translate(x, y + 12);
-    ctx.scale(pop * grow, pop * grow);
-    ctx.rotate(Math.sin(t * 1.1 + (name === 'Jonny' ? 0 : 2)) * 0.02);
-    ctx.drawImage(img, -40, -101, 80, 101);
-    ctx.restore();
-  }
-};
-const jarAt = (p) => ['Jonny', 'Ellis'].find((n) => bouquetFresh(flowerBouquets[n]) && Math.hypot(p.x - JARS[n].x, p.y - (JARS[n].y - 36)) < JARS[n].hit) || null;
 
 // Whoever got flowers has a sniff: roses make them blush, baby's breath makes them sneeze, and a
 // frangipani goes behind an ear for as long as the flowers last.
@@ -431,6 +440,7 @@ const renderVase = () => {
   const sent = document.getElementById('vase-sent');
   sent.hidden = !(mine && b.sentBack && vaseMode === 'sent');
   sent.textContent = b.sentBack ? `The ${flowerOf(b.sentBack).name.toLowerCase()} is on its way back to ${b.from}` : '';
+  renderFlowerCard();
 };
 const openVase = (name) => {
   if (vaseDialog.open || !flowerBouquets[name]) return;
@@ -460,7 +470,7 @@ document.getElementById('vase-pick-list').addEventListener('click', (e) => {
   // It shows in their jar straight away, on this phone too.
   const other = me === 'Jonny' ? 'Ellis' : 'Jonny';
   flowerBouquets[other] = { id: noteId(), from: me, at: Date.now(), stems: [{ k }], paper: null, ribbon: b.ribbon, tag: null, secret: null, days: 0, back: true };
-  jarArrives(other, now());
+  jarArrives(other);
   vaseMode = 'sent';
   renderVase();
   api('oneback', { k }).catch(() => {});
@@ -529,10 +539,11 @@ const takeFlowers = (data) => {
     flowerBouquets[name] = b;
     if (b && name === me && bouquetFresh(b) && saved.get('flowers.seen') !== b.id) {
       saved.set('flowers.seen', b.id);
-      jarArrives(name, t);
+      jarArrives(name);
       sniffFlowers(name, b, t);
     }
   }
   if (vaseDialog.open) renderVase();
   if (pressedDialog.open) renderPressed();
+  renderFlowerCard();
 };

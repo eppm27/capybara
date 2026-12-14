@@ -161,18 +161,6 @@ dialog:focus{outline:none}
 #wear .item canvas{width:86%;height:86%;pointer-events:none}
 #wear .row{margin-top:14px}
 
-/* Something for them: a paper boat or flowers. */
-#sendwhat{--box-w:340px;--box-pad:20px 18px 10px;--box-end:10px}
-#sendwhat h2{margin:0 0 14px;font:600 21px/1.2 Fredoka,Figtree,sans-serif}
-#sendwhat .choices{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 8px}
-#sendwhat .choices button{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:0;padding:14px 8px 12px;border-radius:20px;
-  background:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line);font:600 16px/1.25 Fredoka,Figtree,sans-serif}
-#sendwhat .choices small{font:500 12.5px/1.3 Figtree,sans-serif;color:var(--soft)}
-#sendwhat .pic{width:56px;height:56px;margin:0 0 6px;border-radius:50%;background:center/40px no-repeat light-dark(#fff3d6,#4a3a48)}
-#sendwhat .pic.boat{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-24 -24 48 48'%3E%3Cpath d='M-11 -2 0 -21 11 -2Z' fill='%23fff6cf'/%3E%3Cpath d='M0 -21V-2H-11Z' fill='%23fff' fill-opacity='.55'/%3E%3Cpath d='M-22 -3H22L14 8H-14Z' fill='%23ffe58f' stroke='%23fff' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E")}
-#sendwhat .pic.flowers{background-color:light-dark(#ffe9f0,#4a3a48);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-24 -24 48 48'%3E%3Cpath d='M0 20V-2M-9 20-3 2M9 20 3 2' stroke='%237fb77e' stroke-width='2.4' stroke-linecap='round'/%3E%3Cg fill='%23ff9fb8'%3E%3Ccircle cx='0' cy='-9' r='7'/%3E%3C/g%3E%3Cg fill='%23fffaf2' stroke='%23eadbd0'%3E%3Ccircle cx='-10' cy='-1' r='5'/%3E%3Ccircle cx='10' cy='-1' r='5'/%3E%3C/g%3E%3Ccircle cx='-10' cy='-1' r='2' fill='%23ffcf5c'/%3E%3Ccircle cx='10' cy='-1' r='2' fill='%23ffcf5c'/%3E%3Cpath d='M-12 12 0 22 12 12 7 10 0 14-7 10Z' fill='%23ffc0d3'/%3E%3C/svg%3E")}
-@media (hover:hover){#sendwhat .choices button:hover{box-shadow:inset 0 0 0 1.5px var(--pink)}}
-
 /* Flowers: the bouquet so far, what it says, the day's meadow, the wrapping, a tag. */
 #bloom,#vase{--box-w:390px;--box-pad:18px 18px 16px}
 #bloom h2,#vase h2,#pressed h2{margin:0 0 10px;font:600 21px/1.2 Fredoka,Figtree,sans-serif}
@@ -249,6 +237,7 @@ dialog:focus{outline:none}
 #bloom .tag::placeholder{color:var(--soft);opacity:.8}
 #bloom .tag:focus{outline:none;border-color:var(--pink)}
 #bloom .go{min-width:150px}
+#bloom .book{position:absolute;top:10px;right:10px;width:44px;min-height:44px;padding:0;border-radius:50%;background:none;box-shadow:none;color:var(--soft);display:grid;place-items:center}
 /* A jar that arrived: its tag, what it says, how long it stays, watering and sending one back. */
 #vase .tag{margin:10px 8px 0;font:500 18px/1.35 Fredoka,Figtree,sans-serif;color:var(--ink);overflow-wrap:anywhere}
 #vase .fresh{margin:6px 0 12px;font-size:13px;color:var(--soft)}
