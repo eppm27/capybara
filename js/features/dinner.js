@@ -308,9 +308,11 @@ const drawGachaBox = (t) => {
   }
 };
 // The dish, drawn the way the corner serves it, on a big plate in front of its capsule's colour.
-const drawDishBox = (r, t) => {
-  const c = sizeBox(gDish, 116, 116);
-  c.translate(58, 58);
+// The dish on its plate, in a canvas of the size given (the recipe box's, or the card's smaller one).
+const paintDish = (canvas, r, t, size = 116) => {
+  const c = sizeBox(canvas, size, size), k = size / 116;
+  c.translate(size / 2, size / 2);
+  c.scale(k, k);
   // A soft glow of the capsule's colour around the plate.
   const glow = c.createRadialGradient(0, 0, 40, 0, 0, 58);
   glow.addColorStop(0, `${capsuleColour(r)}aa`); glow.addColorStop(1, `${capsuleColour(r)}00`);
@@ -323,6 +325,9 @@ const drawDishBox = (r, t) => {
   ctx = c;
   try { DISH[r.look].served(t); } finally { ctx = was; }
 };
+const drawDishBox = (r, t) => paintDish(gDish, r, t);
+// How long it takes and how many it's for, as the recipe says.
+const dishFacts = (r) => [r.time || `${r.mins} min`, r.serves ? `Serves ${r.serves}` : r.custom ? '' : 'Serves 2'].filter(Boolean).join(' · ');
 const gachaFrame = () => {
   if (!gachaDialog.open) { gLoop = 0; return; }
   const t = now();
@@ -600,13 +605,14 @@ const renderDinner = () => {
       + (!shown && !open ? MINI_MACHINE : '')
       + `<span class="side chev" aria-hidden="true"><span class="turn ${open ? 'up' : 'down'}">›</span></span></button>`;
     if (open && r) {
-      html += `<ul class="shop" style="--cap:${capsuleColour(r)}">`
+      html += `<div class="sill plate"><canvas class="dishpic" data-dish="${esc(r.key)}" aria-hidden="true"></canvas><span class="words"><b>${esc(r.name)}</b><span>${esc(dishFacts(r))}</span></span></div>`
+        + `<ul class="shop" style="--cap:${capsuleColour(r)}">`
         + r.need.map((text, i) => `<li><button type="button" data-tick="${i}" aria-pressed="${gacha.got.includes(i)}"><i></i><span>${esc(text)}</span></button></li>`).join('')
         + '</ul><div class="more"><button type="button" class="book" data-dinner="recipe">Recipe ›</button>'
-        + `<button type="button" class="book made${sure ? ' sure' : ''}" data-dinner="made">${sure ? 'Tap again to say you made it' : 'We made it!<i class="love" aria-hidden="true"></i>'}</button></div>`;
+        + `<button type="button" class="book made${sure ? ' sure' : ''}" data-dinner="made">${sure ? 'Tap again to say you made it' : 'We made it!'}</button></div>`;
     } else if (open && d) {
       const n = (gacha.made[d.key] && gacha.made[d.key].n) || 0;
-      html += `<div class="sill"><span class="words"><b>${esc(d.name)}</b><span>${n > 1 ? `Made together ${n} times` : 'Your first time making it'}</span></span></div>`
+      html += `<div class="sill plate"><canvas class="dishpic" data-dish="${esc(d.key)}" aria-hidden="true"></canvas><span class="words"><b>${esc(d.name)}</b><span>${n > 1 ? `Made together ${n} times` : 'Your first time making it'}</span></span></div>`
         + '<div class="more"><button type="button" class="book" data-dinner="made-recipe">Recipe ›</button><button type="button" class="book" data-dinner="spin">Turn the knob ›</button></div>';
     } else if (open) {
       html += `<button type="button" class="sill machine" data-dinner="spin">${MINI_MACHINE}<span class="words"><b>Nothing picked yet</b><span>Turn the knob and see what comes out</span></span></button>`
@@ -616,6 +622,7 @@ const renderDinner = () => {
   }
   if (html === dinnerShown) return;
   dinnerShown = html; dinnerBox.innerHTML = html; dinnerBox.hidden = !html;
+  for (const cv of dinnerBox.querySelectorAll('canvas[data-dish]')) { const dish = recipeOf(cv.dataset.dish); if (dish) paintDish(cv, dish, now(), 76); }
 };
 // The night's over while the app's open (or it's opened again the next day): fold it.
 setInterval(() => { if (document.visibilityState === 'visible') renderDinner(); }, 60 * 1000);
