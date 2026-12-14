@@ -2,6 +2,7 @@
 import { otherOf, redis, reply } from '../_lib/core.js';
 import { notify } from '../_lib/push.js';
 import { keepsake } from './keeps.js';
+import { tally } from './newyear.js';
 import { CUSTOM, customOf } from './recipes.js';
 
 // The capsule machine: what's in it (the phone has the recipes; the server only needs to know the
@@ -62,6 +63,7 @@ export const actions = {
         ['SET', 'gacha:done', JSON.stringify({ recipe, by: who, at, until }), 'EX', keep],
         ['DEL', 'gacha:pick'], ['DEL', GOT],
         ...keepsake({ kind: 'dish', recipe, name, by: who, at }),
+        ...tally('dishes'),
       );
     } else if (!recipe) {
       await redis(['DEL', 'gacha:pick'], ['DEL', GOT]);

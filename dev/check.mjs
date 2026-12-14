@@ -6,7 +6,7 @@
 // Restart the server before running it again: it counts on an empty store.
 import assert from 'node:assert/strict';
 import { memoryOf } from '../api/_features/keeps.js';
-import { yearOf, homeDay } from '../api/_features/newyear.js';
+import { yearOf, homeDay, withTally } from '../api/_features/newyear.js';
 
 const BASE = `http://127.0.0.1:${Number(process.env.PORT) || 8766}`;
 const PIN = String(process.env.SPRING_PIN || '');
@@ -251,6 +251,29 @@ await check('the year in numbers counts only that year, each way', () => {
   assert.equal(r.partial, false);
   assert.equal(yearOf(keeps, 2026, true).partial, false, 'the book reaches back past the year');
   assert.equal(yearOf(keeps.slice(0, 5), 2026, true).partial, true, 'a full book that starts this year');
+});
+await check('a year counted from its start uses the running tally', () => {
+  const r = yearOf([], 2027);
+  const counts = ['boats:Jonny', '120', 'boats:Ellis', '140', 'hearts:Ellis', '9', 'dishes', '30', 'won:Jonny', '4'];
+  const whole = withTally(r, counts, String(Date.UTC(2026, 11, 14)), 2027);
+  assert.deepEqual(whole.boats, { Jonny: 120, Ellis: 140 });
+  assert.equal(whole.dishes, 30);
+  assert.deepEqual(whole.hearts, { Jonny: 0, Ellis: 9 });
+  assert.equal(whole.won.Jonny, 4);
+  // Counting began partway through 2026: that year stays with the keepsakes.
+  assert.equal(withTally(r, counts, String(Date.UTC(2026, 11, 14)), 2026), r);
+});
+await check('boats, hearts and spins are counted as they’re sent', async () => {
+  const key = `tally:${homeDay().y}`;
+  const [before] = await store(['HGETALL', key]);
+  const n = (flat, f) => { const i = (flat || []).indexOf(f); return i < 0 ? 0 : Number(flat[i + 1]); };
+  await call({ action: 'note', token: E, text: 'counting this one' });
+  await call({ action: 'spin', token: J });
+  const [after, start] = await store(['HGETALL', key], ['GET', 'tally:start']);
+  assert.equal(n(after, 'boats:Ellis'), n(before, 'boats:Ellis') + 1);
+  assert.equal(n(after, 'spins:Jonny'), n(before, 'spins:Jonny') + 1);
+  assert.ok(n(after, 'hearts:Jonny') >= 1, 'the heart sent earlier was counted');
+  assert.ok(Number(start) > 0);
 });
 // (Run the server and this with the same SPRING_DAY.)
 const day = homeDay();

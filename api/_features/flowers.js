@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { PEOPLE, otherOf, redis, reply, clip, QUEUED_MAX_AGE } from '../_lib/core.js';
 import { notify } from '../_lib/push.js';
 import { keepsake } from './keeps.js';
+import { tally } from './newyear.js';
 
 // Every flower that grows (js/features/flowers.js draws them), the wrapping, and the hidden mixes
 // that have names of their own (the same list as on the phones).
@@ -50,7 +51,7 @@ const deliver = async (to, bouquet, req) => {
   if (bouquet.secret) cmds.push(['SADD', 'flowers:secrets', bouquet.secret]);
   // Into the keepsakes, as it came.
   const { stems, paper, ribbon, tag, secret } = bouquet;
-  cmds.push(...keepsake({ kind: 'flowers', from: otherOf(to), to, stems, paper, ribbon, tag, secret }));
+  cmds.push(...keepsake({ kind: 'flowers', from: otherOf(to), to, stems, paper, ribbon, tag, secret }), ...tally(`flowers:${otherOf(to)}`));
   await redis(...cmds);
   await notify(to, { kind: 'flowers', id: bouquet.id, from: bouquet.from, at: bouquet.at, secret: bouquet.secret, tag: bouquet.tag }, 'flowers', req.headers.host);
 };

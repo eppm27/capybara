@@ -35,6 +35,16 @@ const wishKey = (year, who) => `wish:${year}:${who}`;
 // Midnight on New Year's Day at home (Sydney's always on summer time then, eleven hours ahead).
 const midnightOf = (year) => Date.UTC(year, 0, 1) - 11 * 3600e3;
 
+// The year's running count, kept as things happen (the keepsakes only hold the newest few hundred,
+// and hearts and mandarin spins aren't kept at all). A field each: boats:Jonny, flowers:Ellis, dishes,
+// hearts:Jonny, spins:Ellis, won:Jonny and so on. `tally:start` says when counting began, so a year
+// that started before then is only ever counted from the keepsakes.
+const TALLY_SECONDS = 60 * 60 * 24 * 800;
+export const tally = (...fields) => {
+  const key = `tally:${homeDay().y}`;
+  return [...fields.map((f) => ['HINCRBY', key, f, 1]), ['EXPIRE', key, TALLY_SECONDS], ['SET', 'tally:start', Date.now(), 'NX']];
+};
+
 // Once the wishes are open, they're kept for good: once, whichever phone (or the scheduler) gets
 // there first.
 const keepWishes = async (year, wishes) => {
@@ -70,7 +80,7 @@ export const yearOf = (keeps, year, full = false) => {
   const each = () => Object.fromEntries(PEOPLE.map((p) => [p, 0]));
   const out = { year, boats: each(), flowers: each(), dishes: 0, dish: null, flower: null, busiest: null, first: null, partial: false };
   const mine = keeps.filter((k) => k && k.at && sydneyDay.format(new Date(k.at)).startsWith(`${year}-`));
-  const dishes = new Map(), flowers = new Map(), days = new Map();
+  const dishes = new Map(), flowers = new Map(), days = new Map(), kinds = new Map();
   for (const k of mine) {
     const day = sydneyDay.format(new Date(k.at));
     if (k.kind === 'note' && out.boats[k.from] !== undefined) out.boats[k.from]++;
@@ -83,6 +93,9 @@ export const yearOf = (keeps, year, full = false) => {
       if (id) { const d = dishes.get(id) || { recipe: k.recipe || null, name: k.name || null, times: 0 }; d.times++; dishes.set(id, d); }
     } else continue;
     days.set(day, (days.get(day) || 0) + 1);
+    const each = kinds.get(day) || { boats: 0, flowers: 0, dishes: 0 };
+    each[{ note: 'boats', flowers: 'flowers', dish: 'dishes' }[k.kind]]++;
+    kinds.set(day, each);
     if (k.kind === 'note' && (!out.first || k.at < out.first.at)) out.first = { from: k.from, text: k.text, at: k.at };
   }
   const top = (map, better) => [...map].reduce((a, b) => (!a || better(b[1], a[1]) ? b : a), null);
@@ -91,12 +104,22 @@ export const yearOf = (keeps, year, full = false) => {
   const flower = top(flowers, (a, b) => a > b);
   if (flower) out.flower = { k: flower[0], n: flower[1] };
   const busiest = top(days, (a, b) => a > b);
-  if (busiest && busiest[1] > 2) out.busiest = { day: busiest[0], count: busiest[1] };
+  if (busiest && busiest[1] > 2) out.busiest = { day: busiest[0], count: busiest[1], ...kinds.get(busiest[0]) };
   // The book only keeps the newest few hundred: if it's full and its oldest is from this year, the
   // year started before the book does, and the numbers are "at least".
   const oldest = keeps[keeps.length - 1];
   out.partial = full && Boolean(oldest && oldest.at && sydneyDay.format(new Date(oldest.at)).startsWith(`${year}-`));
   return out;
+};
+
+// The counts from the running tally instead, for a year it covered from the start (with hearts and
+// mandarin spins as well).
+export const withTally = (out, counts, start, year) => {
+  if (!start || Number(start) > midnightOf(year) || !counts || !counts.length) return out;
+  const c = {};
+  for (let i = 0; i < counts.length; i += 2) c[counts[i]] = Number(counts[i + 1]) || 0;
+  const each = (name) => Object.fromEntries(PEOPLE.map((p) => [p, c[`${name}:${p}`] || 0]));
+  return { ...out, boats: each('boats'), flowers: each('flowers'), dishes: c.dishes || 0, hearts: each('hearts'), spins: each('spins'), won: each('won'), partial: false, whole: true };
 };
 
 export const actions = {
@@ -117,10 +140,10 @@ export const actions = {
     const now = homeDay();
     if (!((now.m === 12 && now.d >= 26) || (now.m === 1 && now.d <= 7))) return reply(res, 409, { error: 'not now' });
     const year = now.m === 12 ? now.y : now.y - 1;
-    const [list] = await redis(['LRANGE', KEEPS, 0, KEEPS_MAX - 1]);
+    const [list, counts, start] = await redis(['LRANGE', KEEPS, 0, KEEPS_MAX - 1], ['HGETALL', `tally:${year}`], ['GET', 'tally:start']);
     const keeps = [];
     for (const raw of list || []) { try { keeps.push(JSON.parse(raw)); } catch {} }
-    return reply(res, 200, { ok: true, ...yearOf(keeps, year, (list || []).length >= KEEPS_MAX) });
+    return reply(res, 200, { ok: true, ...withTally(yearOf(keeps, year, (list || []).length >= KEEPS_MAX), counts, start, year) });
   },
 };
 

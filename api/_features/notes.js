@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { otherOf, redis, reply, QUEUED_MAX_AGE } from '../_lib/core.js';
 import { notify } from '../_lib/push.js';
 import { keepsake } from './keeps.js';
+import { tally } from './newyear.js';
 
 // Paper boat notes wait, unread, until the other one taps their boat; only so many at once.
 const NOTE_MAX_CHARS = 280;
@@ -45,7 +46,7 @@ export const actions = {
     const note = { id, from: who, text, at: sentAt };
     const [added] = await redis(['HSETNX', `notes:${to}`, id, JSON.stringify(note)], ['EXPIRE', `notes:${to}`, NOTE_KEEP_SECONDS]);
     // Only the boat itself is announced; the words stay folded inside until it's opened.
-    if (added) await notify(to, { kind: 'note', id, from: who, at: note.at }, 'note', req.headers.host);
+    if (added) await Promise.all([redis(...tally(`boats:${who}`)), notify(to, { kind: 'note', id, from: who, at: note.at }, 'note', req.headers.host)]);
     return reply(res, 200, { ok: true, id, at: note.at });
   },
 

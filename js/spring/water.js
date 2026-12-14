@@ -71,6 +71,12 @@ const FRAG = `
     }`;
 
 let gl = null, uRes, uTime, uRip, uTint, uSun, flatDim = '', waterTried = false, waterNever = false, restoring = false;
+// The plain painted floor's two colours (as in css/screen.css), tinted with the light like the water.
+const FLAT_IN = [179, 226, 216], FLAT_OUT = [110, 174, 165];
+const flatWater = (tint) => {
+  const rgb = (c) => `rgb(${c.map((v, i) => Math.min(255, Math.round(v * tint[i]))).join(',')})`;
+  return `radial-gradient(80% 80% at 50% 50%,${rgb(FLAT_IN)},${rgb(FLAT_OUT)})`;
+};
 // Sets the water up on the GPU, or a plain painted floor when it can't be.
 const setupWater = () => {
   const first = !waterTried;
@@ -103,7 +109,7 @@ const setupWater = () => {
     uTint = gl.getUniformLocation(prog, 'uTint');
     uSun = gl.getUniformLocation(prog, 'uSun');
     water.classList.remove('flat');
-    water.style.filter = flatDim = '';
+    water.style.background = flatDim = '';
   } catch (err) {
     // A plain painted floor stands in when the GPU can't draw the water.
     // Not there from the start means this phone has no GPU water at all.

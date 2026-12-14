@@ -457,9 +457,9 @@ const draw = (t) => {
     gl.uniform1f(uSun, light.sun);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   } else {
-    // The painted fallback floor can't be tinted per pixel, so it just dims with the light.
-    const dim = `brightness(${((light.tint[0] + light.tint[1] + light.tint[2]) / 3).toFixed(2)})`;
-    if (dim !== flatDim) { water.style.filter = dim; flatDim = dim; }
+    // The painted fallback floor takes the same tint as the water would (deep blue at night).
+    const flat = flatWater(light.tint);
+    if (flat !== flatDim) { water.style.background = flat; flatDim = flat; }
   }
   worldTransform(ctx, scene.width, scene.height);
   ctx.clearRect(0, 0, VW, VH);

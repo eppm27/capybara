@@ -53,6 +53,7 @@ const run = ([cmd, key, ...a]) => {
     case 'EXPIRE': { const e = live(key); if (!e) return 0; e.exp = Date.now() + Number(a[0]) * 1000; return 1; }
     case 'HSET': { const e = of(key, () => ({ h: new Map() })); let n = 0; for (let i = 0; i < a.length; i += 2) { if (!e.h.has(a[i])) n++; e.h.set(a[i], String(a[i + 1])); } return n; }
     case 'HSETNX': { const e = of(key, () => ({ h: new Map() })); if (e.h.has(a[0])) return 0; e.h.set(a[0], String(a[1])); return 1; }
+    case 'HINCRBY': { const e = of(key, () => ({ h: new Map() })); const v = Number(e.h.get(a[0]) || 0) + Number(a[1]); e.h.set(a[0], String(v)); return v; }
     case 'HGET': return live(key)?.h.get(a[0]) ?? null;
     case 'HDEL': { const e = live(key); let n = 0; if (e) for (const f of a) n += e.h.delete(f) ? 1 : 0; return n; }
     case 'HGETALL': { const e = live(key); return e ? [...e.h].flat() : []; }

@@ -128,9 +128,16 @@ const celebrateMidnight = (t) => {
     for (let i = 0; i < 4; i++) hearts.push({ ...viewAt(h, rand(-14, 14), -8), vx: rand(-12, 12), age: -i * 0.12 });
   }
   if (navigator.vibrate) navigator.vibrate([20, 60, 20, 60, 40]);
-  // The wishes are open now: ask for them afresh.
-  if (typeof checkInbox === 'function') { lastLook = 0; inboxFullAt = 0; checkInbox(); }
+  // The wishes are open now: ask for them afresh, and again in a few seconds in case this phone's
+  // clock is a little ahead of the server's.
+  askForWishes();
+  setTimeout(askForWishes, 5000);
+  setTimeout(askForWishes, 15000);
   if (reduce) draw(t);
+};
+const askForWishes = () => {
+  if (wishes && wishes.open) return;
+  lastLook = 0; inboxFullAt = 0; checkInbox();
 };
 
 // ---- The wish lantern ----
@@ -216,19 +223,31 @@ const nextYear = () => (wishes && wishes.year) || homeNow().getFullYear() + (hom
 let wishSaid = '';
 const renderWish = () => {
   const open = nyDay && wishes && wishes.open, them = otherName();
-  wishDialog.classList.toggle('opened', Boolean(open));
-  document.getElementById('wish-title').textContent = open ? `Wishes for ${nextYear()}` : `A wish for ${nextYear()}`;
+  // New Year's Day, but the wishes haven't come yet (just after midnight, or no signal): no writing
+  // now, they're on their way.
+  const waiting = nyDay && !open;
+  wishDialog.classList.toggle('opened', Boolean(open || waiting));
+  document.getElementById('wish-title').textContent = open || waiting ? `Wishes for ${nextYear()}` : `A wish for ${nextYear()}`;
   const slips = document.getElementById('wish-slips');
-  if (open) {
+  if (open && (wishes.mine || wishes.theirs)) {
     const slip = (who, text) => `<div class="paper" style="--paper:${(PAPER[who] || PAPER.Ellis)[1]}"><p class="text">${text ? esc(text) : '<i>No wish this time</i>'}</p><p class="from">${esc(who)}</p></div>`;
     slips.innerHTML = slip(me, wishes.mine) + slip(them, wishes.theirs);
     wishNote.textContent = 'Happy New Year, you two 🎆';
+  } else if (open) {
+    slips.innerHTML = '';
+    wishNote.textContent = 'No wishes this time. Happy New Year, you two 🎆';
+  } else if (waiting) {
+    slips.innerHTML = '';
+    wishNote.textContent = 'Opening the wishes…';
   } else {
     slips.innerHTML = '';
-    wishNote.textContent = wishSaid || (wishes && wishes.theirs ? `${them} has made one too ✨` : `It stays folded till midnight on New Year’s Eve. Then you both see them.`);
+    const theirs = wishes && wishes.theirs, mine = wishes && wishes.mine;
+    wishNote.textContent = wishSaid || (theirs && mine ? `${them} has made one too ✨`
+      : theirs ? `${them} has made a wish ✨ Your turn`
+        : 'It stays folded till midnight on New Year’s Eve. Then you both see them.');
   }
-  wishGo.textContent = open ? 'Close' : wishes && wishes.mine ? 'Change it' : 'Make a wish';
-  document.getElementById('wish-later').hidden = Boolean(open);
+  wishGo.textContent = open || waiting ? 'Close' : wishes && wishes.mine ? 'Change it' : 'Make a wish';
+  document.getElementById('wish-later').hidden = Boolean(open || waiting);
 };
 const openWish = () => {
   if (!paired()) { openPair(); return; }
@@ -237,6 +256,7 @@ const openWish = () => {
   if (!(wishes && wishes.open)) wishText.value = (wishes && wishes.mine) || wishText.value;
   renderWish();
   openPanel(wishDialog);
+  if (nyDay) askForWishes();
 };
 document.getElementById('wish-later').addEventListener('click', () => wishDialog.close());
 wishDialog.addEventListener('click', (e) => { if (e.target === wishDialog) wishDialog.close(); });
@@ -302,21 +322,43 @@ const drawYearScroll = (t) => {
 const yearDialog = document.getElementById('year');
 const yearBody = document.getElementById('year-body');
 const dayWords = (day) => { const [y, m, d] = day.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-AU', { day: 'numeric', month: 'long' }); };
+// What the busiest day had in it: "5 paper boats and a bouquet".
+const busyWords = (b) => {
+  const some = (n, one, many) => (n === 1 ? one : `${n} ${many}`);
+  const parts = [
+    b.boats && some(b.boats, 'a paper boat', 'paper boats'),
+    b.flowers && some(b.flowers, 'a bouquet', 'bouquets'),
+    b.dishes && some(b.dishes, 'a dinner', 'dinners'),
+  ].filter(Boolean);
+  if (!parts.length) return `${b.count} things`;
+  const words = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
 const renderYear = (r) => {
   const plus = r.partial ? '+' : '';
   const them = otherName();
   const each = (o, word) => `${esc(me)} ${word} ${o[me] || 0} · ${esc(them)} ${o[them] || 0}`;
+  // Every day together so far, and how many of them were this year.
   const end = Math.min(Date.now(), new Date(r.year + 1, 0, 1).getTime());
-  const days = Math.floor((end - Math.max(TOGETHER_SINCE.getTime(), new Date(r.year, 0, 1).getTime())) / 864e5);
+  const days = Math.floor((end - TOGETHER_SINCE.getTime()) / 864e5);
+  const thisYear = Math.floor((end - Math.max(TOGETHER_SINCE.getTime(), new Date(r.year, 0, 1).getTime())) / 864e5);
   const boats = (r.boats[me] || 0) + (r.boats[them] || 0), flowers = (r.flowers[me] || 0) + (r.flowers[them] || 0);
   const tiles = [];
   const tile = (icon, n, label, more) => tiles.push(`<li><span class="icon" aria-hidden="true">${icon}</span><b>${n}</b><span class="what">${label}</span>${more ? `<span class="more">${more}</span>` : ''}</li>`);
-  if (days > 0) tile('💞', days, days === 1 ? 'day together' : 'days together', TOGETHER_SINCE.getFullYear() === r.year ? `since ${dayWords(dayString(TOGETHER_SINCE))}` : '');
+  if (days > 0) tile('💞', days, days === 1 ? 'day together' : 'days together', TOGETHER_SINCE.getFullYear() === r.year ? `since ${dayWords(dayString(TOGETHER_SINCE))}` : `${thisYear} of them this year`);
   if (boats) tile('⛵', boats + plus, boats === 1 ? 'paper boat' : 'paper boats', each(r.boats, 'sent'));
   if (flowers) tile('💐', flowers + plus, flowers === 1 ? 'bouquet' : 'bouquets', each(r.flowers, 'gave'));
   if (r.dishes) tile('🍳', r.dishes + plus, r.dishes === 1 ? 'dinner made together' : 'dinners made together', r.dish ? `${esc(recipeOf(r.dish.recipe)?.name || r.dish.name)} ×${r.dish.times}` : '');
   if (r.flower) tile('🌷', esc(flowerOf(r.flower.k).name), 'your flower', `${r.flower.n} picked`);
-  if (r.busiest) tile('📅', esc(dayWords(r.busiest.day)), 'your busiest day', `${r.busiest.count} boats, flowers and dinners`);
+  if (r.hearts) {
+    const n = (r.hearts[me] || 0) + (r.hearts[them] || 0);
+    if (n) tile('💕', n, n === 1 ? 'heart' : 'hearts', each(r.hearts, 'sent'));
+  }
+  if (r.spins) {
+    const n = (r.spins[me] || 0) + (r.spins[them] || 0);
+    if (n) tile('🍊', n, n === 1 ? 'mandarin spin' : 'mandarin spins', `It picked ${esc(me)} ${r.won[me] || 0} · ${esc(them)} ${r.won[them] || 0}`);
+  }
+  if (r.busiest) tile('📅', esc(dayWords(r.busiest.day)), 'your busiest day', busyWords(r.busiest));
   const first = r.first
     ? `<div class="paper" style="--paper:${(PAPER[r.first.from] || PAPER.Ellis)[1]}"><span class="label">Your first paper boat</span><p class="text">${esc(r.first.text)}</p>`
       + `<p class="from">${esc(r.first.from)} · ${esc(dayWords(dayString(new Date(r.first.at))))}</p></div>`
