@@ -563,7 +563,8 @@ const openGacha = (dish = null) => {
 // it). It stays open as you left it until the night's over (4am), then starts the next evening folded;
 // saying you made it folds it too. "We made it!" counts for good, so it takes two taps.
 const dinnerBox = document.getElementById('dinner');
-// A little capsule machine on the card, which gives a wiggle now and then.
+// A little capsule machine: at the start of the card's line in place of its dot, and by "Nothing picked
+// yet" when it's open. It gives a wiggle now and then.
 const MINI_MACHINE = `<span class="mini" aria-hidden="true"><svg viewBox="0 0 32 40">
   <ellipse cx="16" cy="38.2" rx="11" ry="1.5" fill="rgba(30,15,30,.25)"/>
   <rect x="5" y="20" width="22" height="17" rx="5" fill="#ec97b8"/><rect x="5" y="20" width="22" height="15" rx="5" fill="#f6b3cb"/>
@@ -607,8 +608,7 @@ const renderDinner = () => {
   let html = '';
   if (paired()) {
     html = `<article class="card brief dinner${open ? ' open' : ''}"><button type="button" class="strip" data-dinner-fold aria-expanded="${open}">`
-      + `<i class="dot cap"${shown ? ` style="--cap:${capsuleColour(shown)}"` : ''}></i><span class="title">Let’s cook</span><span class="detail">${line}</span>`
-      + (!shown && !open ? MINI_MACHINE : '')
+      + `${MINI_MACHINE.replace('class="mini"', 'class="mini lead"')}<span class="title">Let’s cook</span><span class="detail">${line}</span>`
       + `<span class="side chev" aria-hidden="true"><span class="turn ${open ? 'up' : 'down'}">›</span></span></button>`;
     if (open && r) {
       html += plate(r, dishFacts(r))
