@@ -43,6 +43,8 @@ const receiveLove = (from, at) => {
   c.happy = 1;
   c.tagFrom = t; c.tagUntil = t + TAG_SECONDS + 1;
   for (let i = 0; i < 10; i++) hearts.push({ ...viewAt(h, rand(-18, 18), -(6)), vx: rand(-16, 16), age: -i * 0.16, big: i % 3 === 0 });
+  // It crossed with one of yours: they hold paws (see js/features/hearts.js).
+  if (typeof heartsCrossed === 'function' && heartsCrossed(at)) holdPaws();
   if (reduce) draw(t);
 };
 // Opening the app shows a heart that came while it was closed, once.

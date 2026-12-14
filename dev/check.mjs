@@ -304,5 +304,20 @@ if (day.m === 12 && day.d >= 27) {
   });
 }
 
+console.log('Holding paws');
+await check('two hearts that cross hold paws, once', async () => {
+  // Long enough after the heart sent earlier that it doesn't count as crossing.
+  await new Promise((r) => setTimeout(r, 8100));
+  const first = await call({ action: 'send', token: E });
+  assert.equal(first.paws, false);
+  const second = await call({ action: 'send', token: J });
+  assert.equal(second.paws, true);
+  assert.ok(Math.abs(second.at - first.at) < 8000);
+  await new Promise((r) => setTimeout(r, 3100));
+  assert.equal((await call({ action: 'send', token: E })).paws, false, 'not again straight away');
+  const [counts] = await store(['HGETALL', `tally:${homeDay().y}`]);
+  assert.equal(Number(counts[counts.indexOf('paws') + 1]), 1);
+});
+
 console.log(failed ? `\n${failed} broke, ${passed} fine` : `\nAll ${passed} fine`);
 process.exit(failed ? 1 : 0);

@@ -358,6 +358,7 @@ const renderYear = (r) => {
     const n = (r.spins[me] || 0) + (r.spins[them] || 0);
     if (n) tile('🍊', n, n === 1 ? 'mandarin spin' : 'mandarin spins', `It picked ${esc(me)} ${r.won[me] || 0} · ${esc(them)} ${r.won[them] || 0}`);
   }
+  if (r.paws) tile('🐾', r.paws, r.paws === 1 ? 'time you held paws' : 'times you held paws', 'both reaching out at once');
   if (r.busiest) tile('📅', esc(dayWords(r.busiest.day)), 'your busiest day', busyWords(r.busiest));
   const first = r.first
     ? `<div class="paper" style="--paper:${(PAPER[r.first.from] || PAPER.Ellis)[1]}"><span class="label">Your first paper boat</span><p class="text">${esc(r.first.text)}</p>`

@@ -119,7 +119,7 @@ export const withTally = (out, counts, start, year) => {
   const c = {};
   for (let i = 0; i < counts.length; i += 2) c[counts[i]] = Number(counts[i + 1]) || 0;
   const each = (name) => Object.fromEntries(PEOPLE.map((p) => [p, c[`${name}:${p}`] || 0]));
-  return { ...out, boats: each('boats'), flowers: each('flowers'), dishes: c.dishes || 0, hearts: each('hearts'), spins: each('spins'), won: each('won'), partial: false, whole: true };
+  return { ...out, boats: each('boats'), flowers: each('flowers'), dishes: c.dishes || 0, hearts: each('hearts'), spins: each('spins'), won: each('won'), paws: c.paws || 0, partial: false, whole: true };
 };
 
 export const actions = {

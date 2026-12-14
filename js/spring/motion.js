@@ -36,11 +36,12 @@ const update = (t, dt) => {
   const pads = floaters(t);
   const nap = activity === 'nap';
   for (const c of capys) {
-    if (activity || (c.goal && (c.goal.leaving || c.goal.flying || !mandarins.includes(c.goal)))) c.goal = null;
+    // Busy in a corner, or holding paws, they let the mandarins float by.
+    if (activity || pawsNow(t) || (c.goal && (c.goal.leaving || c.goal.flying || !mandarins.includes(c.goal)))) c.goal = null;
   }
   // They settle together while busy in a corner, and cuddle whenever the spring has been quiet for a
   // while, or there's a storm.
-  if (activity || (!capys.some((c) => c.goal) && (t - lastTouch > CUDDLE_AFTER || weather.kind === 'storm'))) {
+  if (activity || (!capys.some((c) => c.goal) && (t - lastTouch > CUDDLE_AFTER || weather.kind === 'storm' || pawsNow(t)))) {
     if (!pair) pair = makePair();
   } else {
     pair = null;
@@ -58,7 +59,8 @@ const update = (t, dt) => {
     const target = c.goal && c.goal.drop >= 1 ? c.goal : spot || c.wander;
     const dx = target.x - c.x, dy = target.y - c.y;
     const dist = Math.hypot(dx, dy) || 1;
-    const speed = c.goal ? 34 : activity ? 46 : spot ? 16 : 12;
+    // Holding paws, they hurry to each other.
+    const speed = c.goal ? 34 : activity ? 46 : spot ? (pawsNow(t) ? 48 : 16) : 12;
     let wx = (dx / dist) * speed * Math.min(1, dist / 70), wy = (dy / dist) * speed * Math.min(1, dist / 70);
     for (const o of capys) {
       if (o === c) continue;
@@ -559,6 +561,7 @@ const draw = (t) => {
   for (const f of flights) flight(f);
   holdHeart(t);
   for (const z of zs) sleepyZ(z);
+  drawPaws(t);
   for (const sp of sparkles) sparkle(sp);
   for (const f of falling) fallingThing(f);
   drawRain(t);
