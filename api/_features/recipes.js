@@ -3,6 +3,7 @@
 // the machine on both phones. Most recipe sites put a tidy copy of the recipe in the page for search
 // engines (schema.org's Recipe, as JSON-LD), so no AI is needed to read them.
 import crypto from 'node:crypto';
+import { lookup } from 'node:dns/promises';
 import { otherOf, redis, reply, clip } from '../_lib/core.js';
 import { notify } from '../_lib/push.js';
 
@@ -110,16 +111,40 @@ const linkOk = (s) => {
   if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h.endsWith('.internal') || /^[\d.]+$/.test(h) || h.includes(':') || !h.includes('.')) return null;
   return u;
 };
+// And not a name that leads to one: every address it has must be out on the internet.
+const privateIp = (ip) => {
+  const v4 = /^(?:::ffff:)?(\d+)\.(\d+)\.\d+\.\d+$/i.exec(ip);
+  if (v4) {
+    const a = Number(v4[1]), b = Number(v4[2]);
+    return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31)
+      || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
+  }
+  const v6 = ip.toLowerCase();
+  return v6 === '::' || v6 === '::1' || /^f[cd]/.test(v6) || /^fe[89ab]/.test(v6);
+};
+const outThere = async (host) => {
+  try { const all = await lookup(host, { all: true }); return all.length > 0 && !all.some((a) => privateIp(a.address)); } catch { return false; }
+};
+const HOPS_MAX = 5;
 const readPage = async (url) => {
   const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), FETCH_MS);
   try {
     // It says plainly what it is. A site that turns readers like this away is left alone: for those,
-    // the recipe's words can be pasted instead.
-    const res = await fetch(url, { signal: ctrl.signal, redirect: 'follow', headers: {
-      'User-Agent': 'Mozilla/5.0 (compatible; HotSpringRecipeReader/1.0; reads one recipe page when someone pastes its link)',
-      Accept: 'text/html,application/xhtml+xml', 'Accept-Language': 'en-AU,en;q=0.9' } });
+    // the recipe's words can be pasted instead. A page that sends it on elsewhere is followed by
+    // hand, so each address on the way is checked the same.
+    let at = url, res;
+    for (let hop = 0; ; hop++) {
+      const u = linkOk(at);
+      if (!u || !(await outThere(u.hostname))) return { why: 'link' };
+      res = await fetch(u.href, { signal: ctrl.signal, redirect: 'manual', headers: {
+        'User-Agent': 'Mozilla/5.0 (compatible; HotSpringRecipeReader/1.0; reads one recipe page when someone pastes its link)',
+        Accept: 'text/html,application/xhtml+xml', 'Accept-Language': 'en-AU,en;q=0.9' } });
+      const next = res.status >= 300 && res.status < 400 && res.headers.get('location');
+      if (!next) break;
+      if (hop >= HOPS_MAX) return { why: 'page' };
+      try { at = new URL(next, u).href; } catch { return { why: 'page' }; }
+    }
     if (!res.ok) return { why: 'page' };
-    if (res.url && !linkOk(res.url)) return { why: 'link' };
     const reader = res.body.getReader(), chunks = [];
     let size = 0;
     for (;;) {
@@ -237,8 +262,8 @@ export const actions = {
   recipeRemove: async ({ body, who, req, res }) => {
     if (typeof body.key !== 'string' || !/^c[0-9a-f]{10}$/.test(body.key)) return reply(res, 400, { error: 'recipe' });
     const [, pick] = await redis(['HDEL', CUSTOM, body.key], ['GET', 'gacha:pick']);
-    // Tonight's pick goes too, if it was this one.
-    try { if (pick && JSON.parse(pick).recipe === body.key) await redis(['DEL', 'gacha:pick']); } catch {}
+    // Tonight's pick goes too, if it was this one, and its shopping list with it.
+    try { if (pick && JSON.parse(pick).recipe === body.key) await redis(['DEL', 'gacha:pick'], ['DEL', 'gacha:got']); } catch {}
     return reply(res, 200, { ok: true });
   },
 };

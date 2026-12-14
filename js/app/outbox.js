@@ -1,4 +1,4 @@
-// ---------- With no signal: a heart, a spin or a mood waits here, and goes once it's back ----------
+// ---------- With no signal: a heart, a mood, a note or the flowers' care waits here, and goes once it's back ----------
 const OUTBOX_MAX_AGE = 1000 * 60 * 60 * 24;
 const outbox = () => { try { return JSON.parse(saved.get('outbox') || '{}') || {}; } catch { return {}; } };
 const keepOutbox = (o) => saved.set('outbox', Object.keys(o).length ? JSON.stringify(o) : null);
@@ -12,21 +12,25 @@ const flushOutbox = async () => {
   let cut = false;
   try {
     for (const n of waiting.notes || []) {
+      // A note that can't go yet (their spring is full of boats, or the server had a hiccup) waits for
+      // next time; only one the server will never take is let go.
       try { await api('note', { id: n.id, text: n.text, at: n.at }); sentNotes.push(n.id); }
-      catch (err) { if (err.reason === 'offline' || err.reason === 'device') { cut = true; break; } sentNotes.push(n.id); }
+      catch (err) { if (err.reason === 'offline' || err.reason === 'device') { cut = true; break; } if (err.reason === 'note') sentNotes.push(n.id); }
     }
     for (const id of cut ? [] : waiting.reads || []) {
       try { await api('read', { id }); sentReads.push(id); }
       catch (err) { if (err.reason === 'offline' || err.reason === 'device') { cut = true; break; } sentReads.push(id); }
     }
-    for (const kind of cut ? [] : ['mood', 'outfit', 'heart', 'bouquet']) {
+    for (const kind of cut ? [] : ['mood', 'outfit', 'heart', 'bouquet', 'keep', 'water']) {
       const item = waiting[kind];
       if (!item) continue;
       if (Date.now() - item.at > OUTBOX_MAX_AGE) { gone[kind] = item.at; continue; }
       try {
         if (kind === 'heart') await api('send');
         else if (kind === 'bouquet') await api('bouquet', item);
-        else if (kind === 'outfit') await api('outfit', { head: item.head, face: item.face, neck: item.neck, body: item.body, until: item.until, day: item.day });
+        else if (kind === 'keep') await api('keep', { id: item.id, how: item.how });
+        else if (kind === 'water') await api('water', { day: item.day });
+        else if (kind === 'outfit') await api('outfit', { head: item.head, face: item.face, neck: item.neck, body: item.body, on: item.on, off: item.off });
         else await api('mood', { mood: item.mood, at: item.at });
         gone[kind] = item.at;
       } catch (err) {

@@ -102,11 +102,11 @@ const FLIGHTS_MOST = 3;
 const flightId = (f) => `${f.number}:${legKey(f)}`;
 const finished = (f) => ['landed', 'cancelled', 'diverted'].includes(f.phase);
 const flightGone = (f, now) => now > Math.max(f.arr.at, f.arr.sched) + FLIGHT_KEEP_AFTER_MS;
-// Kept as a list (one saved before there could be several is a list of one), without the ones long over.
+// Kept as a list, without the ones long over.
 const flightsOf = (raw, now = Date.now()) => {
   let v = null;
   try { v = raw ? JSON.parse(raw) : null; } catch {}
-  return (Array.isArray(v) ? v : v ? [v] : []).filter((f) => f && f.dep && f.arr && !flightGone(f, now)).sort((a, b) => a.dep.sched - b.dep.sched);
+  return (Array.isArray(v) ? v : []).filter((f) => f && f.dep && f.arr && !flightGone(f, now)).sort((a, b) => a.dep.sched - b.dep.sched);
 };
 const saveFlights = (who, list) => (list.length
   ? ['SET', `flight:${who}`, JSON.stringify(list), 'EX', Math.max(...list.map(flightKeep))]

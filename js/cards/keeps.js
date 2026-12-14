@@ -1,6 +1,7 @@
 // ---------- Keepsakes ----------
 // The notes you've read, the flowers you've been given and the dinners you made, kept for good. The
-// book opens in a box (from the flowers card, or from here) and is fetched only then. The card only
+// book opens in a box (from the flowers card, or from here), with the pressed flowers as its second
+// page, and is fetched only then. The card only
 // shows on a day with a memory: something kept a year ago today, or a month ago today.
 const keepsCard = document.getElementById('keeps-card');
 const keepsDialog = document.getElementById('keeps');
@@ -33,12 +34,16 @@ const renderKeepsCard = () => {
   }
 };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') renderKeepsCard(); });
+// Left open past midnight, the new day's memory is asked for then.
+setInterval(() => { if (document.visibilityState === 'visible') renderKeepsCard(); }, 60e3);
 const keepDay = (at) => new Date(at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
 const keepMonth = (at) => new Date(at).toLocaleDateString('en-AU', { month: 'long', year: 'numeric' });
 const keepItem = (k) => {
   const day = keepDay(k.at);
   if (k.kind === 'note') {
-    return `<li class="k note"><p>${esc(k.text)}</p><span>${k.from === me ? `To ${esc(k.to)}` : `From ${esc(k.from)}`} · ${day}</span></li>`;
+    // One that floated a month without being opened: kept all the same, and opened here.
+    const unread = k.unread ? ` · drifted off unread${Number.isFinite(k.sent) ? `, sent ${keepDay(k.sent)}` : ''}` : '';
+    return `<li class="k note"><p>${esc(k.text)}</p><span>${k.from === me ? `To ${esc(k.to)}` : `From ${esc(k.from)}`} · ${day}${unread}</span></li>`;
   }
   if (k.kind === 'flowers' && Array.isArray(k.stems) && k.stems.length) {
     const art = bouquetSvg({ stems: k.stems, paper: k.paper, ribbon: k.ribbon, jar: !k.paper });
@@ -74,16 +79,36 @@ const loadKeeps = async (from = 0) => {
   }
   keepsOlder.disabled = false;
 };
-const openKeeps = () => {
-  if (keepsDialog.open) return;
-  keepsOlder.hidden = true;
-  if (!keepsHad.length) keepsList.innerHTML = '<p class="empty">Opening…</p>'; else renderKeeps();
-  openPanel(keepsDialog);
-  loadKeeps();
+// Two pages: the memories, and the pressed flowers (drawn in js/features/flowers.js). The memories
+// are fetched the first time their page shows each time the box opens.
+const keepsBook = document.getElementById('keeps-book');
+let keepsTab = 'book', keepsLoaded = false;
+const showKeepsTab = (tab) => {
+  keepsTab = tab;
+  for (const b of keepsDialog.querySelectorAll('[data-keeps-tab]')) b.setAttribute('aria-selected', String(b.dataset.keepsTab === tab));
+  keepsBook.hidden = tab !== 'book';
+  pressedPage.hidden = tab !== 'pressed';
+  if (tab === 'pressed') showPressed();
+  else if (!keepsLoaded) {
+    keepsLoaded = true;
+    keepsOlder.hidden = true;
+    if (!keepsHad.length) keepsList.innerHTML = '<p class="empty">Opening…</p>'; else renderKeeps();
+    loadKeeps();
+  }
 };
+const openKeeps = (tab = 'book') => {
+  if (!paired()) { openPair(); return; }
+  if (keepsDialog.open) { showKeepsTab(tab); return; }
+  keepsLoaded = false;
+  showKeepsTab(tab);
+  openPanel(keepsDialog);
+};
+keepsDialog.querySelector('.switch').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-keeps-tab]');
+  if (b) showKeepsTab(b.dataset.keepsTab);
+});
 keepsCard.addEventListener('click', (e) => { if (e.target.closest('.strip')) openKeeps(); });
 keepsOlder.addEventListener('click', () => loadKeeps(keepsHad.length));
-document.getElementById('keeps-pressed').addEventListener('click', () => { keepsDialog.close(); openPressed(); });
 document.getElementById('keeps-done').addEventListener('click', () => keepsDialog.close());
 keepsDialog.addEventListener('click', (e) => { if (e.target === keepsDialog) keepsDialog.close(); });
 renderKeepsCard();

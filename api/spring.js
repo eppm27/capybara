@@ -10,7 +10,7 @@
 //   KV_REST_API_URL, KV_REST_API_TOKEN   added by connecting an Upstash Redis database to the project
 //   TFNSW_API_KEY                        for the trains (opendata.transport.nsw.gov.au)
 //   AERODATABOX_KEY                      for flights (AeroDataBox, through RapidAPI)
-import { env, PEOPLE, otherOf, redis, reply, configured, deviceKey, deviceRecord, pinTag, HERE_SECONDS, VERSION } from './_lib/core.js';
+import { env, PEOPLE, otherOf, redis, reply, configured, deviceKey, pinTag, HERE_SECONDS, VERSION } from './_lib/core.js';
 import * as devices from './_features/devices.js';
 import * as love from './_features/love.js';
 import * as lucky from './_features/lucky.js';
@@ -83,12 +83,6 @@ export default async function handler(req, res) {
     const [stored, epochNow] = await redis(['GET', deviceKey(body.token)], ['GET', 'devices:epoch']);
     let record = null;
     try { record = stored && stored.startsWith('{') ? JSON.parse(stored) : null; } catch {}
-    // A phone that joined before passes were tied to the code and the count: it's brought up to date
-    // once, unless every phone has been signed out since.
-    if (!record && PEOPLE.includes(stored) && !Number(epochNow)) {
-      record = JSON.parse(deviceRecord(stored, epochNow));
-      await redis(['SET', deviceKey(body.token), JSON.stringify(record)]);
-    }
     const who = record && record.p === pinTag() && record.e === (Number(epochNow) || 0) ? record.who : null;
     if (!PEOPLE.includes(who)) {
       if (stored) await redis(['DEL', deviceKey(body.token)]);

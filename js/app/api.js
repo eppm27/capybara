@@ -8,6 +8,8 @@ const saved = {
 };
 let me = saved.get('me'), token = saved.get('token');
 const paired = () => Boolean(me && token);
+// Text from the other phone or the server, made safe to put in a page.
+const esc = (v) => String(v).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 const capyNamed = (name) => capys.find((c) => c.name === name);
 
 const api = async (action, extra = {}) => {

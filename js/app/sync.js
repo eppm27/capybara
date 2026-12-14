@@ -59,7 +59,7 @@ let airLists = { Jonny: [], Ellis: [] };
 const flightKey = (f) => f.id || `${f.number}:${f.date}`;
 const takeFlights = (all) => {
   for (const name of ['Jonny', 'Ellis']) {
-    const v = all[name], list = (Array.isArray(v) ? v : v ? [v] : []).filter((f) => f && f.dep && f.arr);
+    const v = all[name], list = (Array.isArray(v) ? v : []).filter((f) => f && f.dep && f.arr);
     airLists[name] = list.sort((a, b) => a.dep.sched - b.dep.sched);
   }
 };
@@ -112,6 +112,7 @@ const checkInbox = async () => {
     flushOutbox();
     if (fresh) takeMoods(fresh);
     if (notes) { takeNotes(notes, notesSeenOnce); notesSeenOnce = true; }
+    if ('boatRead' in data) takeBoatRead(data.boatRead);
     if (dressed) takeOutfits(dressed);
     // The other one just opened the spring (or already had it open): they give a splash.
     if (both && !together) hello(me === 'Jonny' ? 'Ellis' : 'Jonny');
@@ -121,10 +122,36 @@ const checkInbox = async () => {
     if (last && last.at > Number(saved.get('seen') || 0)) receiveLove(last.from, last.at);
     // A spin from just now plays out, as it would have from a notification.
     if (spin && spin.by !== me && spin.at > Number(saved.get('seenSpin') || 0)) seeSpin(spin, document.visibilityState === 'visible' && Date.now() - spin.at < 20000);
+    openTapped();
   } catch (err) {
     if (err.reason === 'device') openPair();
   }
 };
+// A notification that was tapped opens what it's about, once the inbox has it: the flowers, tonight's
+// dinner, or the card for a flight or a trip. (Hearts, spins and boats already play out in the spring.)
+let tapped = null;
+const openTapped = () => {
+  const t = tapped;
+  tapped = null;
+  if (!t || Date.now() - t.at > 60e3 || document.querySelector('dialog[open]')) return;
+  if (t.kind === 'flowers' || t.kind === 'flowerback') openVase(me);
+  else if (t.kind === 'gacha' || t.kind === 'recipe') openGacha();
+  else if (t.kind === 'flight' || t.kind === 'onway') {
+    const card = document.getElementById(t.kind === 'flight' ? 'flights' : 'onway');
+    if (card && !card.hidden && card.offsetParent) card.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+  }
+};
+const tapOpens = (kind) => { tapped = { kind, at: Date.now() }; lastLook = 0; inboxFullAt = 0; checkInbox(); };
+// Opened by a tap with the app closed: the notification says what it was in the address.
+{
+  const asked = new URLSearchParams(location.search).get('open');
+  if (asked) {
+    tapped = { kind: asked, at: Date.now() };
+    const url = new URL(location.href);
+    url.searchParams.delete('open');
+    history.replaceState(null, '', url);
+  }
+}
 // The server sends no notification to a phone with the spring open, so while both are here each
 // spring checks every few seconds whether anything has been sent, and if so looks in the inbox.
 setInterval(async () => {
@@ -138,6 +165,7 @@ setInterval(async () => {
 }, 5000);
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('message', (e) => {
+    if (e.data && e.data.tapped) { tapOpens(String(e.data.tapped)); return; }
     if (e.data && e.data.kind === 'love' && e.data.from !== me) receiveLove(e.data.from, e.data.at);
     if (e.data && e.data.kind === 'spin' && e.data.by !== me) seeSpin(e.data, document.visibilityState === 'visible');
     // A boat is on its way: fetch it, and it sails in.

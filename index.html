@@ -216,12 +216,27 @@
 
 <dialog id="keeps" class="box" aria-labelledby="keeps-title" tabindex="-1">
   <h2 id="keeps-title">Keepsakes</h2>
-  <div class="scroll" id="keeps-list"></div>
-  <button type="button" class="later older" id="keeps-older" hidden>Older</button>
-  <div class="row">
-    <button type="button" class="later" id="keeps-pressed">Pressed</button>
-    <button type="button" class="go" id="keeps-done">Close</button>
+  <div class="switch" role="tablist" aria-label="Keepsakes">
+    <button type="button" role="tab" id="keeps-tab-book" data-keeps-tab="book" aria-controls="keeps-book" aria-selected="true">Memories</button>
+    <button type="button" role="tab" id="keeps-tab-pressed" data-keeps-tab="pressed" aria-controls="pressed" aria-selected="false">Pressed flowers</button>
   </div>
+  <section id="keeps-book" role="tabpanel" aria-labelledby="keeps-tab-book">
+    <div class="scroll" id="keeps-list"></div>
+    <button type="button" class="later older" id="keeps-older" hidden>Older</button>
+  </section>
+  <section id="pressed" role="tabpanel" aria-labelledby="keeps-tab-pressed" hidden>
+    <p class="total" id="pressed-total"></p>
+    <div class="tabs" id="pressed-tabs"></div>
+    <div class="page">
+      <div class="page-head"><b id="pressed-page-title"></b><span id="pressed-page-count"></span></div>
+      <ul class="grid" id="pressed-grid"></ul>
+      <p class="done" id="pressed-done" hidden><svg width="15" height="15" viewBox="-10 -10 20 20" aria-hidden="true"><path d="M0 -9 L2.6 -2.6 L9 0 L2.6 2.6 L0 9 L-2.6 2.6 L-9 0 L-2.6 -2.6Z"/></svg><span id="pressed-done-text"></span></p>
+      <div class="progress" id="pressed-progress"><span class="bar"><i id="pressed-bar"></i></span><span id="pressed-to-go"></span></div>
+    </div>
+    <div class="page-head secrets-head"><b>Secret bouquets</b><span id="pressed-secret-count"></span></div>
+    <ul class="secrets" id="pressed-secrets"></ul>
+  </section>
+  <div class="row"><button type="button" class="go" id="keeps-done">Close</button></div>
 </dialog>
 
 <dialog id="town" class="box" aria-labelledby="town-title" tabindex="-1">
@@ -270,21 +285,6 @@
     <button type="button" class="later" id="vase-book">Pressed</button>
     <button type="button" class="go" id="vase-done">Close</button>
   </div>
-</dialog>
-
-<dialog id="pressed" class="box" aria-labelledby="pressed-title" tabindex="-1">
-  <h2 id="pressed-title">Pressed flowers</h2>
-  <p class="total" id="pressed-total"></p>
-  <div class="tabs" id="pressed-tabs"></div>
-  <div class="page">
-    <div class="page-head"><b id="pressed-page-title"></b><span id="pressed-page-count"></span></div>
-    <ul class="grid" id="pressed-grid"></ul>
-    <p class="done" id="pressed-done" hidden><svg width="15" height="15" viewBox="-10 -10 20 20" aria-hidden="true"><path d="M0 -9 L2.6 -2.6 L9 0 L2.6 2.6 L0 9 L-2.6 2.6 L-9 0 L-2.6 -2.6Z"/></svg><span id="pressed-done-text"></span></p>
-    <div class="progress" id="pressed-progress"><span class="bar"><i id="pressed-bar"></i></span><span id="pressed-to-go"></span></div>
-  </div>
-  <div class="page-head secrets-head"><b>Secret bouquets</b><span id="pressed-secret-count"></span></div>
-  <ul class="secrets" id="pressed-secrets"></ul>
-  <div class="row"><button type="button" class="go" id="pressed-close">Close</button></div>
 </dialog>
 
 <script>

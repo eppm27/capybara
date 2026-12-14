@@ -24,7 +24,6 @@ const skyIcon = (code, night = false) => {
     : CLOUD('#d9d3e3', -4) + '<path d="M21 26l-4 6h4l-2 6 6-8h-4l2-4z" fill="#ffd36e"/>';
   return `<svg viewBox="0 0 40 40" aria-hidden="true">${inner}</svg>`;
 };
-const esc = (v) => String(v).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 const deg = (v) => (Number.isFinite(v) ? `${Math.round(v)}°` : '');
 // One gentle line for the day: the most useful thing to know, or nothing.
 const nudgeFor = (d) => {

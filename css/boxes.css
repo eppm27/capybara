@@ -90,6 +90,12 @@
 #keeps .older{display:block;margin:4px auto 0;min-height:36px}
 #keeps .older[hidden]{display:none}
 #keeps .row{margin-top:10px}
+/* Memories or pressed flowers: two halves of one soft pill. */
+#keeps .switch{display:flex;gap:4px;margin:4px 0 10px;padding:4px;border-radius:999px;background:var(--line)}
+#keeps .switch button{flex:1;min-height:34px;padding:0 10px;border-radius:999px;background:none;box-shadow:none;color:var(--soft);font:600 13.5px/34px Figtree,sans-serif}
+#keeps .switch [aria-selected=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(60,40,70,.12)}
+#keeps section[hidden]{display:none}
+#pressed{max-height:min(62dvh,560px);overflow:auto;overscroll-behavior:contain;margin:0 -16px;padding:0 16px}
 /* Picking a town for the weather, when the phone's location is off. */
 #town{--box-w:340px;--box-pad:22px 18px 14px}
 #town h2{margin:0 0 12px;font:600 21px/1.2 Fredoka,Figtree,sans-serif}
@@ -222,7 +228,7 @@ dialog:focus{outline:none}
 
 /* Flowers: the bouquet so far, what it says, the day's meadow, the wrapping, a tag. */
 #bloom,#vase{--box-w:390px;--box-pad:18px 18px 16px}
-#bloom h2,#vase h2,#pressed h2{margin:0 0 10px;font:600 21px/1.2 Fredoka,Figtree,sans-serif}
+#bloom h2,#vase h2{margin:0 0 10px;font:600 21px/1.2 Fredoka,Figtree,sans-serif}
 #bloom .stage,#vase .stage{position:relative;height:220px;border-radius:22px;background:light-dark(#fff7f3,#3a2e40);overflow:hidden}
 #vase .stage{height:252px}
 #bloom .stage.secret,#vase .stage.secret{background:light-dark(#fff1f4,#43304a)}
@@ -352,8 +358,6 @@ dialog:focus{outline:none}
 #vase .art .drop:nth-of-type(3){left:200px;animation-delay:.34s}
 @keyframes fall{0%{transform:translateY(-30px);opacity:0}30%{opacity:1}100%{transform:translateY(70px);opacity:0}}
 /* The pressed flower book: a page for each time of year, and the secret bouquets found. */
-#pressed{--box-w:390px;--box-pad:18px 16px 16px}
-#pressed h2{margin-bottom:2px}
 #pressed .total{margin:0 0 12px;font-size:13px;color:var(--soft)}
 #pressed .tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px}
 #pressed .tabs::-webkit-scrollbar{display:none}

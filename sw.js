@@ -206,12 +206,19 @@ self.addEventListener('push', (event) => {
   })());
 });
 
+// Tapping one opens the spring at what it's about: an open spring is told which kind it was, and a
+// closed one is opened with the kind in its address (js/app/sync.js does the rest).
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const kind = Object.prototype.hasOwnProperty.call(KINDS, event.notification.data?.kind) ? event.notification.data.kind : 'love';
   event.waitUntil((async () => {
     const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const win = open.find((w) => 'focus' in w);
-    if (win) return win.focus();
-    return self.clients.openWindow('./');
+    if (win) {
+      await win.focus();
+      win.postMessage({ tapped: kind });
+      return;
+    }
+    await self.clients.openWindow(`./?open=${kind}`);
   })());
 });

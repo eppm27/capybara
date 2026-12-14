@@ -8,6 +8,25 @@ import { keepsake } from './keeps.js';
 const NOTE_MAX_CHARS = 280;
 const NOTES_WAITING_MAX = 20;
 const NOTE_KEEP_SECONDS = 60 * 60 * 24 * 30;
+// When one of yours was last opened, for the little heart on your notepad (it shows for a while).
+const READ_KEEP_SECONDS = 60 * 60 * 24;
+
+// Boats older than a month sink, but the words aren't lost: they go into the keepsakes, unread.
+// Each is taken off the water one at a time, so one sunk on both phones at once is only kept once.
+const sinkOld = async (to, waiting) => {
+  const sunk = [];
+  for (let i = 1; i < (waiting || []).length; i += 2) {
+    let note = null;
+    try { note = JSON.parse(waiting[i]); } catch {}
+    if (!note || Date.now() - note.at > NOTE_KEEP_SECONDS * 1000) sunk.push([waiting[i - 1], note]);
+  }
+  if (!sunk.length) return new Set();
+  const gone = await redis(...sunk.map(([id]) => ['HDEL', `notes:${to}`, id]));
+  const kept = sunk.filter(([, n], i) => n && Number(gone[i]) === 1)
+    .flatMap(([, n]) => keepsake({ kind: 'note', from: n.from, to, text: n.text, at: Date.now(), sent: n.at, unread: true }));
+  if (kept.length) await redis(...kept);
+  return new Set(sunk.map(([id]) => id));
+};
 
 export const actions = {
   // A paper boat note for the other one. It waits until they tap the boat and read it.
@@ -20,12 +39,8 @@ export const actions = {
     const to = otherOf(who);
     // Boats older than a month have sunk, and make room.
     const [waiting] = await redis(['HGETALL', `notes:${to}`]);
-    let count = 0;
-    const sunk = [];
-    for (let i = 1; i < (waiting || []).length; i += 2) {
-      if (Date.now() - JSON.parse(waiting[i]).at > NOTE_KEEP_SECONDS * 1000) sunk.push(waiting[i - 1]); else count++;
-    }
-    if (sunk.length) await redis(['HDEL', `notes:${to}`, ...sunk]);
+    const sunk = await sinkOld(to, waiting);
+    const count = (waiting || []).filter((_, i) => i % 2 === 0).filter((id) => !sunk.has(id)).length;
     if (count >= NOTES_WAITING_MAX) return reply(res, 429, { error: 'full' });
     const note = { id, from: who, text, at: sentAt };
     const [added] = await redis(['HSETNX', `notes:${to}`, id, JSON.stringify(note)], ['EXPIRE', `notes:${to}`, NOTE_KEEP_SECONDS]);
@@ -34,28 +49,33 @@ export const actions = {
     return reply(res, 200, { ok: true, id, at: note.at });
   },
 
-  // A boat was opened and read: it's taken off the water, and the note goes into the keepsakes.
+  // A boat was opened and read: it's taken off the water, the note goes into the keepsakes, and a
+  // little heart shows on the notepad of the one who sent it.
   read: async ({ body, who, req, res }) => {
     if (typeof body.id !== 'string' || body.id.length > 40) return reply(res, 400, { error: 'note' });
     const [raw] = await redis(['HGET', `notes:${who}`, body.id]);
     let note = null;
     try { note = raw ? JSON.parse(raw) : null; } catch {}
-    await redis(['HDEL', `notes:${who}`, body.id], ...(note ? keepsake({ kind: 'note', from: note.from, to: who, text: note.text, at: note.at }) : []));
+    await redis(['HDEL', `notes:${who}`, body.id], ...(note ? [
+      ...keepsake({ kind: 'note', from: note.from, to: who, text: note.text, at: note.at }),
+      ['SET', `boatread:${note.from}`, JSON.stringify({ by: who, at: Date.now() }), 'EX', READ_KEEP_SECONDS],
+    ] : []));
     return reply(res, 200, { ok: true });
   },
 };
 
-// Boats wait a month each to be read; older ones have sunk.
+// Boats wait a month each to be read; older ones have sunk. And when one of yours was last read.
 export const inbox = {
-  reads: (who) => [['HGETALL', `notes:${who}`]],
-  shape: async ([waiting], who) => {
-    const notes = [], sunk = [];
+  reads: (who) => [['HGETALL', `notes:${who}`], ['GET', `boatread:${who}`]],
+  shape: async ([waiting, read], who) => {
+    const sunk = await sinkOld(who, waiting), notes = [];
     for (let i = 1; i < (waiting || []).length; i += 2) {
-      const note = JSON.parse(waiting[i]);
-      if (Date.now() - note.at > NOTE_KEEP_SECONDS * 1000) sunk.push(waiting[i - 1]); else notes.push(note);
+      if (sunk.has(waiting[i - 1])) continue;
+      try { notes.push(JSON.parse(waiting[i])); } catch {}
     }
-    if (sunk.length) await redis(['HDEL', `notes:${who}`, ...sunk]);
     notes.sort((a, b) => a.at - b.at);
-    return { notes };
+    let boatRead = null;
+    try { boatRead = read ? JSON.parse(read) : null; } catch {}
+    return { notes, boatRead };
   },
 };

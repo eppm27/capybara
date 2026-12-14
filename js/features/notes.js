@@ -44,7 +44,33 @@ const drawNotepad = (t) => {
   ctx.translate(-6, 2 + Math.sin(t * 1.2) * 0.6);
   ctx.scale(0.95, 0.95);
   paperBoat('#ffe58f', '#fff6cf');
+  // One of yours was opened: a little heart beats on the sail for a few hours, fading at the end.
+  const read = boatReadFor();
+  if (read) {
+    const fade = Math.min(1, (BOAT_READ_SHOWS - (Date.now() - read.at)) / 30 / 60e3), beat = 1 + Math.max(0, Math.sin(t * 3)) ** 8 * 0.18;
+    ctx.globalAlpha = fade;
+    heartPath(ctx, 12, -24, 12 * beat);
+    ctx.fillStyle = '#f26e96'; ctx.fill();
+    ctx.lineWidth = 2.2; ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
   ctx.restore();
+};
+// When one of your boats was last opened (by the other one), from the inbox.
+const BOAT_READ_SHOWS = 3 * 3600e3;
+let boatRead = null;
+const boatReadFor = () => (boatRead && Date.now() - boatRead.at < BOAT_READ_SHOWS ? boatRead : null);
+const takeBoatRead = (r) => {
+  if (!r || !Number.isFinite(r.at) || r.by === me) return;
+  boatRead = r;
+  // The first time this phone hears of it, a few hearts float up from the notepad.
+  if (r.at > Number(saved.get('boatReadSeen') || 0)) {
+    saved.set('boatReadSeen', String(r.at));
+    if (boatReadFor()) {
+      for (let i = 0; i < 5; i++) hearts.push({ ...viewAt(NOTEPAD, rand(-10, 18), 20), vx: rand(-10, 10), age: -0.4 - i * 0.14 });
+    }
+  }
+  if (reduce) draw(now());
 };
 // Of a few spots on the water, the one furthest from the capybaras and the other boats.
 const openWater = () => {
@@ -139,11 +165,13 @@ const boatText = document.getElementById('boat-text');
 const boatCount = document.getElementById('boat-count');
 const NOTE_MAX = 280;
 const charCount = () => [...boatText.value].length;
+// Under the note: why the last one didn't go (until it's changed), or how much room is left.
+let boatSaid = '';
 const showCount = () => {
   const left = NOTE_MAX - charCount();
-  boatCount.textContent = left <= 40 ? String(left) : '';
+  boatCount.textContent = boatSaid || (left <= 40 ? String(left) : '');
 };
-boatText.addEventListener('input', showCount);
+boatText.addEventListener('input', () => { boatSaid = ''; showCount(); });
 const openBoat = () => {
   if (!paired()) { openPair(); return; }
   if (boatDialog.open) return;
@@ -153,6 +181,7 @@ const openBoat = () => {
   openPanel(boatDialog);
 };
 document.getElementById('boat-later').addEventListener('click', () => boatDialog.close());
+boatDialog.addEventListener('close', () => { boatSaid = ''; });
 boatDialog.addEventListener('click', (e) => { if (e.target === boatDialog) boatDialog.close(); });
 const sendNote = (text) => {
   const t = now(), id = noteId(), at = Date.now();
@@ -166,6 +195,12 @@ const sendNote = (text) => {
     if (err.reason === 'offline') { const o = outbox(); o.notes = [...(o.notes || []), { id, text, at }]; keepOutbox(o); return; }
     for (let i = 0; i < 3; i++) hearts.push({ ...viewAt(NOTEPAD, rand(-12, 12), 60), vx: rand(-6, 6), age: -i * 0.15, grey: true, sink: true });
     if (reduce) draw(now());
+    // It didn't go: the words come back, with why, so nothing written is lost.
+    if (!boatText.value.trim()) boatText.value = text;
+    boatSaid = err.reason === 'full' ? `${me === 'Jonny' ? 'Ellis' : 'Jonny'} has lots of boats to read first. Try again later`
+      : 'That boat didn’t sail. Try again';
+    openBoat();
+    showCount();
   });
   if (reduce) draw(t);
 };

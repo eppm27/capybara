@@ -1,25 +1,25 @@
 // ---------- Dress-up: a little wardrobe on the rocks, and both phones see what's worn ----------
-// Each has a big wardrobe of their own, Jonny's a little more boyish and Ellis's a little more girly:
-// one thing on the head, one on the face and one at the neck. Each thing says what weather it suits:
-// hot, mild, cold, rain or snow, or any. Each day eight of them come out, picked to suit the weather.
+// Each has a wardrobe of their own, Jonny's a little more boyish and Ellis's a little more girly, with
+// the festive things in both: one thing on the head, one on the face, one at the neck and one to wear.
+// Each thing says what weather it suits (hot, mild, cold, rain or snow, or any); what suits today's
+// weather, and anything festive in its season, comes first.
 const WARDROBE = onLayout({ x: 46, y: 300, hit: 54 });
 const WARDROBES = {
   Jonny: [
     ['beanie', 'head', 'cold snow mild'], ['cap', 'head', 'hot mild'], ['bucket', 'head', 'hot mild rain'], ['chef', 'head', 'any'],
-    ['bandana', 'head', 'hot mild'], ['headphones', 'head', 'any'], ['souwester', 'head', 'rain'], ['umbrella', 'head', 'rain'],
-    ['earmuffs', 'head', 'cold snow'], ['trapper', 'head', 'cold snow'], ['santa', 'head', 'cold snow'], ['tophat', 'head', 'mild cold'],
-    ['cowboy', 'head', 'hot'], ['mortarboard', 'head', 'mild'],
-    ['sunglasses', 'face', 'hot mild'], ['specs', 'face', 'any'], ['goggles', 'face', 'snow'], ['moustache', 'face', 'any'], ['snorkel', 'face', 'hot'],
-    ['bowtie', 'neck', 'any'], ['scarf', 'neck', 'cold snow rain'], ['cape', 'neck', 'mild rain'], ['lei', 'neck', 'hot'], ['swimring', 'neck', 'hot'],
-    ['pjs', 'body', 'any'], ['tux', 'body', 'any'],
+    ['headphones', 'head', 'any'], ['souwester', 'head', 'rain'], ['umbrella', 'head', 'rain'], ['earmuffs', 'head', 'cold snow'],
+    ['santa', 'head', 'any'], ['antlers', 'head', 'any'], ['witch', 'head', 'any'], ['party', 'head', 'any'], ['mortarboard', 'head', 'any'], ['tophat', 'head', 'any'],
+    ['sunglasses', 'face', 'hot mild'], ['specs', 'face', 'any'], ['snorkel', 'face', 'hot'], ['goggles', 'face', 'snow'], ['sleepmask', 'face', 'any'],
+    ['bowtie', 'neck', 'any'], ['scarf', 'neck', 'cold snow rain'], ['lei', 'neck', 'hot'], ['swimring', 'neck', 'hot'], ['lights', 'neck', 'any'],
+    ['pjs', 'body', 'any'], ['trunks', 'body', 'hot'], ['jumper', 'body', 'any'], ['gradgown', 'body', 'any'], ['tux', 'body', 'any'],
   ],
   Ellis: [
-    ['bow', 'head', 'any'], ['flower', 'head', 'hot mild'], ['clips', 'head', 'any'], ['sunhat', 'head', 'hot'], ['beret', 'head', 'mild cold'],
-    ['crown', 'head', 'hot mild'], ['catears', 'head', 'any'], ['earmuffs', 'head', 'cold snow'], ['bunny', 'head', 'mild'],
-    ['umbrella', 'head', 'rain'], ['bobble', 'head', 'cold snow'], ['antlers', 'head', 'cold snow'], ['headscarf', 'head', 'rain mild'], ['tiara', 'head', 'any'],
-    ['hearts', 'face', 'hot mild'], ['specs', 'face', 'any'], ['goggles', 'face', 'snow'], ['gum', 'face', 'hot mild'], ['stars', 'face', 'any'],
-    ['pearls', 'neck', 'any'], ['scarf', 'neck', 'cold snow rain'], ['lei', 'neck', 'hot'], ['swimring', 'neck', 'hot'], ['ribbon', 'neck', 'mild rain'],
-    ['pjs', 'body', 'any'], ['gown', 'body', 'any'],
+    ['bow', 'head', 'any'], ['sunhat', 'head', 'hot'], ['beret', 'head', 'mild cold'], ['crown', 'head', 'hot mild'], ['bunny', 'head', 'mild'],
+    ['umbrella', 'head', 'rain'], ['earmuffs', 'head', 'cold snow'], ['bobble', 'head', 'cold snow'],
+    ['santa', 'head', 'any'], ['antlers', 'head', 'any'], ['witch', 'head', 'any'], ['party', 'head', 'any'], ['mortarboard', 'head', 'any'], ['tiara', 'head', 'any'],
+    ['hearts', 'face', 'hot mild'], ['specs', 'face', 'any'], ['snorkel', 'face', 'hot'], ['goggles', 'face', 'snow'], ['stars', 'face', 'any'], ['sleepmask', 'face', 'any'],
+    ['pearls', 'neck', 'any'], ['scarf', 'neck', 'cold snow rain'], ['lei', 'neck', 'hot'], ['swimring', 'neck', 'hot'], ['lights', 'neck', 'any'],
+    ['pjs', 'body', 'any'], ['swimsuit', 'body', 'hot'], ['jumper', 'body', 'any'], ['gradgown', 'body', 'any'], ['gown', 'body', 'any'],
   ],
 };
 // Plain cream bubbles in the picker, so each one's own colours stand out on them.
@@ -34,21 +34,79 @@ const WEAR_COLOURS = {
 const wearColours = (tag) => WEAR_COLOURS[tag] || WEAR_COLOURS['#ffc2d5'];
 let outfits = {};
 try { outfits = JSON.parse(saved.get('outfits') || '{}') || {}; } catch {}
-// Dressed for the day only: what's put on lasts until midnight where the one wearing it is, and
-// both phones take it off at that same moment, wherever each is. Only their own wardrobe counts.
-const dayKey = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
-let today = dayKey();
+// What's put on stays on until it's changed, except a few things that tidy themselves away:
+//  - pyjamas and the sleep mask come off at 9 in the morning where the wearer is;
+//  - the festive things stay till their season's over (the Christmas ones till Boxing Day is done,
+//    the witch's hat till Halloween is); put on any other time, they come off at midnight, like the
+//    party hat;
+//  - rain and cold things come off once the weather where the wearer is stops calling for them.
+// Only their own wardrobe counts.
+const MORNING_HOUR = 9;
+// Each season as [month from 0, first day, last day].
+const FESTIVE_DAYS = { christmas: [11, 1, 26], halloween: [9, 15, 31] };
+const SEASONAL = { santa: 'christmas', antlers: 'christmas', lights: 'christmas', jumper: 'christmas', witch: 'halloween' };
+const nextMorning = () => { const d = new Date(); d.setHours(MORNING_HOUR, 0, 0, 0); if (d <= new Date()) d.setDate(d.getDate() + 1); return d.getTime(); };
 const nextMidnight = () => { const d = new Date(); d.setHours(24, 0, 0, 0); return d.getTime(); };
+// When a festive thing's season ends, if it's in season now.
+const seasonEnd = (key) => {
+  const s = FESTIVE_DAYS[SEASONAL[key]], d = new Date();
+  if (!s || d.getMonth() !== s[0] || d.getDate() < s[1] || d.getDate() > s[2]) return null;
+  return new Date(d.getFullYear(), s[0], s[2] + 1).getTime();
+};
+// When one thing put on now comes off by itself, if it does.
+const offFor = (key) => {
+  if (key === 'pjs' || key === 'sleepmask') return nextMorning();
+  if (SEASONAL[key] || key === 'party') return seasonEnd(key) || nextMidnight();
+  return null;
+};
+// The weather things, and what they need. They stay at least a little while after being put on,
+// whatever the sky's doing, so one put on for fun doesn't vanish straight away.
+const WEATHER_WEAR = { umbrella: 'rain', souwester: 'rain', earmuffs: 'cold' };
+const WEATHER_GRACE_MS = 2 * 3600e3;
+const RAINY = (code) => (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95;
+// Does the weather where they are still call for it? Unsure (no forecast lately) counts as yes.
+const weatherCalls = (needs, name) => {
+  const w = name === me && typeof myForecast !== 'undefined' && myForecast ? myForecast : typeof forecasts !== 'undefined' ? forecasts[name] : null;
+  if (!w || !w.now || Date.now() - (w.at || 0) > 3 * 3600e3) return true;
+  if (needs === 'cold') return (w.now.feels ?? w.now.temp ?? 99) <= 12;
+  const soon = (w.hours || []).filter((h) => h.at > Date.now() - 3600e3 && h.at < Date.now() + 3 * 3600e3);
+  return RAINY(w.now.code) || soon.some((h) => RAINY(h.code) || (h.rain || 0) >= 50);
+};
+const stillOn = (o, slot, key, name) => {
+  if (Number.isFinite(o.until) && Date.now() >= o.until) return false;
+  if (Number.isFinite(o.off?.[slot]) && Date.now() >= o.off[slot]) return false;
+  const needs = WEATHER_WEAR[key];
+  return !needs || Date.now() - (o.on?.[slot] || 0) < WEATHER_GRACE_MS || weatherCalls(needs, name);
+};
 const outfitOf = (name) => {
   const o = outfits[name] || {}, mine = WARDROBES[name] || [], worn = {};
-  // An outfit saved before `until` existed carries the day it was put on instead.
-  const on = Number.isFinite(o.until) ? Date.now() < o.until : o.day === today;
-  for (const slot of SLOTS) worn[slot] = on && mine.some((i) => i.slot === slot && i.key === o[slot]) ? o[slot] : null;
+  for (const slot of SLOTS) worn[slot] = mine.some((i) => i.slot === slot && i.key === o[slot]) && stillOn(o, slot, o[slot], name) ? o[slot] : null;
   return worn;
 };
+// What's worn, with when each was put on and comes off, ready to send.
+const outfitToSend = (worn, was = {}) => {
+  const next = { ...worn, on: {}, off: {} };
+  for (const slot of SLOTS) {
+    if (!worn[slot]) continue;
+    const same = was[slot] === worn[slot];
+    next.on[slot] = same && Number.isFinite(was.on?.[slot]) ? was.on[slot] : Date.now();
+    const off = same && Number.isFinite(was.off?.[slot]) ? was.off[slot] : offFor(worn[slot]);
+    if (off) next.off[slot] = off;
+  }
+  return next;
+};
+const sendOutfit = (next) => api('outfit', next).catch((err) => { if (err.reason === 'offline') queue('outfit', { ...next, at: Date.now() }); });
+// Something of yours that's come off by itself (it's morning, or the rain's stopped) is taken off
+// for good here, so it doesn't come back with the next shower.
+const tidyOutfit = () => {
+  if (!paired() || !me || outbox().outfit) return;
+  const o = outfits[me] || {}, worn = outfitOf(me);
+  if (!SLOTS.some((slot) => o[slot] && !worn[slot])) return;
+  outfits[me] = outfitToSend(worn, o);
+  saved.set('outfits', JSON.stringify(outfits));
+  sendOutfit(outfits[me]);
+};
+setInterval(() => { if (document.visibilityState === 'visible') tidyOutfit(); }, 60e3);
 // What the weather's like for dressing: snow, rain, or else hot, mild or cold by the temperature
 // (or, before that's known, by the season).
 const wearWeather = () => {
@@ -64,10 +122,12 @@ const takeOutfits = (fresh) => {
     outfits[name] = fresh[name] || {};
   }
   saved.set('outfits', JSON.stringify(outfits));
+  tidyOutfit();
 };
 const toggleOutfit = (item) => {
-  const next = { ...outfitOf(me), until: nextMidnight() };
-  next[item.slot] = next[item.slot] === item.key ? null : item.key;
+  const worn = outfitOf(me);
+  worn[item.slot] = worn[item.slot] === item.key ? null : item.key;
+  const next = outfitToSend(worn, outfits[me] || {});
   outfits[me] = next;
   saved.set('outfits', JSON.stringify(outfits));
   const c = capyNamed(me), h = headPoint(c), t = now();
@@ -77,7 +137,7 @@ const toggleOutfit = (item) => {
     sparkles.push({ ...viewAt(h, 0, -(10)), vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0 });
   }
   if (navigator.vibrate) navigator.vibrate(10);
-  api('outfit', next).catch((err) => { if (err.reason === 'offline') queue('outfit', { ...next, at: Date.now() }); });
+  sendOutfit(next);
   renderSkies();
   if (reduce) draw(t);
 };
@@ -86,15 +146,14 @@ const choose = (spot) => {
   picker = null;
 };
 // The wardrobe panel. Each piece is a round button with its picture, drawn by the same code as the
-// spring itself; what suits today's weather comes first in each row.
+// spring itself; what's in season or suits today's weather comes first in each row.
 const WEAR_NAMES = {
-  beanie: 'Beanie', cap: 'Cap', bucket: 'Bucket hat', chef: "Chef's hat", bandana: 'Bandana', headphones: 'Headphones', souwester: 'Rain hat',
-  umbrella: 'Umbrella', earmuffs: 'Earmuffs', trapper: 'Trapper hat', santa: 'Christmas hat', tophat: 'Top hat', cowboy: 'Cowboy hat',
-  mortarboard: 'Graduation cap', bow: 'Bow', flower: 'Flower', clips: 'Hair clips', sunhat: 'Sun hat', beret: 'Beret', crown: 'Flower crown',
-  catears: 'Cat ears', bunny: 'Bunny ears', bobble: 'Bobble hat', antlers: 'Antlers', headscarf: 'Headscarf', tiara: 'Tiara',
-  sunglasses: 'Sunglasses', specs: 'Round glasses', goggles: 'Ski goggles', moustache: 'Moustache', snorkel: 'Snorkel mask',
-  hearts: 'Heart glasses', gum: 'Bubblegum', stars: 'Star stickers', bowtie: 'Bow tie', scarf: 'Scarf', cape: 'Cape', lei: 'Flower necklace',
-  swimring: 'Swim ring', pearls: 'Pearls', ribbon: 'Ribbon bow', pjs: 'Pyjamas', tux: 'Wedding suit', gown: 'Wedding dress',
+  beanie: 'Beanie', cap: 'Cap', bucket: 'Bucket hat', chef: "Chef's hat", headphones: 'Headphones', souwester: 'Rain hat',
+  umbrella: 'Umbrella', earmuffs: 'Earmuffs', santa: 'Christmas hat', antlers: 'Antlers', witch: "Witch's hat", party: 'Party hat', mortarboard: 'Graduation cap',
+  tophat: 'Top hat', bow: 'Bow', sunhat: 'Sun hat', beret: 'Beret', crown: 'Flower crown', bunny: 'Bunny ears', bobble: 'Bobble hat',
+  tiara: 'Tiara', sunglasses: 'Sunglasses', specs: 'Round glasses', goggles: 'Ski goggles', hearts: 'Heart glasses',
+  stars: 'Star stickers', sleepmask: 'Sleep mask', snorkel: 'Snorkel mask', bowtie: 'Bow tie', scarf: 'Scarf', lei: 'Flower necklace', swimring: 'Swim ring',
+  pearls: 'Pearls', lights: 'Christmas lights', pjs: 'Pyjamas', trunks: 'Swim shorts', swimsuit: 'Swimsuit', jumper: 'Christmas jumper', gradgown: 'Graduation gown', tux: 'Wedding suit', gown: 'Wedding dress',
 };
 const SLOT_NAMES = { head: 'On the head', face: 'On the face', neck: 'Round the neck', body: 'To wear' };
 const wearDialog = document.getElementById('wear');
@@ -118,7 +177,8 @@ const openWear = () => {
   wearRows.replaceChildren();
   for (const slot of SLOTS) {
     const items = WARDROBES[me].filter((i) => i.slot === slot);
-    const suits = (i) => (i.w.includes(w) ? 0 : 1);
+    // In season first, then what suits the weather, and festive things out of season last.
+    const suits = (i) => (seasonEnd(i.key) ? -1 : SEASONAL[i.key] ? 2 : i.w.includes(w) ? 0 : 1);
     const h3 = document.createElement('h3'); h3.textContent = SLOT_NAMES[slot];
     const row = document.createElement('div'); row.className = 'items';
     for (const item of [...items].sort((a, b) => suits(a) - suits(b))) {

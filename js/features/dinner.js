@@ -419,18 +419,31 @@ gBox.addEventListener('pointerup', letGo);
 gBox.addEventListener('pointercancel', () => { held = null; if (gState.phase === 'wind') { gState.from = gState.wind; gState.phase = 'back'; gState.start = now(); } });
 gBox.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tapMachine(); } });
 const li = (text) => { const el = document.createElement('li'); el.textContent = text; return el; };
-// Each thing you'll need can be ticked off while you gather it (just on this phone, for now).
-const needLi = (text) => {
+// Each thing you'll need can be ticked off while you gather it. For tonight's pick the list is shared:
+// what one of you ticks is ticked on both phones. Any other recipe's ticks are just on this phone.
+const needLi = (text, i) => {
   const el = document.createElement('li'), b = document.createElement('button'), label = document.createElement('span');
-  b.type = 'button'; b.setAttribute('aria-pressed', 'false');
+  b.type = 'button'; b.dataset.i = String(i); b.setAttribute('aria-pressed', 'false');
   label.textContent = text;
   b.append(document.createElement('i'), label);
   el.append(b);
   return el;
 };
+const isTonights = (r) => { const pick = tonight(gacha.pick); return Boolean(r && pick && pick.recipe === r.key); };
 gNeed.addEventListener('click', (e) => {
   const b = e.target.closest('button[aria-pressed]');
-  if (b) b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
+  if (!b) return;
+  const got = b.getAttribute('aria-pressed') !== 'true', r = gShown;
+  b.setAttribute('aria-pressed', String(got));
+  if (!isTonights(r)) return;
+  const i = Number(b.dataset.i), was = gacha.got;
+  gacha.got = got ? [...new Set([...was, i])] : was.filter((x) => x !== i);
+  renderRecipeRow(); renderDinner();
+  api('tick', { recipe: r.key, i, got }).then((res) => { if (isTonights(r)) gacha.got = res.got; renderRecipeRow(); renderDinner(); })
+    .catch((err) => {
+      gacha.got = was; renderRecipeRow(); renderDinner();
+      gCardNote.textContent = err.reason === 'offline' ? 'No signal, so that didn’t tick. Try again in a bit' : 'That didn’t tick. Try again';
+    });
 });
 const renderRecipeRow = () => {
   const r = gShown;
@@ -441,6 +454,10 @@ const renderRecipeRow = () => {
   const n = (gacha.made[r.key] && gacha.made[r.key].n) || 0;
   gMeta.replaceChildren(...[r.time || `${r.mins} min`, r.serves ? `Serves ${r.serves}` : r.custom ? '' : 'Serves 2', n ? (n === 1 ? 'Made together once' : `Made together ${n} times`) : '']
     .filter(Boolean).map((text) => { const el = document.createElement('span'); el.textContent = text; return el; }));
+  // Tonight's: the shared list, as ticked on either phone.
+  if (picked) for (const b of gNeed.querySelectorAll('button[data-i]')) b.setAttribute('aria-pressed', String(gacha.got.includes(Number(b.dataset.i))));
+  const got = picked ? gacha.got.filter((i) => i < r.need.length).length : 0;
+  gNeedN.textContent = got ? `${got} of ${r.need.length} got` : `${r.need.length} things`;
   gBack.textContent = picked ? 'Pick another' : 'Again';
   gGo.textContent = picked ? 'We made it!' : 'Let’s cook this';
 };
@@ -450,7 +467,6 @@ const showRecipe = (r) => {
   gSpin.hidden = true; gCard.hidden = false;
   gName.textContent = r.name;
   gCard.style.setProperty('--cap', capsuleColour(r));
-  gNeedN.textContent = `${r.need.length} things`;
   gNeed.replaceChildren(...r.need.map(needLi));
   gSteps.replaceChildren(...r.steps.map(li));
   gCardNote.textContent = '';
@@ -541,7 +557,9 @@ let dinnerShown = null;
 const renderDinner = () => {
   const pick = tonight(gacha.pick), r = pick && recipeOf(pick.recipe);
   const done = !r && tonight(gacha.done), d = done && recipeOf(done.recipe);
-  const by = r ? (pick.by === me ? 'You picked' : `${esc(pick.by)} picked`) : '';
+  const got = r ? gacha.got.filter((i) => i < r.need.length).length : 0;
+  const by = !r ? '' : got ? `${got === r.need.length ? 'Got everything' : `${got} of ${r.need.length} got`}`
+    : pick.by === me ? 'You picked' : `${esc(pick.by)} picked`;
   const html = !paired() ? '' : r
     ? `<article class="card brief dinner"><button type="button" class="strip" data-dinner="pick">
           <i class="dot cap" style="--cap:${capsuleColour(r)}"></i><span class="title">Let’s cook</span>
@@ -568,6 +586,7 @@ takeGacha = (g) => {
     pick: g.pick && recipeOf(g.pick.recipe) ? g.pick : null,
     done: g.done && recipeOf(g.done.recipe) ? g.done : null,
     made: g.made && typeof g.made === 'object' ? g.made : {},
+    got: Array.isArray(g.got) ? g.got.filter(Number.isInteger) : [],
   };
   const pick = tonight(gacha.pick), picked = pick && recipeOf(pick.recipe);
   if (picked && DISH[picked.look] && activity !== 'cook') dish = picked.look;

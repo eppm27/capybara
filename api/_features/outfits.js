@@ -2,39 +2,51 @@
 import { redis, reply } from '../_lib/core.js';
 
 // What each one can wear from their own wardrobe: one thing on the head, one on the face, one at the
-// neck, and one outfit (pyjamas or wedding clothes).
+// neck, and one outfit (pyjamas, swimwear, a Christmas jumper, a graduation gown or wedding clothes).
 const WARDROBES = {
   Jonny: {
-    head: ['beanie', 'cap', 'bucket', 'chef', 'bandana', 'headphones', 'souwester', 'umbrella', 'earmuffs', 'trapper', 'santa', 'tophat', 'cowboy', 'mortarboard'],
-    face: ['sunglasses', 'specs', 'goggles', 'moustache', 'snorkel'],
-    neck: ['bowtie', 'scarf', 'cape', 'lei', 'swimring'],
-    body: ['pjs', 'tux'],
+    head: ['beanie', 'cap', 'bucket', 'chef', 'headphones', 'souwester', 'umbrella', 'earmuffs', 'santa', 'antlers', 'witch', 'party', 'mortarboard', 'tophat'],
+    face: ['sunglasses', 'specs', 'snorkel', 'goggles', 'sleepmask'],
+    neck: ['bowtie', 'scarf', 'lei', 'swimring', 'lights'],
+    body: ['pjs', 'trunks', 'jumper', 'gradgown', 'tux'],
   },
   Ellis: {
-    head: ['bow', 'flower', 'clips', 'sunhat', 'beret', 'crown', 'catears', 'earmuffs', 'bunny', 'umbrella', 'bobble', 'antlers', 'headscarf', 'tiara'],
-    face: ['hearts', 'specs', 'goggles', 'gum', 'stars'],
-    neck: ['pearls', 'scarf', 'lei', 'swimring', 'ribbon'],
-    body: ['pjs', 'gown'],
+    head: ['bow', 'sunhat', 'beret', 'crown', 'bunny', 'umbrella', 'earmuffs', 'bobble', 'santa', 'antlers', 'witch', 'party', 'mortarboard', 'tiara'],
+    face: ['hearts', 'specs', 'snorkel', 'goggles', 'stars', 'sleepmask'],
+    neck: ['pearls', 'scarf', 'lei', 'swimring', 'lights'],
+    body: ['pjs', 'swimsuit', 'jumper', 'gradgown', 'gown'],
   },
 };
+
+const SLOTS = ['head', 'face', 'neck', 'body'];
+// An outfit nobody's touched for this long is taken off.
+const KEEP_SECONDS = 60 * 60 * 24 * 45;
 
 export const actions = {
   // What your capybara is wearing, which the other phone shows too.
   outfit: async ({ body, who, req, res }) => {
     const wearing = {};
-    for (const slot of ['head', 'face', 'neck', 'body']) {
+    for (const slot of SLOTS) {
       const item = body[slot] == null ? null : body[slot];
       if (item !== null && !WARDROBES[who][slot].includes(item)) return reply(res, 400, { error: 'outfit' });
       wearing[slot] = item;
     }
-    // It lasts until midnight where the wearer is: the phone says when that is, and both phones take
-    // it off then. (An older phone sends the day it was put on instead.)
-    const left = Number.isFinite(body.until) ? body.until - Date.now() : null;
-    if (left !== null && (left <= 0 || left > 26 * 60 * 60 * 1000)) return reply(res, 400, { error: 'outfit' });
-    if (left !== null) wearing.until = Math.round(body.until);
-    else wearing.day = typeof body.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.day) ? body.day : null;
-    const keep = left !== null ? Math.ceil(left / 1000) : 2 * 24 * 60 * 60;
-    await redis(['SET', `outfit:${who}`, JSON.stringify(wearing), 'EX', keep]);
+    // It stays on until it's changed. The phone says when each thing was put on (`on`), and when the
+    // few that tidy themselves away come off (`off`: pyjamas in the morning, the Christmas things
+    // after Christmas), so both phones take them off at the same moment. (Rain and cold things come off
+    // when the weather where the wearer is stops calling for them, which the phones work out.)
+    const now = Date.now();
+    for (const map of ['on', 'off']) {
+      const v = body[map] && typeof body[map] === 'object' ? body[map] : {};
+      const clean = {};
+      for (const slot of SLOTS) {
+        if (v[slot] == null || !wearing[slot]) continue;
+        if (!Number.isFinite(v[slot]) || v[slot] < now - KEEP_SECONDS * 1000 || v[slot] > now + 40 * 864e5) return reply(res, 400, { error: 'outfit' });
+        clean[slot] = Math.round(v[slot]);
+      }
+      wearing[map] = clean;
+    }
+    await redis(['SET', `outfit:${who}`, JSON.stringify(wearing), 'EX', KEEP_SECONDS]);
     return reply(res, 200, { ok: true, ...wearing });
   },
 };

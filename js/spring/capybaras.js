@@ -47,7 +47,7 @@ let tray = 0, trayAt = null;
 // Each is drawn by its entry in DISH, further down.
 const DISHES = ['hotpot', 'ramen', 'dumplings', 'eggs', 'sushi', 'curry', 'friedrice', 'pumpkin', 'quesadilla', 'pizza'];
 // The capsule machine's pick and what's been made together (see the machine, further down).
-let gacha = { pick: null, done: null, made: {} }, takeGacha = () => {};
+let gacha = { pick: null, done: null, made: {}, got: [] }, takeGacha = () => {};
 // Lunch or dinner, what's picked (or what was made) is over at 4am where it was picked.
 const tonight = (o) => (o && (!o.until || o.until > Date.now()) ? o : null);
 const nextFourAm = () => {

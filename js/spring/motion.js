@@ -273,7 +273,6 @@ const update = (t, dt) => {
     goalLight = targetLight();
     checkGoodnight();
     party = celebration();
-    today = dayKey();
     const { days } = timeTogether();
     specialDay = homeNow().getDate() === TOGETHER_DAY.d || (days > 0 && days % 100 === 0);
     nextLightCheck = t + 1;

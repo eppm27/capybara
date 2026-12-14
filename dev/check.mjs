@@ -121,6 +121,12 @@ await check('a link to somewhere private is refused', async () => {
     assert.equal((await call({ action: 'recipeLink', token: E, url })).status, 400, url);
   }
 });
+await check('a link whose name leads somewhere private is refused', async () => {
+  // localtest.me is a public name that points at this computer (127.0.0.1).
+  const r = await call({ action: 'recipeLink', token: E, url: 'http://localtest.me/recipe' });
+  assert.equal(r.status, 422);
+  assert.equal(r.error, 'link');
+});
 await check('a recipe goes in the machine for both', async () => {
   const r = await call({ action: 'recipeAdd', token: E, recipe: { name: 'Garlic noodles', mins: 20, look: 'ramen', tags: ['noodles'], need: ['noodles', 'garlic'], steps: ['Boil.', 'Toss.'] } });
   assert.equal(r.status, 200);
@@ -143,6 +149,83 @@ await check('and taken back out', async () => {
   const inbox = await call({ action: 'inbox', token: J });
   assert.ok(!inbox.gacha.custom.some((x) => x.key === key));
   assert.equal((await call({ action: 'gacha', token: J, recipe: key })).status, 400);
+});
+
+console.log('Wardrobe');
+await check('an outfit stays on, with only some things coming off by themselves', async () => {
+  const now = Date.now();
+  const r = await call({ action: 'outfit', token: E, head: 'bow', body: 'pjs', on: { head: now, body: now }, off: { body: now + 8 * 3600e3, face: now } });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.off, { body: now + 8 * 3600e3 }, 'a time for something not worn is dropped');
+  const seen = (await call({ action: 'inbox', token: J })).outfits.Ellis;
+  assert.equal(seen.head, 'bow');
+  assert.equal(seen.until, undefined);
+  assert.equal((await call({ action: 'outfit', token: E, head: 'bow', off: { head: 'soon' } })).status, 400);
+  assert.equal((await call({ action: 'outfit', token: E, head: 'cap' })).status, 400, 'Jonny’s cap isn’t in Ellis’s wardrobe');
+});
+await check('the new things can be worn, and the old ones are gone', async () => {
+  assert.equal((await call({ action: 'outfit', token: J, head: 'witch', face: 'sleepmask', neck: 'lights', body: 'jumper' })).status, 200);
+  assert.equal((await call({ action: 'outfit', token: E, head: 'santa', face: 'sleepmask', neck: 'lights', body: 'jumper' })).status, 200);
+  assert.equal((await call({ action: 'outfit', token: E, head: 'mortarboard', body: 'gradgown' })).status, 200);
+  assert.equal((await call({ action: 'outfit', token: J, face: 'snorkel', body: 'trunks' })).status, 200);
+  assert.equal((await call({ action: 'outfit', token: E, face: 'snorkel', body: 'swimsuit' })).status, 200);
+  for (const [token, slot, key] of [[J, 'head', 'cowboy'], [J, 'face', 'moustache'], [J, 'neck', 'cape'], [J, 'body', 'swimsuit'], [E, 'face', 'gum'], [E, 'head', 'catears']]) {
+    assert.equal((await call({ action: 'outfit', token, [slot]: key })).status, 400, key);
+  }
+});
+
+console.log('Dinner');
+await check('changing the pick straight after only buzzes once', async () => {
+  const news = async () => (await call({ action: 'ping', token: J })).news;
+  const before = await news();
+  for (const recipe of ['udon', 'curry', 'beefpho']) assert.equal((await call({ action: 'gacha', token: E, recipe, until: Date.now() + 3600e3 })).status, 200);
+  // Each pick tells an open phone to look again; the cool-down key shows only one was a notification.
+  assert.equal(await news() - before, 3);
+  const keys = await (await fetch(`${BASE}/__dev/store`)).json();
+  assert.ok(keys.includes('cool:gacha:Ellis'));
+  assert.equal((await call({ action: 'inbox', token: J })).gacha.pick.recipe, 'beefpho');
+});
+
+await check('tonight’s shopping list is the same on both phones', async () => {
+  const until = Date.now() + 3600e3;
+  await call({ action: 'gacha', token: E, recipe: 'udon', until });
+  assert.equal((await call({ action: 'tick', token: E, recipe: 'udon', i: 2, got: true })).status, 200);
+  assert.deepEqual((await call({ action: 'tick', token: J, recipe: 'udon', i: 0, got: true })).got, [0, 2]);
+  assert.deepEqual((await call({ action: 'inbox', token: E })).gacha.got, [0, 2]);
+  // Not tonight's pick: nothing to tick.
+  assert.equal((await call({ action: 'tick', token: J, recipe: 'curry', i: 1, got: true })).status, 409);
+  // The same one picked again keeps the list; a different one starts afresh.
+  await call({ action: 'gacha', token: J, recipe: 'udon', until });
+  assert.deepEqual((await call({ action: 'inbox', token: E })).gacha.got, [0, 2]);
+  await call({ action: 'gacha', token: J, recipe: 'curry', until });
+  assert.deepEqual((await call({ action: 'inbox', token: E })).gacha.got, []);
+});
+
+console.log('Paper boats');
+const store = async (...commands) => (await (await fetch(`http://127.0.0.1:${Number(process.env.STORE_PORT) || 8781}/pipeline`, {
+  method: 'POST', headers: { Authorization: 'Bearer local' }, body: JSON.stringify(commands) })).json()).map((r) => r.result);
+await check('a boat that’s read puts a heart on the sender’s notepad', async () => {
+  const { id } = await call({ action: 'note', token: J, text: 'hello you' });
+  const before = (await call({ action: 'inbox', token: J })).boatRead?.at || 0;
+  await call({ action: 'read', token: E, id });
+  const r = (await call({ action: 'inbox', token: J })).boatRead;
+  assert.equal(r?.by, 'Ellis');
+  assert.ok(r.at > before);
+  // Only Jonny's notepad: Ellis has had none of hers read.
+  assert.equal((await call({ action: 'inbox', token: E })).boatRead, null);
+});
+await check('a boat left a month unread sinks into the keepsakes', async () => {
+  const old = { id: 'oldboat12345', from: 'Jonny', text: 'did you see this?', at: Date.now() - 31 * 864e5 };
+  await store(['HSET', 'notes:Ellis', old.id, JSON.stringify(old)]);
+  const r = await call({ action: 'inbox', token: E });
+  assert.ok(!r.notes.some((n) => n.id === old.id));
+  // Asked again (as the other phone might at the same moment), it isn't kept twice.
+  await call({ action: 'inbox', token: E });
+  const { keeps } = await call({ action: 'keeps', token: E });
+  const sunk = keeps.filter((k) => k.unread);
+  assert.equal(sunk.length, 1);
+  assert.equal(sunk[0].text, 'did you see this?');
+  assert.equal(sunk[0].sent, old.at);
 });
 
 console.log(failed ? `\n${failed} broke, ${passed} fine` : `\nAll ${passed} fine`);
