@@ -38,13 +38,26 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 setInterval(() => { if (document.visibilityState === 'visible') renderKeepsCard(); }, 60e3);
 const keepDay = (at) => new Date(at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
 const keepMonth = (at) => new Date(at).toLocaleDateString('en-AU', { month: 'long', year: 'numeric' });
+const keepClock = (at) => new Date(at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '').toLowerCase();
+const keepWhen = (at) => new Date(at).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
+// A day's paper boats, as one little chat: yours on the right, theirs on the left, oldest first, the day
+// said once at the top. A busy day shows its last few, with the rest a tap away.
+const BOATS_SHOWN = 3;
+const keepsOpenDays = new Set();
+const boatBubble = (k) => {
+  // One that floated a month without being opened: kept all the same, and opened here.
+  const unread = k.unread ? ` · drifted off unread${Number.isFinite(k.sent) ? `, sent ${keepDay(k.sent)}` : ''}` : '';
+  return `<li class="${k.from === me ? 'mine' : 'theirs'}"><p>${esc(k.text)}</p><span>${keepClock(k.at)}${unread}</span></li>`;
+};
+const boatDay = (day, notes) => {
+  const open = keepsOpenDays.has(day) || notes.length <= BOATS_SHOWN + 1;
+  const shown = open ? notes : notes.slice(0, BOATS_SHOWN), earlier = notes.length - shown.length;
+  return `<li class="k boats"><span class="when">${keepWhen(notes[0].at)} · ${notes.length === 1 ? 'a paper boat' : `${notes.length} paper boats`}</span>`
+    + (earlier ? `<button type="button" class="earlier" data-boat-day="${day}">${earlier} earlier that day</button>` : '')
+    + `<ol class="thread">${[...shown].reverse().map(boatBubble).join('')}</ol></li>`;
+};
 const keepItem = (k) => {
   const day = keepDay(k.at);
-  if (k.kind === 'note') {
-    // One that floated a month without being opened: kept all the same, and opened here.
-    const unread = k.unread ? ` · drifted off unread${Number.isFinite(k.sent) ? `, sent ${keepDay(k.sent)}` : ''}` : '';
-    return `<li class="k note"><p>${esc(k.text)}</p><span>${k.from === me ? `To ${esc(k.to)}` : `From ${esc(k.from)}`} · ${day}${unread}</span></li>`;
-  }
   if (k.kind === 'flowers' && Array.isArray(k.stems) && k.stems.length) {
     const art = bouquetSvg({ stems: k.stems, paper: k.paper, ribbon: k.ribbon, jar: !k.paper });
     const extra = [k.secret ? esc(k.secret) : '', k.tag ? `“${esc(k.tag)}”` : ''].filter(Boolean).join(' · ');
@@ -57,16 +70,43 @@ const keepItem = (k) => {
   }
   return '';
 };
+// Everything, or just the boats, the flowers or the dinners.
+let keepsShow = 'all';
+const KEEPS_NONE = { all: 'Nothing yet. Notes, flowers and dinners land here.', note: 'No paper boats kept yet', flowers: 'No flowers kept yet', dish: 'No dinners made yet' };
 const renderKeeps = () => {
-  if (!keepsHad.length) { keepsList.innerHTML = '<p class="empty">Nothing yet. Notes, flowers and dinners land here.</p>'; return; }
+  for (const b of keepsChips.querySelectorAll('[data-keeps-show]')) b.setAttribute('aria-pressed', String(b.dataset.keepsShow === keepsShow));
+  const list = keepsShow === 'all' ? keepsHad : keepsHad.filter((k) => k.kind === keepsShow);
+  if (!list.length) { keepsList.innerHTML = `<p class="empty">${KEEPS_NONE[keepsShow]}${keepsOlder.hidden ? '' : ' (tap Older for more)'}</p>`; return; }
+  // A day's boats go together, where the newest of them is.
+  const days = new Map();
+  for (const k of list) {
+    if (k.kind !== 'note') continue;
+    const day = dayString(new Date(k.at));
+    if (!days.has(day)) days.set(day, []);
+    days.get(day).push(k);
+  }
   let month = '', html = '';
-  for (const k of keepsHad) {
+  for (const k of list) {
+    const day = k.kind === 'note' && dayString(new Date(k.at));
+    if (day && !days.has(day)) continue;
     const m = keepMonth(k.at);
     if (m !== month) { html += `${month ? '</ol>' : ''}<h3>${m}</h3><ol>`; month = m; }
-    html += keepItem(k);
+    if (day) { html += boatDay(day, days.get(day)); days.delete(day); } else html += keepItem(k);
   }
   keepsList.innerHTML = `${html}</ol>`;
 };
+const keepsChips = document.getElementById('keeps-chips');
+keepsChips.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-keeps-show]');
+  if (!b || b.dataset.keepsShow === keepsShow) return;
+  keepsShow = b.dataset.keepsShow;
+  renderKeeps();
+  keepsList.scrollTop = 0;
+});
+keepsList.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-boat-day]');
+  if (b) { keepsOpenDays.add(b.dataset.boatDay); renderKeeps(); }
+});
 const loadKeeps = async (from = 0) => {
   keepsOlder.disabled = true;
   try {
@@ -100,6 +140,7 @@ const openKeeps = (tab = 'book') => {
   if (!paired()) { openPair(); return; }
   if (keepsDialog.open) { showKeepsTab(tab); return; }
   keepsLoaded = false;
+  keepsShow = 'all'; keepsOpenDays.clear();
   showKeepsTab(tab);
   openPanel(keepsDialog);
 };

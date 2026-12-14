@@ -80,9 +80,19 @@
 #keeps .k .words{display:grid;gap:2px;min-width:0;font-size:12.5px;line-height:1.3;color:var(--soft)}
 #keeps .k b{font:600 15px/1.25 Fredoka,Figtree,sans-serif;color:var(--ink)}
 #keeps .k .extra{color:var(--ink);overflow-wrap:anywhere}
-#keeps .note{display:block;background:light-dark(#fff8ec,#3e3340)}
-#keeps .note p{margin:0 0 6px;font:500 16px/1.4 Fredoka,Figtree,sans-serif;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
-#keeps .note span{font-size:12.5px;color:var(--soft)}
+/* Showing everything, or only one kind. */
+#keeps .chips{display:flex;gap:6px;margin:0 0 2px;overflow-x:auto;scrollbar-width:none}
+#keeps .chips button{flex:none;min-height:30px;padding:0 12px;border-radius:999px;background:none;box-shadow:inset 0 0 0 1.5px var(--line);color:var(--soft);font:600 13px/30px Figtree,sans-serif}
+#keeps .chips [aria-pressed=true]{background:light-dark(#ffe1eb,#5a3a4c);box-shadow:none;color:var(--ink)}
+/* A day's paper boats, as a little chat: theirs on the left, yours on the right in pink. */
+#keeps .boats{display:block;padding:10px 10px 8px;background:light-dark(#fff8ec,#3e3340)}
+#keeps .boats .when{display:block;margin:0 2px 7px;font-size:12.5px;color:var(--soft)}
+#keeps .thread{display:flex;flex-direction:column;gap:5px;margin:0;padding:0;list-style:none}
+#keeps .thread li{align-self:flex-start;max-width:84%;padding:7px 11px 5px;border-radius:16px 16px 16px 5px;background:var(--card)}
+#keeps .thread .mine{align-self:flex-end;border-radius:16px 16px 5px 16px;background:light-dark(#ffe1eb,#5a3a4c)}
+#keeps .thread p{margin:0;font:500 15px/1.35 Fredoka,Figtree,sans-serif;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
+#keeps .thread span{display:block;margin-top:2px;font-size:11px;color:var(--soft);text-align:right}
+#keeps .earlier{display:block;margin:0 auto 6px;min-height:28px;padding:0 12px;border-radius:999px;background:none;box-shadow:none;color:var(--soft);font:600 12.5px/28px Figtree,sans-serif}
 #keeps .flowers .art{flex:none;width:70px;height:62px}
 #keeps .flowers .art svg{display:block;width:100%;height:100%}
 #keeps .dish .dot{flex:none;width:16px;height:16px;margin:0 3px;border-radius:50%;--cap:var(--pink);background:linear-gradient(var(--cap) 50%,color-mix(in srgb,var(--cap) 32%,#fffcf8) 50%);box-shadow:inset 0 0 0 1px rgba(90,70,90,.18)}

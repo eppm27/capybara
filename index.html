@@ -222,6 +222,12 @@
     <button type="button" role="tab" id="keeps-tab-pressed" data-keeps-tab="pressed" aria-controls="pressed" aria-selected="false">Pressed flowers</button>
   </div>
   <section id="keeps-book" role="tabpanel" aria-labelledby="keeps-tab-book">
+    <div class="chips" id="keeps-chips" role="group" aria-label="Show">
+      <button type="button" data-keeps-show="all" aria-pressed="true">Everything</button>
+      <button type="button" data-keeps-show="note" aria-pressed="false">Boats</button>
+      <button type="button" data-keeps-show="flowers" aria-pressed="false">Flowers</button>
+      <button type="button" data-keeps-show="dish" aria-pressed="false">Dinners</button>
+    </div>
     <div class="scroll" id="keeps-list"></div>
     <button type="button" class="later older" id="keeps-older" hidden>Older</button>
   </section>
