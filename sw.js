@@ -1,14 +1,14 @@
 // Brings "thinking of you", paper boats, and what the lucky mandarin picked, from the other phone, even while the
 // app is closed. It also keeps a copy of the spring, so it opens with no signal: the network is tried
 // first, so a new version shows straight away, and the copy is used when there's no answer.
-const CACHE = 'spring-v1';
+const CACHE = 'spring-v2';
 // Everything the page needs, saved on install so it opens with no signal. The css/ and js/ files are
 // the ones index.html loads: a new one goes in both lists.
 const SHELL = [
-  './', 'index.html', 'card.html', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png',
-  'icon-512.png', 'favicon.ico', 'css/base.css', 'css/cards.css', 'css/screen.css', 'css/boxes.css',
+  './', 'index.html', 'card.html', 'manifest.webmanifest', 'images/icon.svg', 'images/icon-180.png',
+  'images/icon-192.png', 'images/icon-512.png', 'images/favicon.ico', 'css/base.css', 'css/cards.css', 'css/screen.css', 'css/boxes.css',
   'js/spring/setup.js', 'js/spring/water.js', 'js/spring/rocks.js', 'js/spring/capybaras.js',
-  'js/spring/corners.js', 'js/spring/mandarins.js', 'js/spring/drawing.js', 'js/spring/dishes.js',
+  'js/spring/corners.js', 'js/spring/mandarins.js', 'js/spring/drawing.js', 'js/spring/outfits.js', 'js/spring/dishes.js',
   'js/spring/motion.js', 'js/spring/screen.js', 'js/app/boxes.js', 'js/features/letter.js', 'js/app/api.js', 'js/app/outbox.js',
   'js/features/moods.js', 'js/features/goodnight.js', 'js/app/sync.js', 'js/features/hearts.js',
   'js/features/lucky.js', 'js/features/notes.js', 'js/features/hello.js', 'js/features/wardrobe.js',
@@ -154,7 +154,7 @@ self.addEventListener('push', (event) => {
     const body = shape.body ? shape.body(message) : undefined;
     const shown = self.registration.showNotification(title, {
       body,
-      icon: 'icon-192.png',
+      icon: 'images/icon-192.png',
       tag: kind,
       renotify: true,
       data: message,

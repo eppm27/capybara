@@ -1,5 +1,8 @@
 {
   "functions": {
     "api/spring.js": { "maxDuration": 30 }
-  }
+  },
+  "rewrites": [
+    { "source": "/favicon.ico", "destination": "/images/favicon.ico" }
+  ]
 }

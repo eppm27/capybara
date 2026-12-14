@@ -194,3 +194,33 @@ flightsBox?.addEventListener('click', (e) => {
   const fc = e.target.closest('[data-fly-card]');
   if (fc) { flyOpen[fc.dataset.flyCard] = !flyOpen[fc.dataset.flyCard]; renderFlights(); }
 });
+
+// ---------- The suitcase on the rocks, which opens the flight box ----------
+// A pastel suitcase with a strap, a handle and a couple of travel stickers; while one of you is
+// flying, its luggage tag in your colour gives a little flutter.
+const drawSuitcase = (t) => {
+  const { x, y } = SUITCASE;
+  const up = ['Jonny', 'Ellis'].find((n) => airborne(n)), tagCol = up ? capyNamed(up)?.tag : null;
+  softShadow(x + 5, y + 9, 30, 24, 0.55);
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(-0.12); ctx.scale(1.3, 1.3);
+  ctx.strokeStyle = '#c98f62'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-6, -14); ctx.quadraticCurveTo(-6, -20, 0, -20); ctx.quadraticCurveTo(6, -20, 6, -14); ctx.stroke();
+  ctx.fillStyle = '#9fd8c4'; rrect(ctx, -18, -14, 36, 27, 6); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.35)'; rrect(ctx, -16, -12, 32, 6, 3); ctx.fill();
+  ctx.fillStyle = '#7cc1aa'; ctx.fillRect(-9, -14, 3.6, 27); ctx.fillRect(5.4, -14, 3.6, 27);
+  ctx.fillStyle = '#ffd84d'; starPath(-13, 6, 4.2); ctx.fill();
+  ctx.fillStyle = '#ff8fb1'; heartPath(ctx, 12.5, 4, 5); ctx.fill();
+  ctx.fillStyle = '#fff'; ellipse(ctx, 0, 2, 3.2, 3.2); ctx.fill();
+  ctx.fillStyle = '#8cc4ee'; ellipse(ctx, 0, 2, 1.7, 1.7); ctx.fill();
+  ctx.fillStyle = '#c98f62'; rrect(ctx, -15, 12, 5, 3.5, 1.5); ctx.fill(); rrect(ctx, 10, 12, 5, 3.5, 1.5); ctx.fill();
+  if (tagCol) {
+    ctx.save(); ctx.translate(6, -16); ctx.rotate(0.5 + Math.sin(t * 3) * 0.18);
+    ctx.strokeStyle = '#c98f62'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 6); ctx.stroke();
+    ctx.fillStyle = tagCol; rrect(ctx, -3.5, 6, 7, 10, 2); ctx.fill();
+    ctx.fillStyle = '#fff'; ellipse(ctx, 0, 8.4, 0.9, 0.9); ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+};

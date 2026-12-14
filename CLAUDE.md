@@ -28,9 +28,13 @@ upright phone a box slides up from the bottom.
 ## Files
 
 - `index.html`: only the page itself (the spring's canvas, the cards' places, the boxes).
+- `card.html`: the folded love card, opened from the letter on the spring.
+- `images/`: the app icons, the favicon and the link preview picture. Nothing else sits at the top
+  level but the pages, `sw.js` (it has to, to look after the whole app), the manifest and the config.
 - `css/`: `base`, `cards`, `screen` (opening, landscape), `boxes`.
 - `js/`, run in the order listed in `index.html`, all at once:
-  - `spring/`: drawing and moving the spring (water, rocks, capybaras, corners, touch, the loop).
+  - `spring/`: drawing and moving the spring (water, rocks, capybaras, corners, what they wear,
+    touch, the loop).
   - `features/`: one file per thing on the spring (moods, notes, lucky, wardrobe, party and so on),
     plus `dinner` (its box) and `weather` (rain and snow on the spring).
   - `cards/`: one file per card (weather, trips, on my way, flights); `start` fills them in.

@@ -243,10 +243,10 @@ const drawGachaBox = (t) => {
     ellipse(c, KNOB.x, KNOB.y, 7.6 + Math.sin(t * 3) * 0.6, 7.6 + Math.sin(t * 3) * 0.6); c.stroke();
   }
   const col = gState.recipe ? capsuleColour(gState.recipe) : CAPSULE_COLOURS[0];
-  const shadow = (x, r) => { c.fillStyle = 'rgba(30,15,30,.22)'; ellipse(c, x, REST.y + REST.r - 0.6, r, r * 0.22); c.fill(); };
+  const shadow = (x, r) => { if (r <= 0) return; c.fillStyle = 'rgba(30,15,30,.22)'; ellipse(c, x, REST.y + REST.r - 0.6, r, r * 0.22); c.fill(); };
   if (ph === 'drop') {
     // Out of the chute, down, and a little roll to the side.
-    const d = Math.min(1, u / gDropFor), b = bounce(d), e = easeOut(d);
+    const d = Math.max(0, Math.min(1, u / gDropFor)), b = bounce(d), e = easeOut(d);
     const x = CHUTE.x + (REST.x - CHUTE.x) * e, y = CHUTE.y + (REST.y - CHUTE.y) * b, r = 3.5 + (REST.r - 3.5) * e;
     shadow(x, r * e);
     capsule(c, x, y, r, col, -0.4 + e * 2.2);
