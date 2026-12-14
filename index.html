@@ -164,7 +164,8 @@
   <div class="field-head"><span id="bloom-day"></span><span id="bloom-note" aria-live="polite"></span></div>
   <div class="meadow">
     <div class="scroll"><div class="track" id="bloom-track"></div></div>
-    <span class="more" aria-hidden="true">Swipe for more</span>
+    <span class="more" id="bloom-more" aria-hidden="true">Swipe for more</span>
+    <p class="empty" id="bloom-empty" hidden>That’s the whole field picked.<br>It grows back at midnight.</p>
   </div>
   <div class="wraps">
     <div class="swatches"><span>Paper</span><div id="bloom-papers"></div></div>
@@ -220,10 +221,12 @@
 
 <script>
 // A quick second tap shouldn't zoom in on Safari, since taps here feed the capybaras. Pinching to zoom
-// still works, for a closer look.
+// still works, for a closer look. Not in the boxes, where quick taps one after another (picking flowers,
+// say) must each count: they keep from zooming with touch-action instead (css/boxes.css).
 {
   let lastTouchEnd = 0;
   document.addEventListener('touchend', (e) => {
+    if (e.target instanceof Element && e.target.closest('dialog')) { lastTouchEnd = 0; return; }
     const now = Date.now();
     if (now - lastTouchEnd < 350) e.preventDefault();
     lastTouchEnd = now;

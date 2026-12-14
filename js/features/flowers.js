@@ -44,6 +44,9 @@ const RIBBONS = { pink: ['Pink', '#f28bb0'], lavender: ['Lavender', '#a68ee6'], 
 const STEMS_MAX = 9;
 // Where each stem goes, in the order they're picked: [lean in degrees, stem length with the flower].
 const STEM_SLOTS = [[0, 152], [-14, 140], [14, 140], [-6, 124], [7, 122], [-25, 128], [25, 128], [-2, 168], [3, 114]];
+// A jar has room for a few more than a bouquet: stems sent back are tucked in at the edges.
+const JAR_MAX = 12;
+STEM_SLOTS.push([-19, 108], [20, 106], [-10, 100]);
 
 // Each flower, drawn flat and pastel like the rest of the spring, in a 60 by 60 box round (0, 0).
 const FLOWER_ART = {
@@ -169,6 +172,12 @@ const bloomTrack = document.getElementById('bloom-track');
 const bloomNote = document.getElementById('bloom-note');
 const bloomTag = document.getElementById('bloom-tag');
 const bloomSend = document.getElementById('bloom-send');
+const bloomEmpty = document.getElementById('bloom-empty');
+const bloomMore = document.getElementById('bloom-more');
+// The hint to swipe goes once the meadow's been swiped.
+bloomTrack.parentElement.addEventListener('scroll', (e) => { bloomMore.classList.toggle('gone', e.currentTarget.scrollLeft > 24); }, { passive: true });
+// Done on the tag just puts the keyboard away.
+bloomTag.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); bloomTag.blur(); } });
 let bloom = { stems: [], paper: 'blush', ribbon: 'pink', popLast: false, meadow: null, bee: true };
 // What's been picked and sent today is gone from the meadow until midnight.
 const pickedToday = () => {
@@ -187,23 +196,25 @@ const renderBloomStage = () => {
   bloomSays.textContent = bouquetSays(bloom.stems);
   bloomSend.disabled = !bloom.stems.length;
 };
+// One flower in the meadow. data-n keeps its place, so one put back goes where it grew.
+const meadowButton = (m, i) => {
+  const name = flowerOf(m.k).name.toLowerCase();
+  return `<button type="button" class="grow${m.size > 40 ? ' front' : ''}" data-spot="${m.id}" data-n="${i}" aria-label="Pick ${m.rare ? 'the rare' : 'a'} ${name}${m.bug ? ', with a ladybird on it' : ''}"`
+    + ` style="left:${m.x - 22}px;top:${m.y - (44 - m.size) / 2}px;height:${150 - m.y + (44 - m.size) / 2}px;--head:${m.size}px;animation-delay:-${((i * 0.37) % 3.2).toFixed(2)}s">`
+    + `<span class="stem"></span><span class="leaf${i % 2 ? ' flip' : ''}"></span>${flowerSvg(m.k, m.size, 'head')}`
+    + (m.bug ? `<svg class="bug" width="15" height="15" viewBox="-10 -10 20 20" aria-hidden="true">${LADYBIRD}</svg>` : '')
+    + (m.rare ? `<svg class="spark" width="14" height="14" viewBox="-10 -10 20 20" aria-hidden="true"><path d="${SPARK}"/></svg>` : '')
+    + '</button>';
+};
+// The whole meadow, drawn once as the box opens. After that a pick or a put-back only touches that one
+// flower, so the rest keep swaying (and the bee keeps flying) without a jump.
 const renderMeadow = () => {
   const gone = new Set([...pickedToday(), ...bloom.stems.map((s) => s.spot)]);
-  const full = bloom.stems.length >= STEMS_MAX;
   let html = '<svg class="hills" width="840" height="166" viewBox="0 0 840 166" aria-hidden="true">'
     + '<path class="far" d="M0 60 Q90 30 190 52 T400 44 T610 50 T840 40 L840 166 L0 166 Z"/>'
     + '<path class="near" d="M0 104 Q120 80 250 98 T520 92 T840 96 L840 166 L0 166 Z"/>'
     + '<g class="cloud"><ellipse cx="120" cy="22" rx="26" ry="9"/><ellipse cx="140" cy="16" rx="16" ry="9"/><ellipse cx="560" cy="18" rx="24" ry="8"/><ellipse cx="578" cy="13" rx="14" ry="8"/></g></svg>';
-  bloom.meadow.spots.forEach((m, i) => {
-    if (gone.has(m.id)) return;
-    const name = flowerOf(m.k).name.toLowerCase();
-    html += `<button type="button" class="grow${m.size > 40 ? ' front' : ''}" data-spot="${m.id}" ${full ? 'disabled ' : ''}aria-label="Pick ${m.rare ? 'the rare' : 'a'} ${name}${m.bug ? ', with a ladybird on it' : ''}"`
-      + ` style="left:${m.x - 22}px;top:${m.y - (44 - m.size) / 2}px;height:${150 - m.y + (44 - m.size) / 2}px;--head:${m.size}px;animation-delay:-${((i * 0.37) % 3.2).toFixed(2)}s">`
-      + `<span class="stem"></span><span class="leaf${i % 2 ? ' flip' : ''}"></span>${flowerSvg(m.k, m.size, 'head')}`
-      + (m.bug ? `<svg class="bug" width="15" height="15" viewBox="-10 -10 20 20" aria-hidden="true">${LADYBIRD}</svg>` : '')
-      + (m.rare ? `<svg class="spark" width="14" height="14" viewBox="-10 -10 20 20" aria-hidden="true"><path d="${SPARK}"/></svg>` : '')
-      + '</button>';
-  });
+  bloom.meadow.spots.forEach((m, i) => { if (!gone.has(m.id)) html += meadowButton(m, i); });
   html += '<svg class="grass" width="840" height="166" viewBox="0 0 840 166" aria-hidden="true"><path d="M0 148 Q200 136 420 146 T840 142 L840 166 L0 166 Z"/>'
     + '<path class="tufts" d="M30 152 l-3 -10 M34 152 l2 -12 M38 152 l5 -9 M150 150 l-4 -9 M154 150 l1 -12 M158 150 l4 -8 M290 152 l-3 -10 M294 152 l2 -11 M298 152 l5 -8 M430 150 l-4 -9 M434 150 l1 -12 M438 150 l4 -9 M590 152 l-3 -10 M594 152 l2 -12 M598 152 l5 -9 M730 150 l-4 -9 M734 150 l1 -12 M738 150 l4 -8"/></svg>';
   if (bloom.bee) {
@@ -212,7 +223,16 @@ const renderMeadow = () => {
       + '<ellipse rx="10" ry="7" fill="#ffd84d" stroke="#e8b52e"/><path d="M-3 -6.5 Q-1 0 -3 6.5 M3 -6.8 Q5 0 3 6.8" stroke="#5e3d2c" stroke-width="2.2" fill="none"/><circle cx="8" cy="-1.5" r="1.3" fill="#3b2a2f"/></svg></button>';
   }
   bloomTrack.innerHTML = html;
+  updateMeadow();
+};
+// What changes as flowers are picked: whether there's room in your hands, and the note over the field.
+const updateMeadow = () => {
+  const full = bloom.stems.length >= STEMS_MAX;
+  const left = bloomTrack.querySelectorAll('.grow:not(.plucked)').length;
+  for (const b of bloomTrack.querySelectorAll('.grow')) b.disabled = full;
   bloomNote.textContent = full ? 'Your hands are full' : bloom.seedNote || 'Grows back at midnight';
+  bloomEmpty.hidden = left > 0;
+  bloomMore.hidden = left === 0;
 };
 const renderSwatches = () => {
   document.getElementById('bloom-papers').innerHTML = Object.entries(WRAPS).map(([key, [name, , front]]) =>
@@ -235,34 +255,48 @@ const openBloom = () => {
   renderBloomStage(); renderMeadow(); renderSwatches();
   openPanel(bloomDialog);
   bloomTrack.parentElement.scrollLeft = 0;
+  bloomMore.classList.remove('gone');
 };
 bloomTrack.addEventListener('click', (e) => {
-  if (e.target.closest('#bloom-bee')) {
-    // The bee leaves a seed: something rare grows in your meadow tomorrow.
+  const bee = e.target.closest('#bloom-bee');
+  if (bee) {
+    // The bee leaves a seed: something rare grows in your meadow tomorrow. Off it buzzes.
     bloom.bee = false;
     bloom.seedNote = 'The bee left you a seed';
     const tomorrow = dayString(dayAfter(new Date(), 1));
     seedDay = tomorrow;
     api('seed', { day: tomorrow }).catch(() => {});
     if (navigator.vibrate) navigator.vibrate(10);
-    renderMeadow();
+    bee.disabled = true;
+    bee.classList.add('caught');
+    setTimeout(() => bee.remove(), reduce ? 0 : 700);
+    updateMeadow();
     return;
   }
   const b = e.target.closest('[data-spot]');
-  if (!b || bloom.stems.length >= STEMS_MAX) return;
+  if (!b || b.classList.contains('plucked') || bloom.stems.length >= STEMS_MAX) return;
   const m = bloom.meadow.spots.find((x) => x.id === b.dataset.spot);
   if (!m) return;
   bloom.stems.push({ k: m.k, spot: m.id, b: m.bug ? 1 : 0 });
   bloom.popLast = true;
   if (navigator.vibrate) navigator.vibrate(8);
-  renderBloomStage(); renderMeadow();
+  // A little tug, and it's out of the ground and into the bouquet.
+  b.classList.add('plucked');
+  setTimeout(() => b.remove(), reduce ? 0 : 320);
+  renderBloomStage(); updateMeadow();
 });
 // A flower tapped in the bouquet goes back where it grew.
 const putBack = (e) => {
   const g = e.target.closest('[data-i]');
   if (!g) return;
-  bloom.stems.splice(Number(g.dataset.i), 1);
-  renderBloomStage(); renderMeadow();
+  const [stem] = bloom.stems.splice(Number(g.dataset.i), 1);
+  const n = bloom.meadow.spots.findIndex((m) => m.id === stem.spot);
+  if (n >= 0 && !bloomTrack.querySelector(`[data-spot="${stem.spot}"]`)) {
+    const after = [...bloomTrack.querySelectorAll('.grow')].find((x) => Number(x.dataset.n) > n) || bloomTrack.querySelector('.grass');
+    after.insertAdjacentHTML('beforebegin', meadowButton(bloom.meadow.spots[n], n));
+    after.previousElementSibling.classList.add('replanted');
+  }
+  renderBloomStage(); updateMeadow();
 };
 bloomArt.addEventListener('click', putBack);
 bloomArt.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); putBack(e); } });
@@ -284,9 +318,7 @@ const sendBouquet = (payload, other, before) => api('bouquet', payload).then((r)
   if (err.reason === 'offline') { queue('bouquet', { ...payload, at: payload.at }); return; }
   // Anything else: their jar goes back to how it was, and the card says so for a moment.
   flowerBouquets[other] = before;
-  flowerNote = 'Those didn\u2019t send. Try again';
-  renderFlowerCard();
-  setTimeout(() => { flowerNote = ''; renderFlowerCard(); }, 6000);
+  sayFlowers('Those didn\u2019t send. Try again', 6000);
 });
 bloomSend.addEventListener('click', () => {
   if (!bloom.stems.length) return;
@@ -301,6 +333,9 @@ bloomSend.addEventListener('click', () => {
   const secret = secretOfStems(payload.stems), before = flowerBouquets[other];
   flowerBouquets[other] = { ...payload, from: me, secret: secret ? secret.name : null, days: 0, fresh: true };
   jarArrives(other);
+  sayFlowers(`On their way to ${other}`, 5000);
+  // The card comes into sight, so the jar's seen landing.
+  flowerCard.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
   if (navigator.vibrate) navigator.vibrate(15);
   sendBouquet(payload, other, before);
 });
@@ -331,7 +366,13 @@ const jarSvg = (b) => {
   return bouquetSvg({ stems: b.stems, paper: b.paper, ribbon: b.ribbon, jar: true, droop, waterLow: droop })
     .replace('viewBox="0 0 354 252" width="354" height="252"', 'viewBox="77 0 200 252" width="200" height="252"');
 };
-let flowerPop = null, flowerShown = null, flowerNote = '';
+let flowerPop = null, flowerShown = null, flowerNote = '', flowerNoteAt = 0;
+// A few words in the card's line for a moment (sent, or not).
+const sayFlowers = (text, ms) => {
+  const at = (flowerNoteAt = Date.now());
+  flowerNote = text; renderFlowerCard();
+  setTimeout(() => { if (flowerNoteAt === at) { flowerNote = ''; renderFlowerCard(); } }, ms);
+};
 const renderFlowerCard = () => {
   const other = me === 'Jonny' ? 'Ellis' : 'Jonny';
   const jars = [me, other].filter((n) => bouquetFresh(flowerBouquets[n]));
@@ -439,7 +480,7 @@ const renderVase = () => {
   }
   const sent = document.getElementById('vase-sent');
   sent.hidden = !(mine && b.sentBack && vaseMode === 'sent');
-  sent.textContent = b.sentBack ? `The ${flowerOf(b.sentBack).name.toLowerCase()} is on its way back to ${b.from}` : '';
+  sent.textContent = b.sentBack ? `The ${flowerOf(b.sentBack).name.toLowerCase()} is on its way back to ${b.from}, into their jar` : '';
   renderFlowerCard();
 };
 const openVase = (name) => {
@@ -467,9 +508,12 @@ document.getElementById('vase-pick-list').addEventListener('click', (e) => {
   const k = btn.dataset.back, i = b.stems.findIndex((s) => s.k === k);
   if (i < 0) return;
   b.stems.splice(i, 1); b.sentBack = k;
-  // It shows in their jar straight away, on this phone too.
-  const other = me === 'Jonny' ? 'Ellis' : 'Jonny';
-  flowerBouquets[other] = { id: noteId(), from: me, at: Date.now(), stems: [{ k }], paper: null, ribbon: b.ribbon, tag: null, secret: null, days: 0, back: true };
+  // It shows in their jar straight away, on this phone too: tucked in with the flowers you gave them, if
+  // they're still in the jar, or on its own.
+  const other = me === 'Jonny' ? 'Ellis' : 'Jonny', theirs = flowerBouquets[other];
+  flowerBouquets[other] = bouquetFresh(theirs) && theirs.stems.length < JAR_MAX
+    ? { ...theirs, stems: [...theirs.stems, { k, back: 1 }] }
+    : { id: noteId(), from: me, at: Date.now(), stems: [{ k }], paper: null, ribbon: b.ribbon, tag: null, secret: null, days: 0, back: true, fresh: true };
   jarArrives(other);
   vaseMode = 'sent';
   renderVase();
@@ -484,7 +528,7 @@ const pressedDialog = document.getElementById('pressed');
 let pressedTab = null;
 const renderPressed = () => {
   const have = new Set(pressedKinds);
-  document.getElementById('pressed-total').textContent = `${FLOWERS.filter((f) => have.has(f.kind)).length} of ${FLOWERS.length} pressed`;
+  document.getElementById('pressed-total').textContent = `Every kind ${me === 'Jonny' ? 'Ellis' : 'Jonny'}’s given you: ${FLOWERS.filter((f) => have.has(f.kind)).length} of ${FLOWERS.length}`;
   document.getElementById('pressed-tabs').innerHTML = FLOWER_GROUPS.map(([key, title]) =>
     `<button type="button" data-tab="${key}" aria-pressed="${key === pressedTab}">${title}</button>`).join('');
   // The page that's open keeps its tab in sight.
@@ -537,8 +581,10 @@ const takeFlowers = (data) => {
     // A jar sent from this phone a moment ago stays until the server has it.
     if (!b && had && had.fresh && Date.now() - had.at < 60e3) continue;
     flowerBouquets[name] = b;
-    if (b && name === me && bouquetFresh(b) && saved.get('flowers.seen') !== b.id) {
-      saved.set('flowers.seen', b.id);
+    // New flowers, or one stem sent back and tucked in with them: either way it pops in.
+    const seen = b && `${b.id}:${b.stems.length}`;
+    if (b && name === me && bouquetFresh(b) && saved.get('flowers.seen') !== seen) {
+      saved.set('flowers.seen', seen);
       jarArrives(name);
       sniffFlowers(name, b, t);
     }
