@@ -1,19 +1,38 @@
 // ---------- Keepsakes ----------
 // The notes you've read, the flowers you've been given and the dinners you made, kept for good. The
-// card is one line; the book opens in a box and is fetched only then.
+// book opens in a box (from the flowers card, or from here) and is fetched only then. The card only
+// shows on a day with a memory: something kept a year ago today, or a month ago today.
 const keepsCard = document.getElementById('keeps-card');
 const keepsDialog = document.getElementById('keeps');
 const keepsList = document.getElementById('keeps-list');
 const keepsOlder = document.getElementById('keeps-older');
-let keepsHad = [], keepsShown = '';
-const renderKeepsCard = () => {
-  const html = paired()
-    ? '<article class="card brief keepsakes"><button type="button" class="strip" aria-label="Keepsakes: open the book">'
-      + '<i class="dot"></i><span class="title">Keepsakes</span><span class="detail">Notes, flowers and dinners</span><span class="side chev" aria-hidden="true">›</span></button></article>'
-    : '';
-  if (html === keepsShown) return;
-  keepsShown = html; keepsCard.innerHTML = html; keepsCard.hidden = !html;
+let keepsHad = [], keepsShown = '', keepsAsking = false;
+let keepsMemo = (() => { try { return JSON.parse(saved.get('keeps.memory')) || null; } catch { return null; } })();
+const memoryLine = (k) => {
+  if (k.kind === 'note') return `<b>“${esc(k.text)}”</b> · ${k.from === me ? `to ${esc(k.to)}` : `from ${esc(k.from)}`}`;
+  if (k.kind === 'flowers') return k.from === me ? `<b>Flowers</b> for ${esc(k.to)}` : `<b>Flowers</b> from ${esc(k.from)}`;
+  if (k.kind === 'dish') return `You made <b>${esc(recipeOf(k.recipe)?.name || k.name || 'dinner')}</b>`;
+  return '';
 };
+const renderKeepsCard = () => {
+  const today = dayString(homeNow());
+  const memo = paired() && keepsMemo && keepsMemo.day === today && keepsMemo.keep ? keepsMemo : null;
+  const line = memo && memoryLine(memo.keep);
+  const html = line
+    ? `<article class="card brief keepsakes"><button type="button" class="strip" aria-label="A ${memo.ago} ago today: open the keepsakes">`
+      + `<i class="dot"></i><span class="title">A ${memo.ago} ago</span><span class="detail">${line}</span><span class="side chev" aria-hidden="true">›</span></button></article>`
+    : '';
+  if (html !== keepsShown) { keepsShown = html; keepsCard.innerHTML = html; keepsCard.hidden = !html; }
+  // Asked once a day.
+  if (paired() && (!keepsMemo || keepsMemo.day !== today) && !keepsAsking) {
+    keepsAsking = true;
+    api('keepsMemory').then((m) => {
+      keepsMemo = { day: m.day, ago: m.ago || null, keep: m.keep || null };
+      saved.set('keeps.memory', JSON.stringify(keepsMemo));
+    }).catch(() => {}).finally(() => { keepsAsking = false; if (keepsMemo && keepsMemo.day === dayString(homeNow())) renderKeepsCard(); });
+  }
+};
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') renderKeepsCard(); });
 const keepDay = (at) => new Date(at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
 const keepMonth = (at) => new Date(at).toLocaleDateString('en-AU', { month: 'long', year: 'numeric' });
 const keepItem = (k) => {

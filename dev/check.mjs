@@ -5,6 +5,7 @@
 //
 // Restart the server before running it again: it counts on an empty store.
 import assert from 'node:assert/strict';
+import { memoryOf } from '../api/_features/keeps.js';
 
 const BASE = `http://127.0.0.1:${Number(process.env.PORT) || 8766}`;
 const PIN = String(process.env.SPRING_PIN || '');
@@ -91,6 +92,18 @@ await check('a dinner made is kept', async () => {
   const { keeps } = await call({ action: 'keeps', token: J });
   assert.equal(keeps[0]?.kind, 'dish');
   assert.equal(keeps[0]?.name, 'Udon in dashi');
+});
+
+await check('a year ago, or a month ago, comes back as a memory', async () => {
+  const at = (s) => new Date(s).getTime();
+  const keeps = [{ kind: 'dish', at: at('2026-11-14T19:00:00+11:00') }, { kind: 'note', text: 'hi', at: at('2026-11-14T08:00:00+11:00') }, { kind: 'flowers', at: at('2025-12-14T12:00:00+11:00') }];
+  assert.equal(memoryOf(keeps, at('2026-12-14T10:00:00+11:00')).keep.kind, 'flowers');
+  assert.equal(memoryOf(keeps.slice(0, 2), at('2026-12-14T10:00:00+11:00')).keep.kind, 'note');
+  assert.equal(memoryOf(keeps, at('2026-12-15T10:00:00+11:00')).keep, null);
+  const r = await call({ action: 'keepsMemory', token: E });
+  assert.equal(r.status, 200);
+  assert.match(r.day, /^\d{4}-\d\d-\d\d$/);
+  assert.equal(r.keep, null);
 });
 
 console.log('Recipes');

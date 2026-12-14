@@ -410,42 +410,69 @@ const sayFlowers = (text, ms) => {
   flowerNote = text; renderFlowerCard();
   setTimeout(() => { if (flowerNoteAt === at) { flowerNote = ''; renderFlowerCard(); } }, ms);
 };
+// One line, tapped open to show the flowers: the ones you were given big, the ones you gave smaller
+// beside them, and under them the way to the pressed ones and the keepsakes. It stays open or shut as
+// you left it, and opens by itself when new flowers arrive.
+let flowersOpen = saved.get('flowers.open') !== '0';
+const setFlowersOpen = (open) => { flowersOpen = open; saved.set('flowers.open', open ? '1' : '0'); renderFlowerCard(); };
 const renderFlowerCard = () => {
   const other = me === 'Jonny' ? 'Ellis' : 'Jonny';
   const got = bouquetFresh(flowerBouquets[me]) ? flowerBouquets[me] : null;
   const gave = bouquetFresh(flowerBouquets[other]) ? flowerBouquets[other] : null;
   let html = '';
   if (paired()) {
-    // One line: the flowers you were given (or, failing that, the ones you gave), opened in their box;
-    // with Pick beside it to send some. With none about, the line itself is for picking.
-    const shown = got ? me : gave ? other : null;
+    const any = !!(got || gave), open = flowersOpen;
+    // Open, the line only says whose they are: the rest is on the sill under it.
     const line = flowerNote ? `<b>${flowerNote}</b>`
+      : got && open ? `<b>From ${esc(got.from)}</b>`
       : got ? `<b>From ${esc(got.from)}</b> · ${keptYet(got) ? keptWords(got) : 'Jar or wrapped?'}`
       : gave ? `Yours for ${esc(other)} · ${keptHow(gave)}`
       : `Pick some for ${other}`;
     const pop = flowerPop && [got?.id, gave?.id].includes(flowerPop) ? ' pop' : '';
-    html = `<article class="card brief flowerbox${pop}">`
-      + `<button type="button" class="strip" ${shown ? `data-jar="${shown}" aria-label="Flowers: look closer"` : `data-flowers="pick" aria-label="Flowers: pick some for ${other}"`}>`
-      + `${FLOWER_ICON}<span class="title">Flowers</span><span class="detail">${line}</span>${shown ? '' : '<span class="side chev" aria-hidden="true">›</span>'}</button>`
-      + (shown ? `<button type="button" class="go" data-flowers="pick" aria-label="Pick some for ${other}">Pick</button>` : '')
-      + '</article>';
+    html = `<article class="card brief flowerbox${open ? ' open' : ''}${pop}"><div class="row">`
+      + `<button type="button" class="strip" data-fold aria-expanded="${open}" aria-label="Flowers: ${open ? 'fold away' : any ? 'see them' : 'more'}">`
+      + `${FLOWER_ICON}<span class="title">Flowers</span><span class="detail">${line}</span><span class="side chev" aria-hidden="true">${open ? '\u2303' : '\u2304'}</span></button>`
+      + `<button type="button" class="go" data-flowers="pick" aria-label="Pick some for ${other}">Pick</button>`
+      + '</div>';
+    if (open && any) {
+      html += '<div class="sill">';
+      if (got) {
+        const who = `From ${esc(got.from)}`;
+        html += `<button type="button" class="jar${inAJar(got) ? '' : ' wrapped'}${flowerPop === got.id ? ' pop' : ''}" data-jar="${me}" aria-label="${who}: look closer">`
+          + `<span class="art">${jarSvg(got)}</span><span class="who">${who}</span>`
+          + (got.secret ? `<span class="secret"><svg width="11" height="11" viewBox="-10 -10 20 20" aria-hidden="true"><path d="${SPARK}"/></svg>${esc(got.secret)}</span>` : '')
+          + (got.tag ? `<span class="tag">“${esc(got.tag)}”</span>` : '')
+          + (keptYet(got) ? `<span class="stays${inAJar(got) && bouquetThirsty(got) ? ' thirsty' : ''}">${keptWords(got)}</span>` : '<span class="ask">Jar or wrapped?</span>')
+          + '</button>';
+      }
+      if (gave) {
+        html += `<button type="button" class="jar${got ? ' small' : ''}${inAJar(gave) ? '' : ' wrapped'}${flowerPop === gave.id ? ' pop' : ''}" data-jar="${other}" aria-label="Yours for ${esc(other)}: look closer">`
+          + `<span class="art">${jarSvg(gave)}</span><span class="who">Yours for ${esc(other)}</span><span class="stays">${keptHow(gave)}</span></button>`;
+      }
+      html += '</div>';
+    }
+    if (open) html += '<div class="more"><button type="button" class="book" data-flowers="keeps">Keepsakes ›</button><button type="button" class="book" data-flowers="book">Pressed ›</button></div>';
+    html += '</article>';
   }
   if (html === flowerShown) return;
   flowerShown = html; flowerCard.innerHTML = html; flowerCard.hidden = !html;
 };
 flowerCard.addEventListener('click', (e) => {
+  if (e.target.closest('[data-fold]')) { setFlowersOpen(!flowersOpen); return; }
   const jar = e.target.closest('[data-jar]');
   if (jar) { openVase(jar.dataset.jar); return; }
   const b = e.target.closest('[data-flowers]');
   if (b && b.dataset.flowers === 'book') openPressed();
+  else if (b && b.dataset.flowers === 'keeps') openKeeps();
   else if (b) openBloom();
 });
 // Midnight takes the jars away, and evening makes them thirsty, with or without any news.
 setInterval(() => { if (document.visibilityState === 'visible') renderFlowerCard(); }, 60e3);
-// A new jar pops in.
+// A new jar pops in, and flowers for you open the card to show them.
 const jarArrives = (name) => {
   const b = flowerBouquets[name];
-  if (b) { flowerPop = b.id; setTimeout(() => { if (flowerPop === b.id) flowerPop = null; }, 1500); }
+  if (b) { flowerPop = b.id; setTimeout(() => { if (flowerPop === b.id) { flowerPop = null; renderFlowerCard(); } }, 1500); }
+  if (b && name === me && !flowersOpen) { setFlowersOpen(true); return; }
   renderFlowerCard();
 };
 
