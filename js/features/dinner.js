@@ -483,16 +483,16 @@ const renderDinner = () => {
   const by = r ? (pick.by === me ? 'You picked' : `${esc(pick.by)} picked`) : '';
   const html = !paired() ? '' : r
     ? `<article class="card brief dinner"><button type="button" class="strip" data-dinner="pick">
-          <i class="dot cap" style="--cap:${capsuleColour(r)}"></i><span class="title">Dinner</span>
+          <i class="dot cap" style="--cap:${capsuleColour(r)}"></i><span class="title">Let’s cook</span>
           <span class="detail"><b>${esc(r.name)}</b> · ${by}</span><span class="side chev" aria-hidden="true">›</span>
         </button></article>`
     : d
     ? `<article class="card brief dinner"><button type="button" class="strip" data-dinner="done">
-          <i class="dot cap" style="--cap:${capsuleColour(d)}"></i><span class="title">Dinner</span>
-          <span class="detail">Made <b>${esc(d.name)}</b> tonight<i class="love" aria-label="with love"></i></span><span class="side chev" aria-hidden="true">›</span>
+          <i class="dot cap" style="--cap:${capsuleColour(d)}"></i><span class="title">Let’s cook</span>
+          <span class="detail">Made <b>${esc(d.name)}</b> today<i class="love" aria-label="with love"></i></span><span class="side chev" aria-hidden="true">›</span>
         </button></article>`
-    : `<article class="card brief dinner"><button type="button" class="strip" data-dinner="in" aria-label="Dinner: what are we having? Open the capsule machine">
-          <i class="dot cap"></i><span class="title">Dinner</span><span class="detail">What are we having?</span>${MINI_MACHINE}
+    : `<article class="card brief dinner"><button type="button" class="strip" data-dinner="in" aria-label="Let’s cook: what are we having? Open the capsule machine">
+          <i class="dot cap"></i><span class="title">Let’s cook</span><span class="detail">What are we having?</span>${MINI_MACHINE}
         </button></article>`;
   if (html === dinnerShown) return;
   dinnerShown = html; dinnerBox.innerHTML = html; dinnerBox.hidden = !html;

@@ -316,10 +316,10 @@ document.getElementById('sendwhat-book').addEventListener('click', () => { sendW
 sendWhatDialog.addEventListener('click', (e) => { if (e.target === sendWhatDialog) sendWhatDialog.close(); });
 
 // ---------- In a jar on the rocks ----------
-// Each one's jar, on the rocks on the right: it's there on the day the flowers came (until midnight
+// Each one's jar, side by side on the rocks along the bottom (where there's the most room): it's there on the day the flowers came (until midnight
 // on the phone looking), and a day more for each day they're watered. Late on their last day they get
 // a little thirsty.
-const JARS = { Jonny: onLayout({ x: 842, y: 214, hit: 44 }), Ellis: onLayout({ x: 878, y: 226, hit: 44 }) };
+const JARS = { Jonny: onLayout({ x: 466, y: 560, hit: 44 }), Ellis: onLayout({ x: 510, y: 566, hit: 44 }) };
 const bouquetUntil = (b) => midnightAfter(b.at) + (b.days || 0) * 864e5;
 const bouquetFresh = (b) => b && Date.now() < bouquetUntil(b);
 const bouquetThirsty = (b) => bouquetUntil(b) - Date.now() < 6 * 36e5;

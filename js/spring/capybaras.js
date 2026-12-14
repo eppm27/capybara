@@ -48,7 +48,7 @@ let tray = 0, trayAt = null;
 const DISHES = ['hotpot', 'ramen', 'dumplings', 'takoyaki', 'eggs', 'sushi', 'curry', 'friedrice', 'pumpkin'];
 // The capsule machine's pick and what's been made together (see the machine, further down).
 let gacha = { pick: null, done: null, made: {} }, takeGacha = () => {};
-// Dinner is for the night: what's picked, or what was made, is over at 4am where it was picked.
+// Lunch or dinner, what's picked (or what was made) is over at 4am where it was picked.
 const tonight = (o) => (o && (!o.until || o.until > Date.now()) ? o : null);
 const nextFourAm = () => {
   const d = new Date();

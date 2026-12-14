@@ -5,7 +5,7 @@ const rim = document.createElement('canvas');
 const TUBE = { x0: -16, y0: 4, x1: 150, y1: 62 };
 const TUBE_ANGLE = Math.atan2(TUBE.y1 - TUBE.y0, TUBE.x1 - TUBE.x0);
 const SPOUT = { x: 178, y: 86 };
-const LANTERNS = [onLayout({ x: 48, y: 180 }), onLayout({ x: 560, y: 566 })];
+const LANTERNS = [onLayout({ x: 48, y: 180 }), onLayout({ x: 664, y: 566 })];
 // The rocks are laid out in three little groups:
 //   along the top, the two of them, near and far: the suitcase for going away, the days-together
 //   sign above the letter, and the paper boats;

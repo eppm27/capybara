@@ -144,7 +144,7 @@ const KINDS = {
   },
   gacha: {
     keep: (d) => ({ from: named(d.from), recipe: short(d.recipe, 30), name: short(d.name, 40), at: d.at }),
-    title: (m) => `${someone(m)} picked dinner 🍳`,
+    title: (m) => `${someone(m)} picked what to cook 🍳`,
     body: (m) => m.name || undefined,
   },
 };
