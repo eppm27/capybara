@@ -89,14 +89,54 @@ const narutomaki = (x, y, r) => {
   for (let a = 0; a < TAU * 1.6; a += 0.3) { const rr = (a / (TAU * 1.6)) * r * 0.72; if (!a) ctx.moveTo(x, y); else ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
   ctx.stroke();
 };
-// A takoyaki ball: golden, with a browned side that rolls round as it's turned.
-const takoyaki = (x, y, r, turn) => {
+// A quesadilla folded in half: a golden half-moon (its fold along the top), with toasty spots and
+// cheese and filling melting out of the fold.
+const quesadilla = (x, y, r) => {
   ctx.save(); ctx.translate(x, y);
-  ctx.fillStyle = '#f2bb6c'; ellipse(ctx, 0, 0, r, r); ctx.fill();
-  ctx.save(); ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.clip();
-  ctx.fillStyle = '#c97d3e'; ellipse(ctx, Math.cos(turn) * r * 0.55, Math.sin(turn) * r * 0.55, r * 0.75, r * 0.7); ctx.fill();
+  ctx.fillStyle = '#ffd35c';
+  for (const k of [-0.7, -0.28, 0.16, 0.6]) { ellipse(ctx, k * r, 0.5, r * 0.17, r * 0.13); ctx.fill(); }
+  ctx.fillStyle = '#e0523f'; ellipse(ctx, -0.48 * r, 0, r * 0.07, r * 0.06); ctx.fill();
+  ctx.fillStyle = '#8a5236'; ellipse(ctx, 0.38 * r, 0, r * 0.08, r * 0.06); ctx.fill();
+  ctx.fillStyle = '#f2cf8c'; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#dca25c';
+  for (const [u, v] of [[-0.45, 0.35], [0.12, 0.55], [0.5, 0.3], [-0.12, 0.22], [0.3, 0.75], [-0.5, 0.68]]) { ellipse(ctx, u * r, v * r, r * 0.08, r * 0.06); ctx.fill(); }
+  ctx.strokeStyle = 'rgba(196,140,80,.6)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(0, 0, r - 0.5, 0.05, Math.PI - 0.05); ctx.stroke();
   ctx.restore();
-  ctx.fillStyle = 'rgba(255,255,255,.45)'; ellipse(ctx, -r * 0.35, -r * 0.4, r * 0.3, r * 0.2); ctx.fill();
+};
+// A wedge of quesadilla, its point at (x, y) and facing `a`, with cheese at its cut side.
+const quesadillaWedge = (x, y, r, a) => {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+  ctx.fillStyle = 'rgba(120,80,40,.15)'; ctx.beginPath(); ctx.moveTo(0.8, 1); ctx.arc(0.8, 1, r, -0.62, 0.62); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#ffd35c'; ellipse(ctx, r * 0.5, -r * 0.33, r * 0.17, r * 0.1, -0.62); ctx.fill();
+  ctx.fillStyle = '#f2cf8c'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, -0.62, 0.62); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#dca25c';
+  for (const [u, v] of [[0.5, 0.08], [0.74, -0.2], [0.8, 0.3], [0.32, -0.08]]) { ellipse(ctx, u * r, v * r, r * 0.07, r * 0.055); ctx.fill(); }
+  ctx.restore();
+};
+// A pizza on a chicken-mince base, from above, round (0, 0): a golden base, tomato, mozzarella that
+// bubbles while it's in the oven (`bubble`, 0 to 1), beef pepperoni and a few basil leaves.
+const PIZZA_CHEESE = [[-0.35, -0.1, 0.3], [0.25, -0.35, 0.28], [0.3, 0.3, 0.3], [-0.2, 0.42, 0.26], [0, 0, 0.3], [-0.5, -0.45, 0.2], [0.56, -0.05, 0.22]];
+const PEPPERONI = [[-0.42, -0.32], [0.33, -0.46], [0.5, 0.2], [-0.1, 0.5], [-0.56, 0.22], [0.1, -0.06]];
+const pizza = (r, t = 0, bubble = 0) => {
+  ctx.fillStyle = '#e6b06a'; ellipse(ctx, 0, 0, r, r); ctx.fill();
+  ctx.strokeStyle = 'rgba(176,112,50,.4)'; ctx.lineWidth = 1; ellipse(ctx, 0, 0, r - 0.8, r - 0.8); ctx.stroke();
+  ctx.fillStyle = '#e2593f'; ellipse(ctx, 0, 0, r * 0.84, r * 0.84); ctx.fill();
+  ctx.fillStyle = '#fff1c2';
+  PIZZA_CHEESE.forEach(([u, v, z], i) => { const k = 1 + bubble * 0.08 * Math.sin(t * 3 + i * 1.7); ellipse(ctx, u * r, v * r, z * r * k, z * r * 0.85 * k); ctx.fill(); });
+  for (const [u, v] of PEPPERONI) {
+    ctx.fillStyle = '#c2412d'; ellipse(ctx, u * r, v * r, r * 0.16, r * 0.16); ctx.fill();
+    ctx.fillStyle = '#9e2f22'; ellipse(ctx, u * r + r * 0.05, v * r + r * 0.04, r * 0.03, r * 0.03); ctx.fill(); ellipse(ctx, u * r - r * 0.05, v * r - r * 0.02, r * 0.025, r * 0.025); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.3)'; ellipse(ctx, u * r - r * 0.05, v * r - r * 0.06, r * 0.05, r * 0.03); ctx.fill();
+  }
+  ctx.fillStyle = '#5fae4f';
+  for (const [u, v, a] of [[0.15, 0.32, 0.6], [-0.3, 0.12, -0.5], [0.42, -0.2, 1.2]]) { ellipse(ctx, u * r, v * r, r * 0.1, r * 0.05, a); ctx.fill(); }
+};
+// A slice of that pizza, its point at (x, y) and facing `a`.
+const pizzaSlice = (x, y, r, a) => {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+  ctx.fillStyle = 'rgba(120,80,40,.15)'; ctx.beginPath(); ctx.moveTo(1, 1); ctx.arc(1, 1, r, -0.55, 0.55); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, -0.55, 0.55); ctx.closePath(); ctx.clip();
+  pizza(r);
   ctx.restore();
 };
 // A slice of maki from above: nori round the outside, rice, and a filling in the middle.
@@ -122,9 +162,12 @@ const LADLE = () => toolAcross(() => {
   ctx.fillStyle = '#e8bb83'; ellipse(ctx, 0, 0, 8, 6.5); ctx.fill();
 });
 const CHOPSTICKS = () => toolAcross(() => chopsticks(0));
-const PICKS = () => toolAcross(() => {
-  ctx.strokeStyle = '#e3c79a'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(-2, -2.5); ctx.lineTo(44, -4); ctx.moveTo(-2, 2.5); ctx.lineTo(44, 4); ctx.stroke();
+const CUTTER = () => toolAcross(() => {
+  ctx.fillStyle = '#d8a46c'; rrect(ctx, 9, -2.5, 40, 5, 2.5); ctx.fill();
+  ctx.fillStyle = '#b9b3c0'; rrect(ctx, 0, -1.5, 11, 3, 1.5); ctx.fill();
+  ctx.fillStyle = '#d6d0de'; ellipse(ctx, 0, 0, 7.5, 7.5); ctx.fill();
+  ctx.strokeStyle = '#9d96a8'; ctx.lineWidth = 1; ellipse(ctx, 0, 0, 7.5, 7.5); ctx.stroke();
+  ctx.fillStyle = '#9d96a8'; ellipse(ctx, 0, 0, 1.6, 1.6); ctx.fill();
 });
 const SPATULA = () => toolAcross(() => {
   ctx.fillStyle = '#d8a46c'; rrect(ctx, 6, -2.5, 46, 5, 2.5); ctx.fill();
@@ -210,40 +253,6 @@ const DISH = {
     side: () => {
       soyDish(-6);
       ctx.save(); ctx.translate(9, 0); ctx.rotate(Math.PI / 2); ctx.scale(0.42, 1); chopsticks(0); ctx.restore();
-    },
-  },
-  takoyaki: {
-    tool: PICKS, every: 2.4,
-    // A dimpled iron pan, each ball turned in its hollow now and then.
-    pot: (t) => {
-      pan('#3d3843', '#4b4553');
-      const f = tossing(t, 0.7), turn = f < 0 ? 0 : Math.sin(f * Math.PI) * 2.4;
-      [[0, 0], [-11, 0], [11, 0], [-5.5, -9.5], [5.5, -9.5], [-5.5, 9.5], [5.5, 9.5]].forEach(([x, y], i) => {
-        ctx.fillStyle = '#2b2731'; ellipse(ctx, x, y, 5.9, 5.9); ctx.fill();
-        takoyaki(x, y, 4.9, 0.9 + i * 0.8 + turn * (i % 2 ? 1 : -1));
-      });
-    },
-    // Topped with sauce, mayonnaise, seaweed flakes and bonito.
-    served: () => {
-      const balls = [[-5, -4.5], [5, -4.5], [-5, 5], [5, 5], [0, 0]];
-      for (const [x, y] of balls) takoyaki(x, y, 4.6, -1);
-      // A glaze of sauce on each ball, then mayonnaise in thin, loose drizzles across them all.
-      ctx.fillStyle = 'rgba(122,64,36,.88)';
-      for (const [x, y] of balls) { ellipse(ctx, x - 0.3, y - 0.5, 3.4, 2.8); ctx.fill(); }
-      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      ctx.strokeStyle = '#fffaf0'; ctx.lineWidth = 0.65;
-      for (const k of [-5, 0, 5]) {
-        ctx.beginPath();
-        for (let x = -8.5; x <= 8.5; x += 0.5) { const y = k - x * 0.3 + Math.sin(x * 1.1 + k) * 1.1; if (x === -8.5) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
-        ctx.stroke();
-      }
-      ctx.fillStyle = '#6fae55'; for (const [x, y] of [[-6, 0], [2, -6], [6, 2], [-2, 6], [0, -1]]) { ellipse(ctx, x, y, 0.8, 0.8); ctx.fill(); }
-      ctx.strokeStyle = '#f0c3a8'; ctx.lineWidth = 1;
-      for (const [x, y] of [[-3, -7], [4, 0], [-6, 4], [3, 7]]) { ctx.beginPath(); ctx.arc(x, y, 1.6, 0.4, 2.6); ctx.stroke(); }
-    },
-    side: () => {
-      ctx.strokeStyle = '#e3c79a'; ctx.lineWidth = 1.4; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(-14, -2); ctx.lineTo(14, -3); ctx.moveTo(-14, 2); ctx.lineTo(14, 3); ctx.stroke();
     },
   },
   eggs: {
@@ -361,6 +370,49 @@ const DISH = {
       ctx.fillStyle = '#fff3a8'; rrect(ctx, -9.5, -3, 7, 6, 1.5); ctx.fill();
       ctx.fillStyle = 'rgba(255,255,255,.6)'; rrect(ctx, -9, -2.6, 6, 1.6, 0.8); ctx.fill();
       spoon(9, true);
+    },
+  },
+  quesadilla: {
+    tool: SPATULA, every: 2.4,
+    // In a pan, flipped over now and then while they cook.
+    pot: (t) => {
+      pan('#3a3540', '#2f2a35');
+      const f = tossing(t, 0.6), flat = f < 0 ? 1 : Math.max(0.12, Math.abs(Math.cos(f * Math.PI)));
+      ctx.save(); ctx.translate(0, 1.5); ctx.scale(1, flat); quesadilla(0, -9.5, 19); ctx.restore();
+    },
+    // Wedges round a little dollop of sour cream, with salsa and avocado.
+    served: () => {
+      for (const a of [-0.3, 1.8, 3.9]) quesadillaWedge(Math.cos(a) * 1.2, Math.sin(a) * 1.2, 13.5, a);
+      ctx.fillStyle = '#fffdf6'; ellipse(ctx, 0, 0, 3.6, 3.2); ctx.fill();
+      ctx.fillStyle = '#e0523f'; for (const [x, y] of [[-1.2, -0.6], [1.4, 0.8]]) { ellipse(ctx, x, y, 0.9, 0.8); ctx.fill(); }
+      ctx.fillStyle = '#9fd36c'; ellipse(ctx, 0.6, -1.4, 1.1, 0.9); ctx.fill();
+    },
+    // Salsa and guacamole, to dip.
+    side: () => {
+      for (const [x, col, dot] of [[-7, '#e0523f', '#ffb3a3'], [7, '#9fd36c', '#e8f6d8']]) {
+        ctx.fillStyle = '#ffffff'; ellipse(ctx, x, 0, 7, 7); ctx.fill();
+        ctx.fillStyle = col; ellipse(ctx, x, 0, 5, 5); ctx.fill();
+        ctx.fillStyle = dot; for (const [dx, dy] of [[-1.6, -1], [1.4, 0.6], [-0.2, 1.8]]) { ellipse(ctx, x + dx, dy, 0.8, 0.7); ctx.fill(); }
+      }
+    },
+  },
+  pizza: {
+    tool: CUTTER,
+    // On a round tray in the oven, the cheese bubbling while they cook.
+    pot: (t, busy) => {
+      pan('#b5aebf', '#cfc8d6');
+      pizza(20, t, busy);
+    },
+    // Three slices, crusts outward.
+    served: () => { for (const a of [-1.2, 0.9, 3.0]) pizzaSlice(Math.cos(a) * 1.2, Math.sin(a) * 1.2, 14, a); },
+    // A folded napkin and a little dish of chilli flakes.
+    side: () => {
+      ctx.save(); ctx.translate(-7, 0); ctx.rotate(0.2);
+      ctx.fillStyle = '#ffc8d8'; rrect(ctx, -6, -6, 12, 12, 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-6, 6); ctx.lineTo(6, -6); ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = '#ffffff'; ellipse(ctx, 8, 0, 5.4, 5.4); ctx.fill();
+      ctx.fillStyle = '#d9472f'; for (const [x, y] of [[6.5, -1.5], [9.5, -0.5], [7.5, 1.8], [9.8, 2], [8, -2.6], [6.2, 1]]) { ellipse(ctx, x, y, 0.7, 0.5); ctx.fill(); }
     },
   },
 };

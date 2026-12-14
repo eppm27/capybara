@@ -37,11 +37,6 @@ const RECIPES = [
     steps: ['Simmer the stock with the ginger and soy sauce for 5 minutes.', 'Add the dumplings and cook them as the packet says, usually about 6 minutes.', 'Add the bok choy for the last minute.', 'Into bowls, with sesame oil, chilli oil and spring onion on top.'],
   },
   {
-    key: 'takoyaki', name: 'Takoyaki', look: 'takoyaki', mins: 40, tags: ['bites'],
-    need: ['A takoyaki pan', '1 cup plain flour', '2 eggs', '1½ cups dashi', '100 g cooked octopus (or prawns), in small pieces', '2 spring onions, chopped', 'Pickled ginger, chopped', 'Takoyaki sauce, Kewpie mayo, bonito flakes and aonori, to top'],
-    steps: ['Whisk the flour, eggs and dashi into a thin batter.', 'Heat the pan, oil every hole well, and fill them right to the top.', 'Drop a piece of octopus, some spring onion and ginger into each.', 'After about 2 minutes, turn each ball with a skewer, tucking the edges in. Keep turning until they’re round and golden.', 'Top with sauce, mayo, bonito flakes and aonori.'],
-  },
-  {
     key: 'onseneggs', name: 'Onsen eggs on rice', look: 'eggs', mins: 20, tags: ['rice'],
     need: ['2 eggs, at room temperature', '2 bowls of hot rice', '2 tbsp soy sauce', '1 tbsp mirin', '2 tbsp water or dashi', 'Spring onion and furikake, to top'],
     steps: ['Boil 1 litre of water, take it off the heat and add 200 ml cold water.', 'Lower the eggs in, put a lid on and leave them for 13 minutes.', 'Warm the soy sauce, mirin and water together.', 'Crack an egg over each bowl of rice, spoon the sauce over and top with spring onion and furikake.'],
@@ -85,6 +80,16 @@ const RECIPES = [
     key: 'pumpkinsoup', name: 'Pumpkin soup', look: 'pumpkin', mins: 40, tags: ['soup'],
     need: ['½ butternut pumpkin, peeled and cubed', '1 onion, chopped', '1 clove garlic', '1 tbsp butter', '3 cups chicken or vegetable stock', '½ cup coconut milk or cream', 'Salt and pepper', 'Crusty bread, to serve'],
     steps: ['Soften the onion and garlic in the butter for 5 minutes.', 'Add the pumpkin and stock and simmer for 20 minutes, until it’s soft.', 'Blend it smooth, stir in the coconut milk, and season.', 'Into bowls with a swirl of coconut milk, and bread for dipping.'],
+  },
+  {
+    key: 'quesadilla', name: 'Kangaroo quesadillas', look: 'quesadilla', mins: 25, tags: [],
+    need: ['400 g kangaroo mince', '1 onion, diced', '1 red capsicum, diced', '1 tsp ground cumin', '1 tsp smoked paprika', '½ tsp chilli flakes, if you like', '1 tin black beans, drained', '4 large tortillas', '1½ cups grated cheese', 'Sour cream, salsa and avocado, to serve'],
+    steps: ['Fry the onion and capsicum in a little oil for 3 minutes.', 'Add the mince and break it up as it browns, about 5 minutes. Kangaroo is very lean, so don’t cook it longer or it dries out.', 'Stir in the cumin, paprika, chilli, beans and a splash of water, season with salt, and cook 2 minutes more.', 'Lay a tortilla in a dry pan. Cheese on one half, then the filling, then a little more cheese, and fold it over.', 'Cook 2 to 3 minutes a side, until it’s golden and the cheese has melted.', 'Cut into wedges and eat with sour cream, salsa and avocado.'],
+  },
+  {
+    key: 'chickenpizza', name: 'Chicken-crust pepperoni pizza', look: 'pizza', mins: 45, tags: [],
+    need: ['500 g chicken mince', '1 egg', '½ cup grated parmesan', '1 tsp dried oregano', '½ tsp garlic powder', 'Salt and pepper', '⅓ cup pizza sauce', '1 cup grated mozzarella', '60 g beef pepperoni, sliced', 'Basil or chilli flakes, to top'],
+    steps: ['Heat the oven to 220°C and line a tray with baking paper.', 'Mix the mince, egg, parmesan, oregano, garlic powder, salt and pepper.', 'Press it out thin and even on the tray, about 5 mm thick. Wet hands help.', 'Bake the base for 15 to 20 minutes, until it’s golden and firm, and pour off any juices.', 'Spread on the sauce, then the mozzarella and pepperoni, and bake 8 to 10 minutes more, until it bubbles.', 'Let it sit 2 minutes, then slice, and top with basil or chilli flakes.'],
   },
 ];
 const recipeOf = (key) => RECIPES.find((r) => r.key === key) || null;
@@ -177,7 +182,8 @@ const inMachine = () => RECIPES.filter((r) => !r.tags.some((tag) => gOut.has(tag
 const gTurnFor = 1.1, gBackFor = 0.35, gDropFor = 0.75, gOpenFor = 0.55;
 const gState = { phase: 'rest', start: 0, recipe: null, last: null, wind: 0, from: 0 };
 let gLoop = 0, gShown = null;
-const madeCount = () => Object.values(gacha.made).filter((m) => m && m.n > 0).length;
+// Only recipes still in the machine count (one taken out stays in the store, but not here).
+const madeCount = () => Object.entries(gacha.made).filter(([k, m]) => m && m.n > 0 && recipeOf(k)).length;
 const gCount = () => {
   const n = inMachine().length, made = madeCount();
   const busy = gState.phase !== 'rest';

@@ -8,9 +8,10 @@ import { notify } from '../_lib/push.js';
 // tells the other phone, so its notification always has the latest one.
 const RECIPES = {
   hotpot: 'Easy hotpot', kimchistew: 'Kimchi stew', misoramen: 'Miso ramen', udon: 'Udon in dashi',
-  dumplings: 'Pan-fried dumplings', dumplingsoup: 'Dumpling soup', takoyaki: 'Takoyaki', onseneggs: 'Onsen eggs on rice',
+  dumplings: 'Pan-fried dumplings', dumplingsoup: 'Dumpling soup', onseneggs: 'Onsen eggs on rice',
   soyeggs: 'Soy-marinated eggs', handrolls: 'Hand rolls', curry: 'Japanese curry', katsucurry: 'Katsu curry',
   friedrice: 'Egg fried rice', kimchirice: 'Kimchi fried rice', misopumpkin: 'Miso butter pumpkin', pumpkinsoup: 'Pumpkin soup',
+  quesadilla: 'Kangaroo quesadillas', chickenpizza: 'Chicken-crust pepperoni pizza',
 };
 const DINNER_MAX_MS = 26 * 60 * 60 * 1000;
 const DINNER_SECONDS = 60 * 60 * 12;

@@ -45,7 +45,7 @@ const PIXEL_COLOURS = ['#ffcf6e', '#7fd3b8', '#ff8fae', '#8fbaff', '#c9b6ff'];
 let tray = 0, trayAt = null;
 // What they cook together: a different dish each time, in this order, remembered on this phone.
 // Each is drawn by its entry in DISH, further down.
-const DISHES = ['hotpot', 'ramen', 'dumplings', 'takoyaki', 'eggs', 'sushi', 'curry', 'friedrice', 'pumpkin'];
+const DISHES = ['hotpot', 'ramen', 'dumplings', 'eggs', 'sushi', 'curry', 'friedrice', 'pumpkin', 'quesadilla', 'pizza'];
 // The capsule machine's pick and what's been made together (see the machine, further down).
 let gacha = { pick: null, done: null, made: {} }, takeGacha = () => {};
 // Lunch or dinner, what's picked (or what was made) is over at 4am where it was picked.
