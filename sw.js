@@ -90,6 +90,21 @@ const flightClock = (ms) => {
 
 // Every kind of notification the server sends, one entry each: which parts of the message are kept
 // (only what's expected, cut to size), and the title and line shown. To add a kind, add an entry.
+// Each flower's name and what it says (as in js/features/flowers.js), for a stem sent back.
+const FLOWER_WORDS = {
+  daisy: ['Daisy', 'you make me smile'], tulip: ['Tulip', 'I’m yours'], rose: ['Rose', 'I love you'],
+  babys: ['Baby’s breath', 'always'], carnation: ['Carnation', 'you’re lovely'],
+  forgetmenot: ['Forget-me-not', 'don’t forget me'], sunflower: ['Sunflower', 'you’re my sunshine'],
+  frangipani: ['Frangipani', 'summer with you'], cosmos: ['Cosmos', 'you calm me'],
+  lavender: ['Lavender', 'thinking of you'], hibiscus: ['Hibiscus', 'you’re gorgeous'],
+  zinnia: ['Zinnia', 'missing you'], chrysanthemum: ['Chrysanthemum', 'you make me laugh'],
+  dahlia: ['Dahlia', 'forever yours'], aster: ['Aster', 'my favourite'],
+  marigold: ['Marigold', 'warm thoughts'], camellia: ['Camellia', 'longing for you'],
+  wattle: ['Wattle', 'home is you'], pansy: ['Pansy', 'you’re on my mind'], snowdrop: ['Snowdrop', 'hope'],
+  jacaranda: ['Jacaranda', 'new beginnings'], cherry: ['Cherry blossom', 'this moment with you'],
+  peony: ['Peony', 'happy together'], sweetpea: ['Sweet pea', 'thank you'],
+  waratah: ['Waratah', 'brave heart'], clover: ['Four-leaf clover', 'lucky me'],
+};
 const KINDS = {
   love: {
     keep: (d) => ({ from: named(d.from), at: d.at }),
@@ -136,11 +151,13 @@ const KINDS = {
   flowers: {
     keep: (d) => ({ from: named(d.from), secret: short(d.secret, 30), tag: short(d.tag, 60), at: d.at }),
     title: (m) => `${someone(m)} picked you flowers 💐`,
-    body: (m) => [m.secret && `A ${m.secret} bouquet`, m.tag].filter(Boolean).join(' · ') || 'They’re in a jar for you',
+    body: (m) => [m.secret && `A ${m.secret} bouquet`, m.tag].filter(Boolean).join(' · ') || 'Come see them',
   },
+  // Which one came back, and what it says.
   flowerback: {
-    keep: (d) => ({ from: named(d.from), at: d.at }),
+    keep: (d) => ({ from: named(d.from), at: d.at, k: FLOWER_WORDS[d.k] ? d.k : null }),
     title: (m) => `${someone(m)} sent you a flower back 🌸`,
+    body: (m) => (m.k ? FLOWER_WORDS[m.k].join(' · ') : 'Come see it'),
   },
   gacha: {
     keep: (d) => ({ from: named(d.from), recipe: short(d.recipe, 30), name: short(d.name, 40), at: d.at }),
