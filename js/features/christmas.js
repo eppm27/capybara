@@ -1,6 +1,6 @@
-// ---------- Christmas: a tree on the rocks, Christmas hats, and a present on Christmas Day ----------
-// From the 12th of December to Boxing Day (days at home, in Sydney), a little tree twinkles on the
-// rocks, and whoever has nothing on their head wears a Christmas hat. On Christmas Day a present
+// ---------- Christmas: a tree on its own snowy island, Christmas hats, and a present on Christmas Day ----------
+// From the 12th of December to Boxing Day (days at home, in Sydney), a little tree twinkles on its island in the
+// water, and whoever has nothing on their head wears a Christmas hat. On Christmas Day a present
 // floats on a lily pad: the first one to tap it unwraps it for both of you, and then it snows on the
 // spring for the rest of the day (unless it's really raining). It all goes away by itself after
 // Boxing Day. ?day=12-25 previews a date.

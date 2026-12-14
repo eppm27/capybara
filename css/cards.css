@@ -208,6 +208,21 @@
 .flowerbox .sill.empty .words{display:flex;flex-direction:column;gap:2px;min-width:0;text-align:left}
 .flowerbox .sill.empty b{font:600 14px/1.25 Fredoka,Figtree,sans-serif;color:var(--ink)}
 .flowerbox .sill.empty .words span{font:500 12.5px/1.3 Figtree,sans-serif;color:var(--soft)}
+/* Folded: a peek at the jar (or, with nothing in it, at today's meadow) under the line. */
+.flowerbox .sill.peek{justify-content:flex-start;align-items:center;gap:10px;width:calc(100% - 6px);min-height:0;padding:6px 10px 6px 8px;box-shadow:none;color:var(--ink);text-align:left}
+.flowerbox .peek .look{display:flex;align-items:center;gap:12px;flex:1;min-width:0;min-height:0;padding:0;border-radius:12px;background:none;box-shadow:none;color:var(--ink);text-align:left}
+.flowerbox .peek .art{flex:none;width:50px;height:63px}
+.flowerbox .peek .art svg{display:block;width:100%;height:100%}
+.flowerbox .peek .words{display:flex;flex-direction:column;gap:2px;min-width:0}
+.flowerbox .peek b{font:600 14px/1.25 Fredoka,Figtree,sans-serif;color:var(--ink);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.flowerbox .peek .words span{font:500 12.5px/1.3 Figtree,sans-serif;color:var(--soft)}
+.flowerbox .peek .words .thirsty{color:light-dark(#b0607e,#ffb3cc)}
+.flowerbox .peek .water{flex:none;min-height:34px;padding:0 13px;border-radius:999px;background:light-dark(#dff0fa,#2f4656);box-shadow:none;color:light-dark(#2d6a8e,#c4e6f8);font:600 13px/34px Figtree,sans-serif}
+.flowerbox .peek.meadow{padding:10px 14px 10px 10px}
+.flowerbox .peek .bunch{flex:none;display:flex;align-items:flex-end}
+.flowerbox .peek .bunch svg{display:block;width:30px;height:30px;margin-right:-7px}
+.flowerbox .peek .bunch svg:nth-child(2){transform:translateY(-6px)}
+.flowerbox .peek .bunch svg:last-child{margin-right:0}
 .flowerbox .jar{display:flex;flex-direction:column;align-items:center;gap:2px;flex:0 1 200px;min-width:0;min-height:0;padding:0;border-radius:14px;background:none;box-shadow:none;color:var(--ink);text-align:center}
 .flowerbox .jar .art{display:block;width:150px;max-width:100%;aspect-ratio:200 / 252}
 .flowerbox .jar .art svg{display:block;width:100%;height:100%}

@@ -424,6 +424,30 @@ const EMPTY_JAR = '<svg viewBox="0 0 40 48" aria-hidden="true"><ellipse cx="20" 
   + '<path d="M6 31h28v6c0 4-2.5 6-6.5 6h-15C8.5 43 6 41 6 37z" fill="rgba(150,205,230,.45)"/>'
   + '<rect x="10" y="3" width="20" height="5" rx="2.5" fill="#f7c9d8"/><path d="M9 19c0-3 1-5 3-6.5" stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none"/></svg>';
 let flowerPop = null, flowerShown = null, flowerNote = '', flowerNoteAt = 0;
+// Flowers by the bunch, for "… are out today".
+const MANY = { daisy: 'daisies', pansy: 'pansies', peony: 'peonies', babys: 'baby’s breath', lavender: 'lavender', cosmos: 'cosmos',
+  hibiscus: 'hibiscus', jacaranda: 'jacaranda', wattle: 'wattle', cherry: 'cherry blossom', clover: 'four-leaf clovers', forgetmenot: 'forget-me-nots', sweetpea: 'sweet peas' };
+const manyOf = (k) => MANY[k] || `${flowerOf(k).name.toLowerCase()}s`;
+const listOf = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+// What's out in today's meadow (the same field the picking box grows): the three most plentiful kinds
+// still there, and a word on a rare one.
+const meadowToday = () => {
+  const today = homeNow(), seeded = seedDay === dayString(today);
+  const field = meadowFor(today, seeded), gone = new Set(pickedToday());
+  const left = field.spots.filter((m) => !gone.has(m.id));
+  if (!left.length) return null;
+  const count = {};
+  for (const m of left) if (!m.rare) count[m.k] = (count[m.k] || 0) + 1;
+  const kinds = Object.keys(count).sort((a, b) => count[b] - count[a]).slice(0, 3);
+  const rare = left.find((m) => m.rare);
+  const words = listOf(kinds.map(manyOf));
+  return {
+    kinds: rare ? [...kinds.slice(0, 2), rare.k] : kinds,
+    line: `${words.charAt(0).toUpperCase()}${words.slice(1)} are out today`,
+    more: rare ? (seeded ? `A ${flowerOf(rare.k).name.toLowerCase()} is growing for you today 🌱` : `A rare ${flowerOf(rare.k).name.toLowerCase()} is out too ✨`)
+      : `${today.toLocaleDateString('en-AU', { weekday: 'long' })}’s field · ${field.season}`,
+  };
+};
 // A few words in the card's line for a moment (sent, or not).
 const sayFlowers = (text, ms) => {
   const at = (flowerNoteAt = Date.now());
@@ -442,11 +466,10 @@ const renderFlowerCard = () => {
   let html = '';
   if (paired()) {
     const any = !!(got || gave), open = flowersOpen;
-    // Open, the line only says whose they are: the rest is on the sill under it.
+    // The line only says whose they are: the rest is on the sill under it, open or folded.
     const line = flowerNote ? `<b>${flowerNote}</b>`
-      : got && open ? `<b>From ${esc(got.from)}</b>`
-      : got ? `<b>From ${esc(got.from)}</b> · ${keptYet(got) ? keptWords(got) : 'Jar or wrapped?'}`
-      : gave ? `Yours for ${esc(other)} · ${keptHow(gave)}`
+      : got ? `<b>From ${esc(got.from)}</b>`
+      : gave ? `Yours for ${esc(other)}`
       : `Pick some for ${other}`;
     const pop = flowerPop && [got?.id, gave?.id].includes(flowerPop) ? ' pop' : '';
     const turn = `<span class="turn ${open ? 'up' : 'down'}" aria-hidden="true">›</span>`;
@@ -475,6 +498,25 @@ const renderFlowerCard = () => {
           + `<span class="art">${jarSvg(gave)}</span><span class="who">Yours for ${esc(other)}</span><span class="stays">${keptHow(gave)}</span></button>`;
       }
       html += '</div>';
+    } else if (any) {
+      // Folded, a peek at the jar: the flowers small, their message, how long they'll last, and
+      // a Water button right there once they're thirsty.
+      const b = got || gave, mine = !!got;
+      const said = b.tag ? `“${esc(b.tag)}”` : esc(bouquetSays(b.stems));
+      const stays = !mine ? keptHow(b) : keptYet(b) ? keptWords(b) : 'Jar or wrapped?';
+      const thirsty = mine && inAJar(b) && bouquetThirsty(b);
+      html += `<div class="sill peek"><button type="button" class="look" data-jar="${mine ? me : other}" aria-label="${mine ? `From ${esc(b.from)}` : `Yours for ${esc(other)}`}: look closer">`
+        + `<span class="art">${jarSvg(b)}</span><span class="words"><b>${said}</b><span class="${thirsty ? 'thirsty' : ''}">${stays}</span></span></button>`
+        + (thirsty && canWater(b) ? '<button type="button" class="water" data-water>Water <span aria-hidden="true">💧</span></button>' : '')
+        + '</div>';
+    } else if (!open) {
+      // Folded, with nothing in the jar yet: what's out in today's meadow, to pick from.
+      const out = meadowToday();
+      if (out) {
+        html += `<button type="button" class="sill peek meadow" data-flowers="pick" aria-label="${esc(out.line)}. Pick some for ${other}">`
+          + `<span class="bunch">${out.kinds.map((k) => flowerSvg(k, 30)).join('')}</span>`
+          + `<span class="words"><b>${esc(out.line)}</b><span>${esc(out.more)}</span></span></button>`;
+      }
     } else if (open) {
       // Nothing picked yet today: the empty jar waiting on the sill, so the open card isn't bare.
       html += `<button type="button" class="sill empty" data-flowers="pick" aria-label="The jar's empty today. Pick some for ${other}"><span class="art">${EMPTY_JAR}</span><span class="words"><b>The jar's empty today</b>`
@@ -489,6 +531,7 @@ const renderFlowerCard = () => {
 };
 flowerCard.addEventListener('click', (e) => {
   if (e.target.closest('[data-fold]')) { setFlowersOpen(!flowersOpen); return; }
+  if (e.target.closest('[data-water]')) { if (waterFlowers()) sayFlowers('Watered. They’ll last another day 💧', 4000); return; }
   const jar = e.target.closest('[data-jar]');
   if (jar) { openVase(jar.dataset.jar); return; }
   const b = e.target.closest('[data-flowers]');
@@ -579,16 +622,24 @@ const openVase = (name) => {
   renderVase();
   openPanel(vaseDialog);
 };
-document.getElementById('vase-water').addEventListener('click', () => {
+// Watering the flowers in your jar keeps them another day: once a day, three times at most.
+const canWater = (b) => b.watered !== dayString(new Date()) && (b.days || 0) < 3;
+const waterFlowers = () => {
   const b = flowerBouquets[me];
-  if (!b) return;
+  if (!b || !inAJar(b) || !canWater(b)) return false;
   const day = dayString(new Date());
   b.watered = day; b.days = Math.min(3, (b.days || 0) + 1);
+  if (navigator.vibrate) navigator.vibrate(10);
+  renderFlowerCard();
+  // With no signal, it waits on this phone and goes once there is (see js/app/outbox.js).
+  api('water', { day }).then((r) => { b.days = r.days; renderFlowerCard(); if (vaseDialog.open) renderVase(); })
+    .catch((err) => { if (err.reason === 'offline') queue('water', { day, at: Date.now() }); });
+  return true;
+};
+document.getElementById('vase-water').addEventListener('click', () => {
+  if (!waterFlowers()) return;
   renderVase();
   vaseArt.insertAdjacentHTML('beforeend', '<span class="drop"></span><span class="drop"></span><span class="drop"></span>');
-  if (navigator.vibrate) navigator.vibrate(10);
-  // With no signal, it waits on this phone and goes once there is (see js/app/outbox.js).
-  api('water', { day }).then((r) => { b.days = r.days; renderVase(); }).catch((err) => { if (err.reason === 'offline') queue('water', { day, at: Date.now() }); });
 });
 // Into a jar, or kept wrapped. Wrapped ones can still go into a jar later.
 const keepFlowers = (how) => {
