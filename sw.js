@@ -136,7 +136,7 @@ const KINDS = {
   flowers: {
     keep: (d) => ({ from: named(d.from), secret: short(d.secret, 30), tag: short(d.tag, 60), at: d.at }),
     title: (m) => `${someone(m)} picked you flowers 💐`,
-    body: (m) => [m.secret && `A ${m.secret} bouquet`, m.tag].filter(Boolean).join(' · ') || 'They’re in a jar on the rocks',
+    body: (m) => [m.secret && `A ${m.secret} bouquet`, m.tag].filter(Boolean).join(' · ') || 'They’re in a jar for you',
   },
   flowerback: {
     keep: (d) => ({ from: named(d.from), at: d.at }),

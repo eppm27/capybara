@@ -1,8 +1,9 @@
 // ---------- Flowers ----------
-// Tap the notepad and choose Flowers: a meadow grows there each day, a little different every day and
-// season. Pick up to nine, wrap them, add a tag, and they go to the other one, where they wait in a jar
-// on the rocks until midnight (or longer, if they're watered). Each flower given is pressed into their
-// book, some mixes are secret bouquets with names of their own, and one stem can be sent back.
+// The Flowers card under the spring: a meadow grows each day, the same on both phones and a little
+// different every day and season. Pick up to nine, wrap them, add a tag, and they go to the other one,
+// where they wait in a jar on the card until midnight (the next night, if they came in the evening, and
+// longer if they're watered). Each flower given is pressed into their book, some mixes are secret
+// bouquets with names of their own, and one stem can be sent back, into the giver's jar.
 
 // Every flower there is: when it grows (any time, its own season, or now and then), and what it says.
 const FLOWERS = [
@@ -31,10 +32,13 @@ const FLOWER_SECRETS = [
   { name: 'Lavender fields', needs: { lavender: 3 }, hint: 'lots of one purple flower' },
   { name: 'Daydream', needs: { cosmos: 1, lavender: 1, babys: 1 }, hint: 'soft and dreamy' },
 ];
+// A mix that makes more than one secret bouquet counts as one not found yet, if there is one (the
+// server picks the same way).
 const secretOfStems = (stems) => {
   const n = {};
   for (const s of stems) n[s.k] = (n[s.k] || 0) + 1;
-  return FLOWER_SECRETS.find((x) => Object.entries(x.needs).every(([k, c]) => (n[k] || 0) >= c)) || null;
+  const hits = FLOWER_SECRETS.filter((x) => Object.entries(x.needs).every(([k, c]) => (n[k] || 0) >= c));
+  return hits.find((x) => !foundSecrets.includes(x.name)) || hits[0] || null;
 };
 const WRAPS = {
   kraft: ['Kraft', '#ecd2ae', '#ddb98b'], blush: ['Blush', '#ffd9e4', '#ffc0d3'], lilac: ['Lilac', '#e6dafd', '#d4c2fa'],
@@ -180,9 +184,13 @@ bloomTrack.parentElement.addEventListener('scroll', (e) => { bloomMore.classList
 bloomTag.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); bloomTag.blur(); } });
 let bloom = { stems: [], paper: 'blush', ribbon: 'pink', popLast: false, meadow: null, bee: true };
 // What's been picked and sent today is gone from the meadow until midnight.
-const pickedToday = () => {
+// What's been picked from today's meadow and sent: by this phone (kept here, for before the server's
+// heard) and by either of you (from the server). Each spot's name starts with its day.
+let fieldPicks = [];
+const pickedHere = () => {
   try { const p = JSON.parse(saved.get('flowers.picked') || 'null'); return p && p.day === dayString(new Date()) ? p.ids : []; } catch { return []; }
 };
+const pickedToday = () => [...pickedHere(), ...fieldPicks.filter((id) => id.startsWith(`${dayString(new Date())}-`))];
 const keepPicked = (ids) => saved.set('flowers.picked', JSON.stringify({ day: dayString(new Date()), ids }));
 let seedDay = null, flowerBouquets = { Jonny: null, Ellis: null }, pressedKinds = [], foundSecrets = [];
 
@@ -192,7 +200,8 @@ const renderBloomStage = () => {
   bloom.popLast = false;
   bloomArt.closest('.stage').classList.toggle('secret', !!secret);
   bloomChip.innerHTML = secret ? `<svg width="13" height="13" viewBox="-10 -10 20 20" aria-hidden="true"><path d="${SPARK}"/></svg>${secret.name}`
-    : bloom.stems.length ? `${bloom.stems.length} of ${STEMS_MAX} stems` : 'Tap a flower to pick it';
+    // Until it's been done once, it says a stem can go back.
+    : bloom.stems.length ? `${bloom.stems.length} of ${STEMS_MAX}${saved.get('flowers.putback') ? ' stems' : ' · tap one to put it back'}` : 'Tap a flower to pick it';
   bloomSays.textContent = bouquetSays(bloom.stems);
   bloomSend.disabled = !bloom.stems.length;
 };
@@ -290,7 +299,11 @@ const putBack = (e) => {
   const g = e.target.closest('[data-i]');
   if (!g) return;
   const [stem] = bloom.stems.splice(Number(g.dataset.i), 1);
+  saved.set('flowers.putback', '1');
   const n = bloom.meadow.spots.findIndex((m) => m.id === stem.spot);
+  // Still on its way out (put back straight after picking): that one goes now, and it grows in afresh.
+  const leaving = bloomTrack.querySelector(`.plucked[data-spot="${stem.spot}"]`);
+  if (leaving) leaving.remove();
   if (n >= 0 && !bloomTrack.querySelector(`[data-spot="${stem.spot}"]`)) {
     const after = [...bloomTrack.querySelectorAll('.grow')].find((x) => Number(x.dataset.n) > n) || bloomTrack.querySelector('.grass');
     after.insertAdjacentHTML('beforebegin', meadowButton(bloom.meadow.spots[n], n));
@@ -324,8 +337,8 @@ bloomSend.addEventListener('click', () => {
   if (!bloom.stems.length) return;
   const other = me === 'Jonny' ? 'Ellis' : 'Jonny';
   const payload = { id: noteId(), stems: bloom.stems.map((s) => (s.b ? { k: s.k, b: 1 } : { k: s.k })), paper: bloom.paper, ribbon: bloom.ribbon,
-    tag: bloomTag.value.trim().slice(0, 60) || null, at: Date.now() };
-  keepPicked([...pickedToday(), ...bloom.stems.map((s) => s.spot)]);
+    tag: bloomTag.value.trim().slice(0, 60) || null, at: Date.now(), spots: bloom.stems.map((s) => s.spot) };
+  keepPicked([...pickedHere(), ...payload.spots]);
   bloom.stems = [];
   bloomTag.value = '';
   bloomDialog.close();
@@ -346,14 +359,23 @@ bloomSend.addEventListener('click', () => {
 // (until midnight on the phone looking), and a day more for each day they're watered. Late on their
 // last day they get a little thirsty. Tap a jar to look closer, water it or send one back.
 const flowerCard = document.getElementById('flowers');
-const bouquetUntil = (b) => midnightAfter(b.at) + (b.days || 0) * 864e5;
+// Flowers that come in the evening (from 6pm, on the phone looking) stay through the next day too, so
+// ones sent late at night aren't gone within the hour.
+const LATE_HOUR = 18;
+const bouquetUntil = (b) => midnightAfter(b.at) + ((b.days || 0) + (new Date(b.at).getHours() >= LATE_HOUR ? 1 : 0)) * 864e5;
+// The night they go, in words: tonight, tomorrow night, or the day's name.
+const nightOf = (b) => {
+  const last = new Date(bouquetUntil(b) - 1), today = new Date();
+  if (dayString(last) === dayString(today)) return 'midnight';
+  if (dayString(last) === dayString(dayAfter(today, 1))) return 'tomorrow night';
+  return `${last.toLocaleDateString('en-AU', { weekday: 'long' })} night`;
+};
 const bouquetFresh = (b) => b && Date.now() < bouquetUntil(b);
 const bouquetThirsty = (b) => bouquetUntil(b) - Date.now() < 6 * 36e5;
 // How long they stay, in a few words.
 const bouquetStays = (b) => {
   if (bouquetThirsty(b)) return 'Getting a little thirsty';
-  const last = new Date(bouquetUntil(b) - 1);
-  return dayString(last) === dayString(new Date()) ? 'Until midnight' : `Until ${last.toLocaleDateString('en-AU', { weekday: 'long' })} night`;
+  return `Until ${nightOf(b)}`;
 };
 const MINI_BOUQUET = '<span class="mini" aria-hidden="true"><svg viewBox="0 0 32 40">'
   + '<path d="M16 30V14M11 30 8 16M21 30l3-14" stroke="#7fb77e" stroke-width="2" stroke-linecap="round"/>'
@@ -458,12 +480,9 @@ const renderVase = () => {
   tag.hidden = !b.tag;
   tag.querySelector('span').textContent = b.tag || '';
   // The last day they're in the jar (they go at the midnight after it).
-  const until = new Date(bouquetUntil(b) - 1);
-  const lastDay = dayString(new Date()) === dayString(until);
   const fresh = document.getElementById('vase-fresh');
   fresh.textContent = droop ? (mine ? 'Getting a little thirsty' : `Getting a little thirsty in ${vaseFor}’s jar`)
-    : lastDay ? (b.days ? 'Watered: they’ll stay until midnight' : 'In the jar until midnight')
-      : `Watered: they’ll stay until ${until.toLocaleDateString('en-AU', { weekday: 'long' })} night`;
+    : b.days ? `Watered: they’ll stay until ${nightOf(b)}` : `In the jar until ${nightOf(b)}`;
   fresh.classList.toggle('thirsty', droop);
   const water = document.getElementById('vase-water'), back = document.getElementById('vase-back');
   const wateredToday = b.watered === dayString(new Date());
@@ -511,13 +530,14 @@ document.getElementById('vase-pick-list').addEventListener('click', (e) => {
   // It shows in their jar straight away, on this phone too: tucked in with the flowers you gave them, if
   // they're still in the jar, or on its own.
   const other = me === 'Jonny' ? 'Ellis' : 'Jonny', theirs = flowerBouquets[other];
-  flowerBouquets[other] = bouquetFresh(theirs) && theirs.stems.length < JAR_MAX
+  const tuck = Boolean(bouquetFresh(theirs) && theirs.stems.length < JAR_MAX);
+  flowerBouquets[other] = tuck
     ? { ...theirs, stems: [...theirs.stems, { k, back: 1 }] }
     : { id: noteId(), from: me, at: Date.now(), stems: [{ k }], paper: null, ribbon: b.ribbon, tag: null, secret: null, days: 0, back: true, fresh: true };
   jarArrives(other);
   vaseMode = 'sent';
   renderVase();
-  api('oneback', { k }).catch(() => {});
+  api('oneback', { k, tuck }).catch(() => {});
 });
 document.getElementById('vase-done').addEventListener('click', () => vaseDialog.close());
 document.getElementById('vase-book').addEventListener('click', () => { vaseDialog.close(); openPressed(); });
@@ -575,6 +595,17 @@ const takeFlowers = (data) => {
   if (Array.isArray(data.pressed)) pressedKinds = data.pressed;
   if (Array.isArray(data.secrets)) foundSecrets = data.secrets;
   if ('seedDay' in data) seedDay = data.seedDay;
+  if (Array.isArray(data.field)) {
+    fieldPicks = data.field;
+    // Picked on the other phone while this meadow's open: those go from here too.
+    if (bloomDialog.open) {
+      const gone = new Set(pickedToday());
+      for (const b of bloomTrack.querySelectorAll('.grow:not(.plucked)')) {
+        if (gone.has(b.dataset.spot)) { b.classList.add('plucked'); setTimeout(() => b.remove(), reduce ? 0 : 320); }
+      }
+      updateMeadow();
+    }
+  }
   const t = now();
   for (const name of ['Jonny', 'Ellis']) {
     const b = data.bouquets[name], had = flowerBouquets[name];

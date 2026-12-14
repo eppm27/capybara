@@ -219,9 +219,11 @@ dialog:focus{outline:none}
 #bloom .grow .bug{position:absolute;left:26px;top:calc(22px - var(--head) / 2 + 2px);pointer-events:none}
 #bloom .grow .spark{position:absolute;right:-6px;top:calc(16px - var(--head) / 2);fill:#ffcf5c;pointer-events:none;animation:twinkle 1.6s ease-in-out infinite}
 @keyframes sway{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2.5deg)}}
-#bloom .bee{position:absolute;left:60px;top:6px;z-index:6;width:44px;min-height:44px;padding:0;border:0;background:none;box-shadow:none;animation:drift 11s ease-in-out infinite}
+#bloom .bee{position:absolute;left:60px;top:6px;z-index:0;width:44px;min-height:44px;padding:0;border:0;background:none;box-shadow:none;animation:drift 11s ease-in-out infinite}
 #bloom .bee svg{animation:buzz .25s ease-in-out infinite}
-@keyframes drift{0%,100%{transform:translate(0,0)}25%{transform:translate(110px,-4px)}50%{transform:translate(250px,24px)}75%{transform:translate(130px,60px)}}
+/* It drifts round the sky over the meadow, and dips behind the flowers when it flies low: a tap on a
+   flower always picks the flower. */
+@keyframes drift{0%,100%{transform:translate(0,0)}25%{transform:translate(110px,-4px)}50%{transform:translate(250px,18px)}75%{transform:translate(130px,34px)}}
 @keyframes buzz{50%{transform:translateY(-3px) rotate(4deg)}}
 #bloom .meadow::after{content:'';position:absolute;right:0;top:0;bottom:0;z-index:7;width:34px;pointer-events:none;
   background:linear-gradient(90deg,transparent,light-dark(rgba(238,248,241,.95),rgba(47,61,54,.95)))}

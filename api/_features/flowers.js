@@ -23,16 +23,22 @@ const STEMS_MAX = 9;
 // A jar holds a few more: stems sent back are tucked in with the flowers already there.
 const JAR_MAX = 12;
 const TAG_MAX = 60;
-// A bouquet is kept a few days at most: it's only in the jar on the day it came, and a day more for
-// each day it's watered.
-const KEEP_SECONDS = 60 * 60 * 24 * 4;
+// A bouquet is kept a few days at most: it's only in the jar on the day it came (and the next, if it
+// came in the evening), and a day more for each day it's watered.
+const KEEP_SECONDS = 60 * 60 * 24 * 6;
+// The day's meadow is the same on both phones, and so is what's been picked from it: each flower picked
+// is kept (by its spot, which names the day) for a few days, then forgotten.
+const SPOT = /^\d{4}-\d{2}-\d{2}-\d{1,2}$/;
+const FIELD_MS = 3 * 24 * 60 * 60 * 1000;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-const secretOf = (stems) => {
+// The secret bouquet a mix makes. One that makes more than one counts as one not found yet, if there is
+// one, so a big bouquet doesn't hide a new find behind an old one.
+const secretOf = (stems, found = []) => {
   const n = {};
   for (const s of stems) n[s.k] = (n[s.k] || 0) + 1;
-  const hit = SECRETS.find(([, needs]) => Object.entries(needs).every(([k, c]) => (n[k] || 0) >= c));
-  return hit ? hit[0] : null;
+  const hits = SECRETS.filter(([, needs]) => Object.entries(needs).every(([k, c]) => (n[k] || 0) >= c)).map(([name]) => name);
+  return hits.find((name) => !found.includes(name)) || hits[0] || null;
 };
 const read = (raw) => { try { return raw ? JSON.parse(raw) : null; } catch { return null; } };
 // A bouquet goes to the other phone: the jar, the book, a notification.
@@ -59,11 +65,17 @@ export const actions = {
     // The phone names each bouquet, so one sent again after a lost connection only lands once.
     const id = typeof body.id === 'string' && /^[A-Za-z0-9_-]{8,40}$/.test(body.id) ? body.id : crypto.randomBytes(12).toString('base64url');
     const to = otherOf(who);
-    const [old] = await redis(['GET', `bouquet:${to}`]);
+    const [old, found] = await redis(['GET', `bouquet:${to}`], ['SMEMBERS', 'flowers:secrets']);
     if (read(old)?.id === id) return reply(res, 200, { ok: true, id });
     const at = Number.isFinite(body.at) && body.at <= Date.now() && Date.now() - body.at < QUEUED_MAX_AGE ? Math.round(body.at) : Date.now();
     const tag = clip(typeof body.tag === 'string' ? body.tag.replace(/\s+/g, ' ') : null, TAG_MAX);
-    const bouquet = { id, from: who, at, stems: clean, paper: body.paper, ribbon: body.ribbon, tag, secret: secretOf(clean), days: 0 };
+    const bouquet = { id, from: who, at, stems: clean, paper: body.paper, ribbon: body.ribbon, tag, secret: secretOf(clean, found || []), days: 0 };
+    // Where in today's meadow they were picked, so they're gone from both phones' meadows.
+    const spots = (Array.isArray(body.spots) ? body.spots : []).filter((x) => typeof x === 'string' && SPOT.test(x)).slice(0, STEMS_MAX);
+    if (spots.length) {
+      const now = Date.now();
+      await redis(['ZADD', 'flowers:field', ...spots.flatMap((x) => [now, x])], ['ZREMRANGEBYSCORE', 'flowers:field', '-inf', now - FIELD_MS]);
+    }
     await deliver(to, bouquet, req);
     return reply(res, 200, { ok: true, id, secret: bouquet.secret });
   },
@@ -93,9 +105,9 @@ export const actions = {
     const [stem] = b.stems.splice(i, 1);
     b.sentBack = stem.k;
     await redis(['SET', `bouquet:${who}`, JSON.stringify(b), 'EX', KEEP_SECONDS]);
-    // Still in their jar: given less than a day ago, or a day more for each day it was watered (the
-    // phones count to midnight; this errs a little long, which only keeps a stem from being alone).
-    const inJar = theirs && theirs.stems.length < JAR_MAX && Date.now() - theirs.at < ((theirs.days || 0) + 1) * 26 * 60 * 60 * 1000;
+    // Still in their jar: the phone says (it counts to midnight in its own time), as long as the jar
+    // here is no older than it could be.
+    const inJar = body.tuck === true && theirs && theirs.stems.length < JAR_MAX && Date.now() - theirs.at < ((theirs.days || 0) + 2) * 26 * 60 * 60 * 1000;
     const back = inJar
       ? { ...theirs, stems: [...theirs.stems, { k: stem.k, back: 1 }] }
       : { id: crypto.randomBytes(12).toString('base64url'), from: who, at: Date.now(), stems: [{ k: stem.k }],
@@ -113,10 +125,12 @@ export const actions = {
 };
 
 // Both jars (each phone shows both on the rocks), your pressed flowers, the secret bouquets either of
-// you has found, and the day a rare one grows for you.
+// you has found, the day a rare one grows for you, and what's been picked from the meadow lately.
 export const inbox = {
-  reads: (who) => [['GET', 'bouquet:Jonny'], ['GET', 'bouquet:Ellis'], ['SMEMBERS', `pressed:${who}`], ['SMEMBERS', 'flowers:secrets'], ['GET', `seed:${who}`]],
-  shape: ([jonny, ellis, pressed, secrets, seed]) => ({
+  reads: (who) => [['GET', 'bouquet:Jonny'], ['GET', 'bouquet:Ellis'], ['SMEMBERS', `pressed:${who}`], ['SMEMBERS', 'flowers:secrets'], ['GET', `seed:${who}`],
+    ['ZRANGE', 'flowers:field', 0, -1]],
+  shape: ([jonny, ellis, pressed, secrets, seed, field]) => ({
+    field: field || [],
     bouquets: { Jonny: read(jonny), Ellis: read(ellis) },
     pressed: pressed || [],
     secrets: secrets || [],
