@@ -1,7 +1,8 @@
 /* The letter comes up still: moving the frame that holds the folding card made it flicker on a phone. */
 /* Every box over the spring is a .box: the same paper, shadow, backdrop and buttons (.go, and .later
    beside it). Each sets only its width (--box-w) and padding (--box-pad, with --box-end the bottom).
-   On an upright phone a box is a sheet that slides up from the bottom, sitting above the keyboard. */
+   On an upright phone a box is a sheet that slides up from the bottom (and sits on the keyboard,
+   see aboveKeyboard in js/spring/screen.js). */
 .box{width:min(var(--box-w,340px),calc(100vw - 32px));max-height:calc(100dvh - 24px);margin:auto;padding:var(--box-pad,20px 18px 16px);
   border:0;border-radius:26px;background:var(--card);color:var(--ink);box-shadow:0 18px 50px rgba(60,30,50,.28);text-align:center;
   overflow:auto;overscroll-behavior:contain}
@@ -11,9 +12,11 @@
 .box .go{background:var(--pink);color:var(--pink-ink);min-width:110px}
 .box .go[disabled]{opacity:.6}
 @media (orientation:portrait) and (max-width:600px){
-  .box{width:100%;max-width:none;max-height:calc(100dvh - 40px - var(--keyboard,0px));margin:auto 0 var(--keyboard,0px);
+  .box{width:100%;max-width:none;max-height:calc(100dvh - 40px);margin:auto 0 0;
     border-radius:26px 26px 0 0;padding-bottom:calc(var(--box-end,16px) + env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(60,30,50,.22)}
   .box[open]{animation:sheet-up .32s cubic-bezier(.2,.9,.3,1)}
+  /* With the keyboard up it covers the home bar, so no room is kept for it. */
+  .typing .box{padding-bottom:var(--box-end,16px)}
 }
 @keyframes sheet-up{from{transform:translateY(100%)}}
 @media (prefers-reduced-motion:reduce){.box[open]{animation:none}}
@@ -45,7 +48,7 @@
   background:var(--bg);color:var(--ink);font:17px/1.45 Figtree,sans-serif;resize:none;-webkit-user-select:text;user-select:text}
 #boat textarea::placeholder{color:var(--soft);opacity:.8}
 #boat textarea:focus{outline:none;border-color:var(--pink)}
-#boat .count{min-height:1.3em;margin:6px 4px 8px;font-size:13px;color:var(--soft);text-align:right}
+#boat .count{min-height:1.3em;margin:4px 4px 4px;font-size:13px;color:var(--soft);text-align:right}
 /* Adding a flight: its number, the day it leaves, and a little line saying how the lookup went. */
 #fly h2{margin:0 0 14px;font:600 21px/1.2 Fredoka,Figtree,sans-serif}
 #fly .art{display:grid;place-items:center;width:58px;height:58px;margin:0 auto 8px;border-radius:50%;background:light-dark(#fdeef4,#4a3a48)}

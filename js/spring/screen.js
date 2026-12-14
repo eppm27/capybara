@@ -59,18 +59,24 @@ let barRoom = (() => { try { return Number(localStorage.getItem('spring.barRoom'
 // Typing in one of the boxes (a paper boat note, the code): the keyboard's up, and the phone may
 // scroll to keep what's being typed in view, so it's left be.
 const typingInBox = () => { const a = document.activeElement; return !!a?.closest?.('dialog[open]') && a.matches('textarea, input:not([type=radio]):not([type=checkbox])'); };
-// With the keyboard up, the box sits in the middle of the room left above it (an iPhone puts the
-// keyboard over the page without making the page any shorter, so the middle of the screen is behind it).
+// With the keyboard up, the box being typed in sits in the room left above it (an iPhone puts the
+// keyboard over the page without making the page any shorter, so the bottom of the screen is behind
+// it). On an upright phone, where boxes are sheets at the bottom (css/boxes.css), it sits right on top
+// of the keyboard; anywhere else, in the middle of that room.
+const boxSheets = window.matchMedia('(orientation:portrait) and (max-width:600px)');
 const aboveKeyboard = () => {
   const vv = window.visualViewport, typing = vv && typingInBox();
+  // While typing the keyboard covers the home bar, so a sheet keeps no room for it.
+  document.documentElement.classList.toggle('typing', !!typing);
   for (const d of document.querySelectorAll('dialog')) {
     if (!typing || !d.contains(document.activeElement)) {
       if (d.style.top) Object.assign(d.style, { top: '', bottom: '', margin: '', maxHeight: '' });
       continue;
     }
-    const room = vv.height - 24;
-    Object.assign(d.style, { margin: '0 auto', bottom: 'auto', maxHeight: `${room}px` });
-    d.style.top = `${Math.round(vv.offsetTop + Math.max(12, (vv.height - Math.min(d.offsetHeight, room)) / 2))}px`;
+    const sheet = boxSheets.matches && d.classList.contains('box'), room = vv.height - (sheet ? 12 : 24);
+    Object.assign(d.style, { margin: sheet ? '0' : '0 auto', bottom: 'auto', maxHeight: `${room}px` });
+    const h = Math.min(d.offsetHeight, room);
+    d.style.top = `${Math.round(vv.offsetTop + (sheet ? vv.height - h : Math.max(12, (vv.height - h) / 2)))}px`;
   }
 };
 const settle = () => {

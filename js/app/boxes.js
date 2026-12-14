@@ -11,12 +11,4 @@ const openPanel = (dialog) => {
   dialog.focus({ preventScroll: true });
 };
 
-// While the keyboard is up, a sheet sits just above it rather than behind it.
-if (window.visualViewport) {
-  const keyboard = () => {
-    const covered = Math.max(0, Math.round(innerHeight - visualViewport.height - visualViewport.offsetTop));
-    document.documentElement.style.setProperty('--keyboard', `${covered}px`);
-  };
-  visualViewport.addEventListener('resize', keyboard);
-  visualViewport.addEventListener('scroll', keyboard);
-}
+// While typing in a box, the keyboard's room is handled in js/spring/screen.js (aboveKeyboard).
