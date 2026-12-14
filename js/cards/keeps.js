@@ -64,6 +64,9 @@ const keepItem = (k) => {
     return `<li class="k flowers"><span class="art">${art}</span><span class="words"><b>${k.from === me ? `For ${esc(k.to)}` : `From ${esc(k.from)}`}</b>`
       + `${extra ? `<span class="extra">${extra}</span>` : ''}<span>${k.stems.length === 1 ? flowerOf(k.stems[0].k).name : `${k.stems.length} flowers`} · ${day}</span></span></li>`;
   }
+  if (k.kind === 'wish') {
+    return `<li class="k wish"><span class="icon" aria-hidden="true">🏮</span><span class="words"><b>“${esc(k.text)}”</b><span>${k.from === me ? 'Your' : `${esc(k.from)}’s`} wish for ${esc(k.year)}</span></span></li>`;
+  }
   if (k.kind === 'dish') {
     const r = recipeOf(k.recipe);
     return `<li class="k dish"><i class="dot cap" style="--cap:${r ? capsuleColour(r) : 'var(--pink)'}"></i><span class="words"><b>${esc(r ? r.name : k.name || 'Dinner')}</b><span>Made together · ${day}</span></span></li>`;

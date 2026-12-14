@@ -25,8 +25,9 @@ import * as flowers from './_features/flowers.js';
 import * as keeps from './_features/keeps.js';
 import * as recipes from './_features/recipes.js';
 import * as christmas from './_features/christmas.js';
+import * as newyear from './_features/newyear.js';
 
-const FEATURES = [devices, love, lucky, moods, outfits, notes, weather, trains, flights, dinner, recipes, flowers, keeps, christmas];
+const FEATURES = [devices, love, lucky, moods, outfits, notes, weather, trains, flights, dinner, recipes, flowers, keeps, christmas, newyear];
 const ACTIONS = Object.assign({}, ...FEATURES.map((f) => f.actions));
 
 // Called when the app opens and every 20 seconds while it's on screen: it marks this one as here and
@@ -54,7 +55,7 @@ const inbox = async ({ body, who, req, res }) => {
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   // The scheduler's link: /api/spring?refresh keeps the trips fresh (and asks for thirsty flowers to be
-  // watered), and says only how it went.
+  // watered, and opens the New Year's wishes), and says only how it went.
   if (req.method === 'GET' && req.query && 'refresh' in req.query) {
     // Flights first (each is only looked up when it's due, night or day), then the trips.
     if (configured() && env.AERODATABOX_KEY) {
@@ -62,6 +63,8 @@ export default async function handler(req, res) {
     }
     // Flowers left thirsty on their last evening: whoever has them is asked to water them.
     if (configured()) { try { await flowers.remindThirsty(req.headers.host); } catch (e) { console.error('thirsty', e.message); } }
+    // Just after midnight on New Year's Day, both phones hear the wishes are open.
+    if (configured()) { try { await newyear.midnight(req.headers.host); } catch (e) { console.error('new year', e.message); } }
     if (!configured() || !env.TFNSW_API_KEY) return reply(res, 503, { error: 'setup' });
     // Overnight, from half past one to four, there's hardly anything running: the scheduler's calls
     // rest, and a phone that's open then asks for its own refresh.

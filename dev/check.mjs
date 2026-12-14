@@ -6,6 +6,7 @@
 // Restart the server before running it again: it counts on an empty store.
 import assert from 'node:assert/strict';
 import { memoryOf } from '../api/_features/keeps.js';
+import { yearOf, homeDay } from '../api/_features/newyear.js';
 
 const BASE = `http://127.0.0.1:${Number(process.env.PORT) || 8766}`;
 const PIN = String(process.env.SPRING_PIN || '');
@@ -227,6 +228,58 @@ await check('a boat left a month unread sinks into the keepsakes', async () => {
   assert.equal(sunk[0].text, 'did you see this?');
   assert.equal(sunk[0].sent, old.at);
 });
+
+console.log('New Year');
+await check('the year in numbers counts only that year, each way', () => {
+  const at = (s) => new Date(`${s}T12:00:00+11:00`).getTime();
+  const keeps = [
+    { kind: 'note', from: 'Ellis', text: 'last one', at: at('2026-12-30') },
+    { kind: 'dish', recipe: 'chickenrice', name: 'Chicken rice', at: at('2026-12-30') },
+    { kind: 'dish', recipe: 'chickenrice', name: 'Chicken rice', at: at('2026-11-02') },
+    { kind: 'flowers', from: 'Jonny', stems: [{ k: 'tulip' }, { k: 'tulip' }, { k: 'daisy' }], at: at('2026-12-30') },
+    { kind: 'note', from: 'Jonny', text: 'hi you', at: at('2026-10-18') },
+    { kind: 'note', from: 'Jonny', text: 'from last year', at: at('2025-12-30') },
+  ];
+  const r = yearOf(keeps, 2026);
+  assert.deepEqual(r.boats, { Jonny: 1, Ellis: 1 });
+  assert.deepEqual(r.flowers, { Jonny: 1, Ellis: 0 });
+  assert.equal(r.dishes, 2);
+  assert.equal(r.dish.times, 2);
+  assert.deepEqual(r.flower, { k: 'tulip', n: 2 });
+  assert.equal(r.first.text, 'hi you');
+  assert.equal(r.busiest.day, '2026-12-30');
+  assert.equal(r.partial, false);
+  assert.equal(yearOf(keeps, 2026, true).partial, false, 'the book reaches back past the year');
+  assert.equal(yearOf(keeps.slice(0, 5), 2026, true).partial, true, 'a full book that starts this year');
+});
+// (Run the server and this with the same SPRING_DAY.)
+const day = homeDay();
+if (day.m === 12 && day.d >= 27) {
+  await check('a wish stays folded: the other one only hears one was made', async () => {
+    const w = await call({ action: 'wish', token: E, text: 'more slow mornings together' });
+    assert.equal(w.status, 200);
+    const them = await call({ action: 'inbox', token: J });
+    assert.equal(them.wishes.theirs, true);
+    assert.equal(them.wishes.mine, null);
+    assert.ok(!JSON.stringify(them).includes('slow mornings'));
+    const mine = await call({ action: 'inbox', token: E });
+    assert.equal(mine.wishes.mine, 'more slow mornings together');
+    assert.equal((await call({ action: 'wish', token: E, text: 'x'.repeat(201) })).status, 400);
+  });
+} else if (day.m === 1) {
+  await check('on New Year’s Day the wishes are open, and kept only once', async () => {
+    const r = await call({ action: 'inbox', token: J });
+    assert.equal(r.wishes.open, true);
+    await call({ action: 'inbox', token: E });
+    const { keeps } = await call({ action: 'keeps', token: E });
+    assert.ok(keeps.filter((k) => k.kind === 'wish').length <= 2);
+  });
+} else {
+  await check('no wishing before the 27th of December', async () => {
+    assert.equal((await call({ action: 'wish', token: E, text: 'too early' })).status, 409);
+    assert.equal((await call({ action: 'inbox', token: E })).wishes, null);
+  });
+}
 
 console.log(failed ? `\n${failed} broke, ${passed} fine` : `\nAll ${passed} fine`);
 process.exit(failed ? 1 : 0);

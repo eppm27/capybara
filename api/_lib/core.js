@@ -15,7 +15,7 @@ export const configured = () => REDIS_URL && REDIS_TOKEN && env.VAPID_PUBLIC_KEY
 // VERSION key), so a phone that already has the latest is told so in one small look instead of being
 // sent everything again.
 export const VERSION = 'spring:ver';
-const SEEN = /^(bouquet|pressed|flowers|seed|gacha|last|spin|mood|notes|boatread|outfit|onway|weather|flight|recipes|keeps|xmas):/;
+const SEEN = /^(bouquet|pressed|flowers|seed|gacha|last|spin|mood|notes|boatread|outfit|onway|weather|flight|recipes|keeps|xmas|wish):/;
 const WRITES = new Set(['SET', 'DEL', 'HSET', 'HSETNX', 'HDEL', 'HINCRBY', 'SADD', 'SREM', 'ZADD', 'ZREM', 'ZREMRANGEBYSCORE',
   'EXPIRE', 'INCR', 'LPUSH', 'RPUSH', 'LTRIM', 'LREM', 'GETDEL']);
 const changesInbox = ([op, key]) => WRITES.has(String(op).toUpperCase()) && SEEN.test(String(key));

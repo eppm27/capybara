@@ -215,6 +215,26 @@
   </div>
 </dialog>
 
+<dialog id="wish" class="box" aria-labelledby="wish-title" tabindex="-1">
+  <form id="wish-form" novalidate>
+    <span class="art" aria-hidden="true">🏮</span>
+    <h2 id="wish-title">A wish for the new year</h2>
+    <div id="wish-slips"></div>
+    <textarea id="wish-text" maxlength="200" rows="3" placeholder="Something for the year ahead" aria-label="Your wish" enterkeyhint="done"></textarea>
+    <p class="note" id="wish-note" role="status"></p>
+    <div class="row">
+      <button type="button" class="later" id="wish-later">Not now</button>
+      <button type="submit" class="go" id="wish-go">Make a wish</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="year" class="box" aria-labelledby="year-title" tabindex="-1">
+  <h2 id="year-title">Your year together</h2>
+  <div id="year-body"></div>
+  <div class="row"><button type="button" class="go" id="year-done">Close</button></div>
+</dialog>
+
 <dialog id="keeps" class="box" aria-labelledby="keeps-title" tabindex="-1">
   <h2 id="keeps-title">Keepsakes</h2>
   <div class="switch" role="tablist" aria-label="Keepsakes">
@@ -336,6 +356,7 @@
     'js/features/recipes.js',
     'js/features/party.js',
     'js/features/christmas.js',
+    'js/features/newyear.js',
     'js/features/weather.js',
     'js/cards/weather.js',
     'js/cards/trips.js',

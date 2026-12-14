@@ -12,7 +12,7 @@ const SHELL = [
   'js/spring/motion.js', 'js/spring/screen.js', 'js/app/boxes.js', 'js/features/letter.js', 'js/app/api.js', 'js/app/outbox.js',
   'js/features/moods.js', 'js/features/goodnight.js', 'js/app/sync.js', 'js/features/hearts.js',
   'js/features/lucky.js', 'js/features/notes.js', 'js/features/flowers.js', 'js/features/hello.js', 'js/features/wardrobe.js',
-  'js/features/dinner.js', 'js/features/recipes.js', 'js/features/party.js', 'js/features/christmas.js', 'js/features/weather.js', 'js/cards/weather.js',
+  'js/features/dinner.js', 'js/features/recipes.js', 'js/features/party.js', 'js/features/christmas.js', 'js/features/newyear.js', 'js/features/weather.js', 'js/cards/weather.js',
   'js/cards/trips.js', 'js/cards/onway.js', 'js/cards/flights.js', 'js/cards/keeps.js', 'js/cards/start.js', 'js/app/pairing.js',
   'js/spring/touch.js', 'js/spring/start.js',
 ];
@@ -135,6 +135,17 @@ const KINDS = {
   present: {
     keep: (d) => ({ from: named(d.from), at: d.at }),
     title: (m) => `${someone(m)} unwrapped the Christmas present 🎁`,
+  },
+  // A wish for the year ahead: only that one was made. The words wait for midnight.
+  wish: {
+    keep: (d) => ({ from: named(d.from), year: Number(d.year) || null, at: d.at }),
+    title: (m) => `${someone(m)} made a wish for ${m.year || 'the new year'} 🏮`,
+    body: () => 'It opens at midnight on New Year’s Eve',
+  },
+  newyear: {
+    keep: (d) => ({ year: Number(d.year) || null, wished: Number(d.wished) || 0, at: d.at }),
+    title: () => 'Happy New Year! 🎆',
+    body: (m) => (m.wished ? `Your ${m.wished === 1 ? 'wish' : 'wishes'} for ${m.year || 'the year'} ${m.wished === 1 ? 'is' : 'are'} open` : `Here’s to ${m.year || 'the year'} together`),
   },
   // Just who: the flowers, their tag and any secret bouquet are a surprise for when the jar's opened.
   flowers: {

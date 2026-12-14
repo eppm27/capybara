@@ -107,6 +107,7 @@ const checkInbox = async () => {
     if (data.flights) { takeFlights(data.flights); renderTrips(); }
     if (data.gacha) takeGacha(data.gacha);
     if (data.present) takePresent(data.present);
+    if ('wishes' in data) takeWishes(data.wishes);
     if (data.bouquets) takeFlowers(data);
     // The server has the last word on whose phone this is.
     if (who && who !== me) { me = who; saved.set('me', me); }
@@ -136,6 +137,7 @@ const openTapped = () => {
   tapped = null;
   if (!t || Date.now() - t.at > 60e3 || document.querySelector('dialog[open]')) return;
   if (t.kind === 'flowers' || t.kind === 'thirsty') openVase(me);
+  else if (t.kind === 'wish' || (t.kind === 'newyear' && wishes && (wishes.mine || wishes.theirs))) openWish();
   else if (t.kind === 'gacha' || t.kind === 'recipe') openGacha();
   else if (t.kind === 'flight' || t.kind === 'onway') {
     const card = document.getElementById(t.kind === 'flight' ? 'flights' : 'onway');
@@ -179,6 +181,9 @@ if ('serviceWorker' in navigator) {
     if (e.data && e.data.kind === 'recipe' && e.data.from !== me) { lastLook = 0; checkInbox(); }
     // The Christmas present was unwrapped on the other phone: it opens here too.
     if (e.data && e.data.kind === 'present' && e.data.from !== me) { lastLook = 0; checkInbox(); }
+    // A wish was made on the other phone (its ribbon fills in), or the wishes just opened.
+    if (e.data && e.data.kind === 'wish' && e.data.from !== me) { lastLook = 0; checkInbox(); }
+    if (e.data && e.data.kind === 'newyear') { lastLook = 0; inboxFullAt = 0; checkInbox(); }
     // Flowers came (or one was sent back): the inbox has the jar.
     if (e.data && e.data.kind === 'flowers' && e.data.from !== me) { lastLook = 0; checkInbox(); }
   });

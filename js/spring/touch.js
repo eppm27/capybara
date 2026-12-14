@@ -72,6 +72,8 @@ pond.addEventListener('click', (e) => {
   else if (near(p, NOTEPAD)) openBoat();
   else if (near(p, SUITCASE)) openFly();
   else if (near(p, WARDROBE)) { if (paired()) openWear(); else openPair(); }
+  else if (yearScrollAt(p, now())) openYear();
+  else if (lanternAt(p)) { tapLantern(now()); openWish(); }
   else { const b = boatAt(p); if (b) openRead(b); }
 });
 pond.addEventListener('pointerdown', (e) => {
@@ -88,6 +90,7 @@ pond.addEventListener('pointerdown', (e) => {
   if (party && cakeAt(p, t)) { blowCandles(t); return; }
   if (presentAt(p, t)) { tapPresent(t); return; }
   if (festive && treeAt(p)) { shineTree(t); return; }
+  if (lanternAt(p) || yearScrollAt(p, t)) return;
   if (onLetter(p, t)) return;
   if (near(p, NOTEPAD) || boatAt(p)) return;
   if (near(p, SIGN)) {

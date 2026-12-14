@@ -21,6 +21,9 @@ const floaters = (t) => {
   if (party || presentHere()) { const c = cakeSpot(t); list.push({ x: c.x, y: c.y - 8, r: 44 }); }
   // The tree stands tall off its island, so its top keeps some room too.
   if (festive) list.push({ x: TREE.x, y: TREE.y - 6, r: 50 }, { x: TREE.x, y: TREE.y - 62, r: 38 });
+  // New Year's lantern, and the scroll on the cake's pad.
+  if (lanternHere()) list.push({ x: LANTERN.x, y: LANTERN.y - 20, r: 48 });
+  if (yearScrollHere()) { const c = cakeSpot(t); list.push({ x: c.x, y: c.y - 6, r: 42 }); }
   return list;
 };
 const clearOf = (list, x, y, room) => list.every((f) => Math.hypot(x - f.x, y - f.y) > f.r + room);
@@ -265,6 +268,7 @@ const update = (t, dt) => {
   updateBoats(t, dt);
   updateWeather(t, dt);
   updateParty(t, dt);
+  updateNewYear(t, dt);
   hearts = hearts.filter((h) => h.age < 1.8);
   for (const z of zs) { z.age += dt; z.y -= dt * 40; z.x += (z.side * 22 + Math.sin(z.age * 3) * 10) * dt; }
   zs = zs.filter((z) => z.age < 2.4);
@@ -279,6 +283,7 @@ const update = (t, dt) => {
     checkGoodnight();
     party = celebration();
     checkChristmas();
+    checkNewYear(t);
     const { days } = timeTogether();
     specialDay = homeNow().getDate() === TOGETHER_DAY.d || (days > 0 && days % 100 === 0);
     nextLightCheck = t + 1;
@@ -477,6 +482,8 @@ const draw = (t) => {
   drawCake(t);
   drawPresent(t);
   drawTree(t);
+  drawYearScroll(t);
+  drawLantern(t);
   for (const b of blossoms) blossom(b);
   drawDuck(t);
   for (const m of mandarins) if (!m.flying) mandarin(m, t);
@@ -526,6 +533,8 @@ const draw = (t) => {
     }
   }
   drawTreeGlow(t);
+  drawLanternGlow(t);
+  drawFireworks();
   drawNightFlies(t);
   ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;
@@ -554,6 +563,7 @@ const draw = (t) => {
   for (const f of falling) fallingThing(f);
   drawRain(t);
   drawConfetti(t);
+  drawCountdown();
   for (const c of capys) moodBubble(c, t);
   for (const c of capys) travelTicket(c, t);
   for (const c of capys) farCloud(c, t);

@@ -2,8 +2,8 @@
 // kept for good (the newest few hundred), so the nice things don't fade with the spring.
 import { redis, reply } from '../_lib/core.js';
 
-const KEEPS = 'keeps:all';
-const KEEPS_MAX = 400;
+export const KEEPS = 'keeps:all';
+export const KEEPS_MAX = 400;
 const PAGE = 60;
 
 // The commands that keep one thing (added to whatever else is being saved at the time).
