@@ -208,20 +208,19 @@ const fork = (x) => {
 // A little jug of dressing, syrup or gravy, from above: a spout to the left and a handle to the right.
 const jug = (x, col) => {
   ctx.fillStyle = '#ffffff';
-  ctx.beginPath(); ctx.moveTo(x - 9, 0); ctx.lineTo(x - 4, -3.6); ctx.lineTo(x - 4, 3.6); ctx.closePath(); ctx.fill();
+  ellipse(ctx, x - 5.4, 0, 2.6, 2.3); ctx.fill();
   ellipse(ctx, x, 0, 5.6, 5.6); ctx.fill();
   ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(x + 5.6, 0, 2.8, -1.3, 1.3); ctx.stroke();
   ctx.fillStyle = col; ellipse(ctx, x, 0, 4.1, 4.1); ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,.4)'; ellipse(ctx, x - 1.4, -1.4, 1.4, 0.9); ctx.fill();
 };
-// A frilly salad leaf.
+// A soft, wavy-edged salad leaf: an oval with round bumps along its edge, and a pale vein.
 const lettuce = (x, y, r, rot, col) => {
   ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-  ctx.fillStyle = col; ctx.beginPath();
-  for (let i = 0; i < 18; i++) { const a = (i / 18) * TAU, rr = r * (i % 2 ? 0.86 : 1); ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr * 0.72); }
-  ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = 'rgba(240,250,225,.85)'; ctx.lineWidth = Math.max(0.6, r * 0.1); ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(-r * 0.65, 0); ctx.lineTo(r * 0.65, 0); ctx.stroke();
+  ctx.fillStyle = col; ellipse(ctx, 0, 0, r * 0.85, r * 0.6); ctx.fill();
+  for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU + 0.3; ellipse(ctx, Math.cos(a) * r * 0.62, Math.sin(a) * r * 0.4, r * 0.34, r * 0.3); ctx.fill(); }
+  ctx.strokeStyle = 'rgba(245,252,235,.8)'; ctx.lineWidth = Math.max(0.6, r * 0.09); ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-r * 0.6, 0); ctx.quadraticCurveTo(0, -r * 0.08, r * 0.6, 0); ctx.stroke();
   ctx.restore();
 };
 const cherryTomato = (x, y, r) => {
@@ -236,13 +235,13 @@ const cucumber = (x, y, r) => {
   for (let i = 0; i < 3; i++) { const a = i * 2.1 + 0.4; ellipse(ctx, x + Math.cos(a) * r * 0.35, y + Math.sin(a) * r * 0.35, r * 0.13, r * 0.08, a); ctx.fill(); }
 };
 // Leaves, cucumber, tomatoes and a little crumbled feta, about (0, 0) at size `s`.
-const SALAD = [[-12, -6, 9, 0.3], [9, -9, 8.5, -0.5], [-3, 9, 9, 1.2], [13, 7, 7.5, 0.8], [-15, 8, 6.5, -0.9], [2, -2, 8, 2.1]];
+const SALAD = [[-8, -6, 11, 0.3], [8, -7, 10, -0.5], [-4, 8, 10.5, 1.2], [10, 7, 9, 0.8]];
 const salad = (s) => {
   SALAD.forEach(([x, y, r, a], i) => lettuce(x * s, y * s, r * s, a, i % 2 ? '#8fd07a' : '#b5e39a'));
-  for (const [x, y] of [[-6, -10], [11, 1], [-11, 3]]) cucumber(x * s, y * s, 3.8 * s);
-  for (const [x, y] of [[4, -11], [-2, 2], [7, 11], [-13, -2]]) cherryTomato(x * s, y * s, 3.3 * s);
+  for (const [x, y] of [[-9, -7], [9, 3]]) cucumber(x * s, y * s, 4.2 * s);
+  for (const [x, y] of [[3, -9], [-2, 3], [5, 11]]) cherryTomato(x * s, y * s, 3.6 * s);
   ctx.fillStyle = '#fffaf0';
-  for (const [x, y] of [[1, 7], [6, -4], [-7, -2], [14, -2]]) { rrect(ctx, (x - 1.4) * s, (y - 1.2) * s, 2.8 * s, 2.4 * s, 0.6 * s); ctx.fill(); }
+  for (const [x, y] of [[-8, 5], [6, -3], [-3, -3]]) { rrect(ctx, (x - 1.6) * s, (y - 1.4) * s, 3.2 * s, 2.8 * s, 0.8 * s); ctx.fill(); }
 };
 const pancake = (x, y, r) => {
   ctx.fillStyle = '#f6d9a0'; ellipse(ctx, x, y, r, r); ctx.fill();
@@ -263,24 +262,18 @@ const strawberry = (x, y, r) => {
   ctx.fillStyle = '#fff1c2'; for (const [u, v] of [[-0.4, 0], [0.35, 0.05], [0, 0.45], [-0.1, -0.3], [0.3, -0.35]]) { ellipse(ctx, x + u * r, y + v * r, r * 0.08, r * 0.11); ctx.fill(); }
   ctx.fillStyle = '#6fb85a'; ellipse(ctx, x - r * 0.4, y - r * 0.8, r * 0.48, r * 0.2, -0.4); ctx.fill(); ellipse(ctx, x + r * 0.4, y - r * 0.8, r * 0.48, r * 0.2, 0.4); ctx.fill();
 };
-// A burger from the side, about (0, 0) at size `s`.
-const SESAME = [[-6, -8], [-1, -10.5], [4, -8.8], [7.5, -6], [-3.5, -6], [1.5, -6.8], [-8.5, -5]];
+// A burger from above, about (0, 0) at size `s`: lettuce frilling out from under the bun, a slice of
+// tomato and the corners of the cheese peeking out, and sesame on top.
+const SESAME = [[-5, -3], [-1, -6.5], [3.5, -4], [6, 0.5], [-3, 2.5], [1.5, 1], [-6.5, 1.5], [2, 5.5], [-1.5, -1.5]];
 const burger = (s) => {
   ctx.save(); ctx.scale(s, s);
-  ctx.fillStyle = 'rgba(120,80,40,.15)'; ellipse(ctx, 1, 9.8, 13, 2.4); ctx.fill();
-  ctx.fillStyle = '#e8ae62'; rrect(ctx, -11.5, 4.5, 23, 5, 2.5); ctx.fill();
-  ctx.fillStyle = '#7a4a32'; rrect(ctx, -12.5, 0.5, 25, 5, 2.5); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,.18)'; rrect(ctx, -10, 1.4, 14, 1.2, 0.6); ctx.fill();
-  ctx.fillStyle = '#ffd35c'; ctx.beginPath();
-  ctx.moveTo(-12, 0); ctx.lineTo(12, 0); ctx.lineTo(12, 1.6); ctx.lineTo(8, 1.6); ctx.lineTo(6.5, 4.8); ctx.lineTo(5, 1.6);
-  ctx.lineTo(-4, 1.6); ctx.lineTo(-5.5, 4.2); ctx.lineTo(-7, 1.6); ctx.lineTo(-12, 1.6); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#e2593f'; rrect(ctx, -11, -2.2, 22, 2.6, 1.3); ctx.fill();
-  ctx.fillStyle = '#8fd07a'; ctx.beginPath(); ctx.moveTo(-13, -4.4);
-  for (let x = -13, i = 0; x <= 13; x += 2, i++) ctx.lineTo(x, i % 2 ? -1.2 : -2.6);
-  ctx.lineTo(13, -4.4); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#f0b866'; ctx.beginPath(); ctx.moveTo(-12, -3.4); ctx.bezierCurveTo(-12, -14.5, 12, -14.5, 12, -3.4); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,.25)'; ellipse(ctx, -4.5, -9.5, 4, 1.6, -0.3); ctx.fill();
-  ctx.fillStyle = '#fffaf0'; for (const [x, y] of SESAME) { ellipse(ctx, x, y, 0.9, 0.55, 0.4); ctx.fill(); }
+  ctx.fillStyle = '#8fd07a'; for (let i = 0; i < 11; i++) { const a = (i / 11) * TAU; ellipse(ctx, Math.cos(a) * 10.2, Math.sin(a) * 10.2, 3.4, 3.4); ctx.fill(); }
+  ctx.fillStyle = '#e2593f'; ellipse(ctx, -9, 6.5, 4, 2.6, -0.6); ctx.fill(); ellipse(ctx, 8.5, -7, 3.6, 2.4, -0.7); ctx.fill();
+  ctx.fillStyle = '#ffd35c'; ctx.save(); ctx.rotate(0.35); rrect(ctx, -10.4, -10.4, 20.8, 20.8, 2.5); ctx.fill(); ctx.restore();
+  ctx.fillStyle = '#e3a253'; ellipse(ctx, 0.4, 0.8, 10.8, 10.8); ctx.fill();
+  ctx.fillStyle = '#f0b866'; ellipse(ctx, 0, 0, 10.4, 10.4); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.25)'; ellipse(ctx, -3.5, -4.5, 4.6, 2.6, -0.6); ctx.fill();
+  ctx.fillStyle = '#fffaf0'; for (const [x, y] of SESAME) { ellipse(ctx, x, y, 1, 0.6, x * 0.4); ctx.fill(); }
   ctx.restore();
 };
 // From above, on the griddle.
@@ -295,18 +288,24 @@ const bun = (x, y, r) => {
   ctx.fillStyle = 'rgba(255,255,255,.22)'; ellipse(ctx, x - r * 0.3, y - r * 0.3, r * 0.45, r * 0.3, -0.5); ctx.fill();
   ctx.fillStyle = '#fffaf0'; for (const [u, v] of [[-0.3, 0.2], [0.25, -0.3], [0.4, 0.3], [-0.1, -0.5], [0, 0.55], [-0.55, -0.2]]) { ellipse(ctx, x + u * r, y + v * r, r * 0.1, r * 0.06, u * 3); ctx.fill(); }
 };
-// A slice of strawberry shortcake from the side, about (0, 0) at size `s`.
+// A slice of strawberry shortcake from above, about (0, 0) at size `s`: a wedge of cream with piped cream
+// and strawberries along its curved back, and its cut side showing the sponge, cream and strawberry inside.
 const shortcake = (s) => {
-  ctx.save(); ctx.scale(s, s);
-  ctx.fillStyle = 'rgba(120,80,40,.15)'; ellipse(ctx, 1, 8.6, 12.5, 2.4); ctx.fill();
-  ctx.fillStyle = '#f7dc9c'; rrect(ctx, -11, 3, 22, 5.5, 1.5); ctx.fill();
-  ctx.fillStyle = '#fffaf2'; rrect(ctx, -11, 0.3, 22, 3, 1); ctx.fill();
-  ctx.fillStyle = '#f0647a'; for (const x of [-7.5, -2.5, 2.5, 7.5]) { ellipse(ctx, x, 1.8, 1.9, 1.1); ctx.fill(); }
-  ctx.fillStyle = '#f7dc9c'; rrect(ctx, -11, -4.7, 22, 5.2, 1.5); ctx.fill();
-  ctx.fillStyle = '#fffaf2'; rrect(ctx, -11.5, -7.6, 23, 3.6, 1.8); ctx.fill();
-  for (const x of [-6.5, 0, 6.5]) { ellipse(ctx, x, -8.2, 2.7, 2); ctx.fill(); }
-  strawberry(0, -11.5, 3);
+  ctx.save(); ctx.scale(s, s); ctx.translate(-7, 6); ctx.rotate(-0.75);
+  const R = 17, A = 0.45, wedgeAt = (r, dx = 0, dy = 0) => { ctx.beginPath(); ctx.moveTo(dx, dy); ctx.arc(dx, dy, r, -A, A); ctx.closePath(); };
+  // The cut side, along the wedge's lower edge, a few layers deep.
+  const ex = Math.cos(A) * R, ey = Math.sin(A) * R, nx = -Math.sin(A), ny = Math.cos(A), band = (h0, h1, col) => {
+    ctx.fillStyle = col; ctx.beginPath();
+    ctx.moveTo(nx * h0, ny * h0); ctx.lineTo(ex + nx * h0, ey + ny * h0); ctx.lineTo(ex + nx * h1, ey + ny * h1); ctx.lineTo(nx * h1, ny * h1); ctx.closePath(); ctx.fill();
+  };
+  ctx.fillStyle = 'rgba(120,80,40,.15)'; wedgeAt(R, 1, 1.4); ctx.fill(); ctx.save(); ctx.translate(1, 1.4); band(0, 5.5, 'rgba(120,80,40,.15)'); ctx.restore();
+  band(0, 5.5, '#f7dc9c'); band(2, 3.4, '#fff7ef');
+  ctx.fillStyle = '#f0647a'; for (const k of [0.25, 0.5, 0.75]) { ellipse(ctx, ex * k + nx * 2.7, ey * k + ny * 2.7, 1.4, 0.7, A); ctx.fill(); }
+  ctx.fillStyle = '#f7dc9c'; wedgeAt(R); ctx.fill();
+  ctx.fillStyle = '#fff4e6'; wedgeAt(R - 1.4); ctx.fill();
+  for (const a of [-0.26, 0, 0.26]) { const x = Math.cos(a) * 13.2, y = Math.sin(a) * 13.2; ctx.fillStyle = '#f1e2d2'; ellipse(ctx, x + 0.4, y + 0.5, 2.6, 2.6); ctx.fill(); ctx.fillStyle = '#ffffff'; ellipse(ctx, x, y, 2.6, 2.6); ctx.fill(); }
   ctx.restore();
+  strawberry(0, -6.4 * s, 2.7 * s); strawberry(4.6 * s, -1.4 * s, 2.5 * s);
 };
 const WHISK = () => toolAcross(() => {
   ctx.fillStyle = '#f7b6c8'; rrect(ctx, 11, -2.5, 36, 5, 2.5); ctx.fill();
@@ -348,17 +347,16 @@ const rosemary = (x, y, a) => {
 // Pho: thin slices of beef, bean sprouts, Thai basil, lime and chilli.
 const beefSlice = (x, y, s, rot) => {
   ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-  ctx.fillStyle = '#b77a68'; ellipse(ctx, 0, 0, 6 * s, 3.6 * s); ctx.fill();
-  ctx.fillStyle = '#d9a291'; ellipse(ctx, -0.6 * s, -0.4 * s, 4.2 * s, 2.1 * s); ctx.fill();
-  ctx.strokeStyle = 'rgba(250,228,218,.8)'; ctx.lineWidth = 0.7 * s; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.ellipse(0, 0, 4.8 * s, 2.7 * s, 0, 0.3, 1.6); ctx.stroke();
+  ctx.fillStyle = '#c98f7e'; ellipse(ctx, 0, 0, 6.4 * s, 3.8 * s); ctx.fill();
+  ctx.fillStyle = '#e4b2a2'; ellipse(ctx, -0.5 * s, -0.4 * s, 4.6 * s, 2.4 * s); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.35)'; ellipse(ctx, -2 * s, -1.2 * s, 1.8 * s, 0.8 * s); ctx.fill();
   ctx.restore();
 };
 const sprout = (x, y, a, s = 1) => {
   ctx.save(); ctx.translate(x, y); ctx.rotate(a);
-  ctx.strokeStyle = '#fffbe8'; ctx.lineWidth = 1.1 * s; ctx.lineCap = 'round';
+  ctx.strokeStyle = '#fffbe8'; ctx.lineWidth = 1.6 * s; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(-3.5 * s, 0); ctx.quadraticCurveTo(0, -1.6 * s, 3.5 * s, 0.4 * s); ctx.stroke();
-  ctx.fillStyle = '#f2e38a'; ellipse(ctx, 3.8 * s, 0.5 * s, 1 * s, 0.8 * s); ctx.fill();
+  ctx.fillStyle = '#f2e38a'; ellipse(ctx, 3.9 * s, 0.5 * s, 1.2 * s, 1 * s); ctx.fill();
   ctx.restore();
 };
 const basil = (x, y, s, rot) => {
@@ -380,16 +378,16 @@ const chilliRing = (x, y, r) => {
   ctx.strokeStyle = '#e0523f'; ctx.lineWidth = r * 0.45; ellipse(ctx, x, y, r, r); ctx.stroke();
   ctx.fillStyle = '#fff1c2'; ellipse(ctx, x - r * 0.2, y, r * 0.18, r * 0.12); ctx.fill(); ellipse(ctx, x + r * 0.25, y + r * 0.15, r * 0.18, r * 0.12); ctx.fill();
 };
-// What's in the bowl at size `s` (the broth is drawn first, by whoever calls it).
+// What's in the bowl at size `s` (the broth is drawn first, by whoever calls it): a few chunky pieces,
+// like the other dishes, with the bean sprouts piled on one side.
 const phoToppings = (s) => {
-  noodles(-17 * s, 15 * s, [-8, -3, 2, 7, 12].map((y) => y * s), 1.2 * s, '#fffaf0', 2.4 * s);
-  for (const [x, y, a] of [[-9, -6, 0.4], [0, -9, -0.2], [9, -5, 0.6], [-4, 2, -0.5], [5, 4, 0.2]]) beefSlice(x * s, y * s, s, a);
-  // A good pile of bean sprouts on one side.
-  for (const [x, y, a] of [[-13, 7, 0.5], [-9, 10, -0.3], [-15, 2, 1.2], [-10, 4, 2.4], [-6, 12, 0.9], [-14, 11, -1.1], [-7, 7, 1.8], [-12, 13, 0.1]]) sprout(x * s, y * s, a, s * 1.15);
-  for (const [x, y, a] of [[11, 9, 0.6], [14, 3, -0.4], [7, 12, 1.4]]) basil(x * s, y * s, s, a);
-  limeWedge(2 * s, 11 * s, 4.5 * s, -0.3);
-  for (const [x, y] of [[-2, -3], [12, -10], [-13, -9]]) chilliRing(x * s, y * s, 1.6 * s);
-  springOnion([[3, -4], [-6, -1], [8, 0]].map(([x, y]) => [x * s, y * s]), 1.2 * s);
+  noodles(-15 * s, 14 * s, [-6, -1, 4, 9].map((y) => y * s), 1.2 * s, '#fffaf0', 2.6 * s);
+  for (const [x, y, a] of [[-5, -7, 0.4], [6, -7, -0.3], [4, 1.5, 0.5]]) beefSlice(x * s, y * s, s, a);
+  for (const [x, y, a] of [[-11, 5, 0.5], [-8, 9, -0.3], [-13, 1, 1.2], [-6, 4, 2.3], [-11, 10, 0.1]]) sprout(x * s, y * s, a, s * 1.2);
+  basil(11 * s, 7 * s, s * 1.3, 0.6); basil(13 * s, -1 * s, s * 1.2, -0.5);
+  limeWedge(4 * s, 11 * s, 4.8 * s, -0.3);
+  chilliRing(-3 * s, -1 * s, 1.8 * s); chilliRing(11 * s, -8 * s, 1.8 * s);
+  springOnion([[-1, 5], [8, 3]].map(([x, y]) => [x * s, y * s]), 1.3 * s);
 };
 
 // Korean cold noodles: buckwheat noodles twisted into a nest in icy broth, with beef, cucumber and
@@ -412,19 +410,15 @@ const halfEgg = (x, y, s) => {
   ctx.fillStyle = '#ffcf4a'; ellipse(ctx, x, y, 2.2 * s, 2 * s); ctx.fill();
 };
 const coldNoodles = (s, t, bob) => {
-  // The nest, coiled round and round.
-  ctx.lineCap = 'round';
-  for (const [col, off] of [['#a8968a', 0], ['#c2b2a6', 0.5]]) {
-    ctx.strokeStyle = col; ctx.lineWidth = 1.3 * s; ctx.beginPath();
-    for (let a = off; a < TAU * 3.2; a += 0.2) { const r = (2 + a * 0.62) * s; const x = Math.cos(a) * r, y = Math.sin(a) * r * 0.9; if (a === off) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
-    ctx.stroke();
-  }
-  for (const [x, y, a] of [[8, 3, 0.5], [9, -4, -0.3], [4, 9, 1.2]]) beefSlice(x * s, y * s, s * 0.9, a);
-  matchsticks(-8 * s, -5 * s, s, '#9fd36c', -0.4);
-  matchsticks(-8 * s, 4 * s, s, '#fff3d0', 0.3);
-  halfEgg(0, -1 * s, s);
-  ctx.fillStyle = '#fffaf0'; for (const [x, y] of [[-3, 5], [3, -6], [5, 2], [-4, -5], [1, 6]]) { ellipse(ctx, x * s, y * s, 0.7 * s, 0.4 * s, x); ctx.fill(); }
-  for (const [x, y, r, i] of [[-13, 9, 0.3, 0], [13, -9, -0.4, 1], [-12, -10, 0.8, 2]]) iceCube(x * s, (y + Math.sin(t * 1.4 + i * 2) * bob) * s, s, r + Math.sin(t * 0.9 + i) * 0.1 * bob);
+  // The noodles, twisted into a little mound like a ball of yarn.
+  ctx.lineWidth = 1.5 * s;
+  [-0.2, 0.35, 0.9, 1.45, 2, 2.55].forEach((r, i) => { ctx.strokeStyle = i % 2 ? '#c6b6aa' : '#a8968a'; ctx.beginPath(); ctx.ellipse(-1 * s, 0, 9 * s, 5 * s, r, 0, TAU); ctx.stroke(); });
+  beefSlice(8 * s, 5 * s, s, 0.5); beefSlice(9 * s, -3 * s, s, -0.4);
+  matchsticks(-9 * s, -6 * s, s, '#9fd36c', -0.4);
+  matchsticks(-9 * s, 5 * s, s, '#fff3d0', 0.3);
+  halfEgg(-1 * s, -1 * s, s * 1.1);
+  ctx.fillStyle = '#fffaf0'; for (const [x, y] of [[-4, 4], [3, -5], [2, 4]]) { ellipse(ctx, x * s, y * s, 0.8 * s, 0.5 * s, x); ctx.fill(); }
+  for (const [x, y, r, i] of [[-3, 11, 0.3, 0], [4, -11, -0.4, 1]]) iceCube(x * s, (y + Math.sin(t * 1.4 + i * 2) * bob) * s, s, r + Math.sin(t * 0.9 + i) * 0.1 * bob);
 };
 
 // A bowl of anything: grains underneath, five toppings in wedges round a spoon of sauce, sesame on top.
@@ -463,7 +457,7 @@ const bowlOf = (r) => {
   });
   // Red cabbage.
   wedge(r, start + 4 * W, start + 5 * W, (m) => {
-    ctx.fillStyle = '#b98ad8'; ellipse(ctx, 0, 0, r, r); ctx.fill();
+    ctx.fillStyle = '#c9a7e6'; ellipse(ctx, 0, 0, r, r); ctx.fill();
     ctx.strokeStyle = 'rgba(255,240,255,.75)'; ctx.lineWidth = r * 0.03; ctx.lineCap = 'round';
     for (const d of [0.4, 0.6, 0.8]) { ctx.beginPath(); ctx.arc(0, 0, d * r, m - 0.3, m + 0.25); ctx.stroke(); }
   });
@@ -726,13 +720,10 @@ const DISH = {
       ctx.fillStyle = '#e9dfcf'; ellipse(ctx, 0, 0, 11.5, 11.5); ctx.fill();
       ctx.save(); ctx.beginPath(); ctx.arc(0, 0, 11.5, 0, TAU); ctx.clip(); coldNoodles(0.66, t, 0.3); ctx.restore();
     },
-    // Mustard and vinegar, and scissors to snip the noodles.
+    // Mustard to stir in, and chopsticks.
     side: () => {
-      dip(-9, '#f2c94c'); dip(4, '#c98a5a');
-      ctx.save(); ctx.translate(13.5, 0); ctx.rotate(Math.PI / 2);
-      ctx.strokeStyle = '#f7a8bf'; ctx.lineWidth = 1.3; ellipse(ctx, -1.6, 4.5, 1.4, 1.8); ctx.stroke(); ellipse(ctx, 1.6, 4.5, 1.4, 1.8); ctx.stroke();
-      ctx.strokeStyle = '#b9b3c0'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(-1.2, 2.6); ctx.lineTo(0.8, -5); ctx.moveTo(1.2, 2.6); ctx.lineTo(-0.8, -5); ctx.stroke();
-      ctx.restore();
+      dip(-6, '#f2c94c');
+      ctx.save(); ctx.translate(9, 0); ctx.rotate(Math.PI / 2); ctx.scale(0.42, 1); chopsticks(0); ctx.restore();
     },
   },
   salad: {
@@ -778,7 +769,7 @@ const DISH = {
       for (const [x, y] of [[-9, -6], [-7, 9]]) { ctx.save(); ctx.translate(x, y); ctx.scale(1, flat); patty(0, 0, 8); ctx.restore(); }
       bun(9, -6, 8); bun(10, 9, 8);
     },
-    served: () => burger(0.95),
+    served: () => burger(0.8),
     // Chips in a little cup, and tomato sauce.
     side: () => {
       ctx.strokeStyle = '#ffd35c'; ctx.lineWidth = 2; ctx.lineCap = 'round';
@@ -800,7 +791,7 @@ const DISH = {
       ctx.stroke(); ctx.restore();
       strawberry(-12, -8, 3.4); strawberry(13, 6, 3.4);
     },
-    served: () => { shortcake(0.95); blueberry(-11, 7, 1.7); blueberry(11.5, 6, 1.7); },
+    served: () => shortcake(1),
     side: () => { strawberry(-11, 0, 3.2); fork(5); },
   },
   roast: {
@@ -816,9 +807,9 @@ const DISH = {
       if (busy) { ctx.fillStyle = `rgba(255,255,255,${(0.35 + 0.35 * Math.sin(t * 5)).toFixed(2)})`; ellipse(ctx, -9, -6, 1.2, 1.2); ctx.fill(); ellipse(ctx, 10, 4, 1.2, 1.2); ctx.fill(); }
     },
     served: () => {
-      beans([[-3, 8, 0.2], [0, 10, -0.1], [-6, 9, 0.5]], 4);
-      roastPotato(7, 4, 3.4, 0.5); roastPotato(3, 9.5, 3, -0.4); roastPotato(9.5, -3, 3, 1.2);
-      drumstick(-3, -4, 0.85, -0.5); drumstick(-5, 3, 0.85, 0.3);
+      beans([[1, 10, 0.2], [4, 11.5, -0.1], [-2, 11, 0.4]], 3.6);
+      roastPotato(-8.5, -5, 3.2, 0.5); roastPotato(-9.5, 3, 3, -0.4); roastPotato(-3.5, -10, 2.8, 1.2);
+      drumstick(1.5, -3.5, 0.78, -0.3); drumstick(0, 4, 0.78, 0.25);
     },
     // A jug of gravy, and a little dish of peas.
     side: () => {
