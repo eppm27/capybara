@@ -52,7 +52,7 @@
 /* Folds like the trains: just today, or tomorrow, the next hours, sunset and the weekend too. */
 .sky{position:relative}
 .sky:has(.skyfold){cursor:pointer}
-.sky .skyfold{position:absolute;top:50%;right:3px;transform:translateY(-50%);width:32px;min-height:32px;padding:0;background:none;box-shadow:none;color:var(--soft);font-size:15px}
+.sky .skyfold{position:absolute;top:50%;right:3px;transform:translateY(-50%);width:32px;min-height:32px;padding:0;background:none;box-shadow:none;color:var(--soft);font:600 18px/1 Figtree,sans-serif}
 .sky.open .skyfold{top:8px;transform:none}
 .sky:has(.skyfold) .range,.sky:has(.skyfold) .who{padding-right:28px}
 .sky .hours{list-style:none;margin:12px 0 0;padding:10px 0 0;border-top:1px dashed var(--line);display:grid;grid-template-columns:repeat(var(--cols,auto-fit),minmax(36px,1fr));text-align:center;font-size:11.5px;color:var(--soft)}
@@ -82,7 +82,7 @@
 .trips .route{font:600 15px/1.2 Fredoka,Figtree,sans-serif}
 .trips .next{grid-column:1;display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:12.5px;color:var(--soft)}
 .trips .next .in{font-size:12.5px}
-.trips .chev{grid-column:2;grid-row:1 / span 2;font-size:15px;color:var(--soft)}
+.trips .chev{grid-column:2;grid-row:1 / span 2;padding:0 6px;font:600 18px/1 Figtree,sans-serif;color:var(--soft)}
 /* The fold arrow stays at the far right, open or folded; switching direction sits just inside it. */
 .trips .top{display:grid;grid-template-columns:1fr auto;align-items:center}
 .trips .top .fold{grid-area:1 / 1 / 2 / 3}
@@ -158,6 +158,11 @@
 .brief .detail b{font-weight:600;color:var(--ink)}
 .brief .side{flex:none;margin-left:auto;padding-left:6px;font:600 13.5px/1 Fredoka,Figtree,sans-serif;white-space:nowrap}
 .brief .side.chev{padding:0 6px;font:600 18px/1 Figtree,sans-serif;color:var(--soft)}
+/* Every card has the one arrow: › when tapping opens a box, turned down when it folds open below the
+   card, and up when it's open and folds away. */
+.turn{display:inline-block}
+.turn.down{transform:rotate(90deg)}
+.turn.up{transform:rotate(-90deg)}
 .brief .side .here{display:inline-block;width:12px;height:12px;margin-left:4px;vertical-align:-1px;-webkit-mask:var(--heart);mask:var(--heart)}
 .brief .go{flex:none;margin-left:auto;min-height:34px;padding:0 15px;background:var(--pink);color:var(--pink-ink);font:600 13.5px/34px Figtree,sans-serif}
 /* Dinner: what's been picked (tap for the recipe), or a button to pick something. Its dot is a capsule. */
@@ -177,6 +182,12 @@
 .flowerbox .strip{flex:1;min-width:0;min-height:36px}
 .flowerbox .go{margin-left:0}
 .flowerbox .sill{display:flex;justify-content:center;align-items:flex-end;gap:6px;margin:8px 6px 0 0;padding:8px 6px 10px;border-radius:18px;background:light-dark(#fff7f3,#3a2e40);animation:card-in .3s ease-out}
+.flowerbox .sill.empty{justify-content:flex-start;align-items:center;gap:12px;padding:10px 14px}
+.flowerbox .sill.empty .art{flex:none;width:34px;height:41px}
+.flowerbox .sill.empty .art svg{display:block;width:100%;height:100%}
+.flowerbox .sill.empty .words{display:flex;flex-direction:column;gap:2px;min-width:0;text-align:left}
+.flowerbox .sill.empty b{font:600 14px/1.25 Fredoka,Figtree,sans-serif;color:var(--ink)}
+.flowerbox .sill.empty .words span{font:500 12.5px/1.3 Figtree,sans-serif;color:var(--soft)}
 .flowerbox .jar{display:flex;flex-direction:column;align-items:center;gap:2px;flex:0 1 200px;min-width:0;min-height:0;padding:0;border-radius:14px;background:none;box-shadow:none;color:var(--ink);text-align:center}
 .flowerbox .jar .art{display:block;width:150px;max-width:100%;aspect-ratio:200 / 252}
 .flowerbox .jar .art svg{display:block;width:100%;height:100%}

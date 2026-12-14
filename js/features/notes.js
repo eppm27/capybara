@@ -249,5 +249,7 @@ const doneReading = () => {
   if (reduce) draw(t);
 };
 document.getElementById('read-done').addEventListener('click', doneReading);
+// Writing back: the note is put away as read, and a fresh boat opens to answer it.
+document.getElementById('read-back').addEventListener('click', () => { doneReading(); openBoat(); });
 readDialog.addEventListener('close', () => { if (reading) doneReading(); });
 readDialog.addEventListener('click', (e) => { if (e.target === readDialog) doneReading(); });

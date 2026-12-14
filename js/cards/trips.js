@@ -88,7 +88,7 @@ const renderTrips = () => {
     : `<span>${quiet}</span>`;
   const head = `<button type="button" class="fold" data-fold aria-expanded="${tripsOpen}">
       <span class="route">${esc(STATION_NAMES[trip.from])} → ${esc(STATION_NAMES[trip.to])}</span>
-      ${tripsOpen ? '' : `<span class="next">${nextLine}</span>`}<span class="chev" aria-hidden="true">${tripsOpen ? '\u2303' : '\u2304'}</span></button>`;
+      ${tripsOpen ? '' : `<span class="next">${nextLine}</span>`}<span class="chev" aria-hidden="true"><span class="turn ${tripsOpen ? 'up' : 'down'}">›</span></span></button>`;
   tripsBox.classList.toggle('open', tripsOpen);
   const html = tripsOpen ? `<div class="top">${head}<button type="button" class="swap" data-swap aria-label="Switch direction" title="Switch direction">⇄</button></div>
       <div class="pick"><span>From</span><div>${chips(froms, trip.from, 'from')}</div></div>

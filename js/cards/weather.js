@@ -159,7 +159,7 @@ const skyCard = (name, w, mine, both, alone) => {
   const dayLine = evening ? `Tonight · low ${deg(low)}` : `${skyOf(today.code).word} · ${deg(today.max)} / ${deg(today.min)}`;
   // Folded, just today. Opened up, under the line: the next hours, the next days, and sunset. The
   // top stays just as it was, so nothing jumps.
-  const fold = `<button type="button" class="skyfold" data-sky-fold aria-expanded="${skyOpen}" aria-label="${skyOpen ? 'Less weather' : 'More weather'}"><span aria-hidden="true">${skyOpen ? '⌃' : '⌄'}</span></button>`;
+  const fold = `<button type="button" class="skyfold" data-sky-fold aria-expanded="${skyOpen}" aria-label="${skyOpen ? 'Less weather' : 'More weather'}"><span class="turn ${skyOpen ? 'up' : 'down'}" aria-hidden="true">›</span></button>`;
   return `<article class="card sky${skyOpen ? ' open' : ''}">${head}${fold}
       <div class="now">${live ? skyIcon(now.code ?? today.code, now.day === 0) : skyIcon(today.code, evening || hourNow < 6)}${live ? `<span class="nowbox"><span class="temp">${deg(now.temp)}</span><span class="is">${nowWord(now)}</span>${feelsLike(now)}</span>` : ''}${dots}</div>
       <p class="range">${dayLine}${todayTag}</p>
@@ -333,10 +333,16 @@ const findTown = async () => {
   const name = townInput.value.trim(), ask = ++townAsk;
   if (name.length < 2) { townList.innerHTML = ''; townNote.textContent = ''; return; }
   try {
-    const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=5&language=en&format=json`);
-    const data = await res.json();
+    // Australian places first (a suburb shares its name with towns all over the world), then the rest
+    // of the world, for when one of you is away.
+    const look = (more) => fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=5&language=en&format=json${more}`)
+      .then((res) => res.json()).then((data) => data.results || []);
+    const [home, away] = await Promise.all([look('&countryCode=AU'), look('').catch(() => [])]);
     if (ask !== townAsk) return;
-    townFound = (data.results || []).filter((r) => Number.isFinite(r.latitude) && Number.isFinite(r.longitude));
+    const seen = new Set();
+    townFound = [...home, ...away]
+      .filter((r) => Number.isFinite(r.latitude) && Number.isFinite(r.longitude) && !seen.has(r.id) && seen.add(r.id))
+      .slice(0, 6);
     townNote.textContent = townFound.length ? '' : 'Nowhere by that name';
     townList.innerHTML = townFound.map((r, i) => `<button type="button" data-town="${i}"><b>${esc(r.name)}</b><span>${esc([r.admin1, r.country].filter(Boolean).join(', '))}</span></button>`).join('');
   } catch {

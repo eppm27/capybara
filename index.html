@@ -23,7 +23,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#fff5f2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#231b29" media="(prefers-color-scheme: dark)">
-<meta name="claude:search" content="A top-down hot spring where two capybaras named Jonny and Ellis soak together. Four spots around the spring are things to do together: tap the nap mat and they cuddle up and doze off, tap the cooking pot and they cook something together, a different dish each time (hotpot, ramen, dumplings, onsen eggs, sushi, curry, fried rice, grilled pumpkin, quesadillas or pizza), and share it on a floating tray, tap the gym and they lift tiny dumbbells in sweatbands, tap the cushion of controllers and they play games side by side. A bamboo spout pours water in, mandarins can be dropped in the water or stacked on their heads and tidied into a basket, a little sign counts the days they've been together, the light follows the time of day with lanterns and fireflies at night, the seasons follow the Australian calendar with jacaranda in spring, frangipani in summer, falling leaves in autumn and snow in winter, and a letter on a lily pad opens a love card. A cute couple's gift.">
+<meta name="claude:search" content="A top-down hot spring where two capybaras named Jonny and Ellis soak together, a little home-screen app for a couple. Four spots around the spring are things to do together: tap the nap mat and they cuddle up and doze off, tap the cooking pot and they cook something together and share it on a floating tray, tap the gym and they lift tiny dumbbells in sweatbands, tap the cushion of controllers and they play games side by side. A wardrobe on the rocks dresses each capybara up in hats, glasses, necklaces and outfits (pyjamas, swimwear, Christmas jumpers, graduation gowns and wedding clothes), and both phones see what is worn. Paper boats carry notes between the two phones, a lucky mandarin picks one of you, holding a capybara sends a heart or sets a mood, a sign counts the days together, and a letter on a lily pad opens a love card. The light follows the time of day, the seasons follow the Australian calendar, and rain and snow follow the real weather. Under the spring are cards for someone on their way, flights, the weather, what to cook (a gacha machine of twenty dishes with a shared shopping list), flowers to pick for each other, trains between your places, and keepsakes. A cute couple's gift.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="For my hubby">
 <!-- Link previews need an absolute image address; this one is the love card, served from the GitHub repo. -->
@@ -49,14 +49,15 @@
   </div>
 </div>
 
-<!-- Below the spring on an upright phone: the weather where you are, and trains between your places. -->
-<section class="below" aria-label="Weather, transport, flowers, cooking and memories">
-  <div class="skies" id="skies"></div>
-  <div class="flights" id="flights" hidden></div>
-  <div class="card trips" id="trips"></div>
+<!-- Below the spring on an upright phone, in order of how soon they matter: right now (someone on the
+     way, a flight in the air), then today (weather, dinner, flowers), then trains when you need them. -->
+<section class="below" aria-label="On the way, flights, weather, cooking, flowers, trains and memories">
   <div class="onways" id="onway" hidden></div>
-  <div class="flowers" id="flowers" hidden></div>
+  <div class="flights" id="flights" hidden></div>
+  <div class="skies" id="skies"></div>
   <div class="dinners" id="dinner" hidden></div>
+  <div class="flowers" id="flowers" hidden></div>
+  <div class="card trips" id="trips"></div>
   <div class="keepsakes" id="keeps-card" hidden></div>
 </section>
 
@@ -185,7 +186,7 @@
 
 <dialog id="read" class="box" aria-labelledby="read-from" tabindex="-1">
   <div class="paper"><p class="text" id="read-text"></p><p class="from" id="read-from"></p></div>
-  <div class="row"><button type="button" class="go" id="read-done">Close</button></div>
+  <div class="row"><button type="button" class="later" id="read-done">Close</button><button type="button" class="go" id="read-back">Write back</button></div>
 </dialog>
 
 <dialog id="bloom" class="box" aria-labelledby="bloom-title" tabindex="-1">

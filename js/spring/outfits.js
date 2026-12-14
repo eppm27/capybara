@@ -3,7 +3,7 @@
 
 // Hats drawn side-on, standing upright with their bottom edge at y = 0: the party hat on the head on
 // a birthday or the anniversary, and in the picker the tall hats, which read best from the side.
-const UPRIGHT = { party: [0.95, 16], chef: [0.78, 14], tophat: [0.86, 12], santa: [0.85, 12], witch: [0.82, 14], bunny: [0.8, 14], antlers: [0.85, 12], tiara: [0.95, 9] };
+const UPRIGHT = { party: [0.95, 16], chef: [0.78, 14], tophat: [0.86, 12], santa: [0.85, 12], witch: [0.82, 14], bunny: [0.8, 14], antlers: [0.85, 12], tiara: [1.12, 9] };
 // The witch's hat's plums: the brim, the cone and its shaded side.
 const WITCH = { brim: '#5c4a7a', wall: '#6d5a90', side: '#5a4979' };
 const fluff = (x, y, r, fill, under) => {
@@ -106,8 +106,8 @@ const hatItem = (kind, tag, t) => {
   } else if (kind === 'tiara') {
     // A silver tiara with a pink gem in the middle.
     ctx.save(); ctx.scale(1.35, 1.35);
-    ctx.fillStyle = '#c8c2d4';
-    ctx.beginPath(); ctx.moveTo(-12, 1); ctx.lineTo(-12, -5); ctx.lineTo(-7.5, -10); ctx.lineTo(-4, -5.5); ctx.lineTo(0, -15); ctx.lineTo(4, -5.5); ctx.lineTo(7.5, -10); ctx.lineTo(12, -5); ctx.lineTo(12, 1); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#c8c2d4'; ctx.strokeStyle = '#8e86a6'; ctx.lineWidth = 1.1; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(-12, 1); ctx.lineTo(-12, -5); ctx.lineTo(-7.5, -10); ctx.lineTo(-4, -5.5); ctx.lineTo(0, -15); ctx.lineTo(4, -5.5); ctx.lineTo(7.5, -10); ctx.lineTo(12, -5); ctx.lineTo(12, 1); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#efecf5';
     ctx.beginPath(); ctx.moveTo(-11, 0); ctx.lineTo(-11, -4.5); ctx.lineTo(-7.5, -8.5); ctx.lineTo(-4, -4.5); ctx.lineTo(0, -13); ctx.lineTo(4, -4.5); ctx.lineTo(7.5, -8.5); ctx.lineTo(11, -4.5); ctx.lineTo(11, 0); ctx.closePath(); ctx.fill();
     ctx.fillStyle = wc.main; ellipse(ctx, 0, -6.5, 2.4, 3); ctx.fill();
@@ -376,13 +376,13 @@ const wornOnHead = (kind, tag) => {
     ctx.fillStyle = g; ellipse(ctx, x, 0, R, R); ctx.fill();
     ctx.fillStyle = her ? wc.deep : wc.main; ellipse(ctx, x, 0, 3.2, 3.2); ctx.fill();
   } else if (kind === 'earmuffs') {
-    // A band over the head and a fluffy muff over each ear.
+    // A band over the head and a fluffy muff over each ear, in their own colour.
     const her = tag === '#ffc2d5';
     ctx.strokeStyle = 'rgba(60,40,30,.16)'; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.moveTo(-9.5, -18); ctx.quadraticCurveTo(-2.5, 2, -9.5, 22); ctx.stroke();
-    ctx.strokeStyle = wc.main; ctx.lineWidth = 3.6;
+    ctx.strokeStyle = wc.deep; ctx.lineWidth = 3.6;
     ctx.beginPath(); ctx.moveTo(-11, -20); ctx.quadraticCurveTo(-4, 0, -11, 20); ctx.stroke();
-    for (const s of [-1, 1]) fluff(-12, s * 20.5, 9.5, her ? '#fffaf5' : '#c9ad8c', her ? '#eadfe2' : '#a88d6e');
+    for (const s of [-1, 1]) fluff(-12, s * 20.5, 9.5, MUFFS[her ? 'Ellis' : 'Jonny'].fill, MUFFS[her ? 'Ellis' : 'Jonny'].under);
   } else if (kind === 'mortarboard') {
     // A graduation cap: a snug cap on the head with the flat square board on top of it, and a tassel
     // in their colour (lavender for Jonny, pink for Ellis) hanging off the board.
@@ -400,17 +400,17 @@ const wornOnHead = (kind, tag) => {
     ctx.restore();
   } else if (kind === 'beanie' || kind === 'bobble') {
     // A knitted hat, snug over the back of the head with the ears poking out, a pom-pom on top:
-    // oatmeal with a lavender pom for Jonny, cream with pink stripes and a big fluffy pom for Ellis.
+    // oatmeal with a lavender pom for Jonny, pink with cream stripes and a big fluffy pom for Ellis.
     const her = kind === 'bobble';
     ctx.fillStyle = 'rgba(60,40,30,.16)'; rrect(ctx, -19, -16.5, 28, 35, 15); ctx.fill();
-    ctx.fillStyle = her ? '#f7f0e8' : '#e8dcc6'; rrect(ctx, -21, -17.5, 27, 35, 15); ctx.fill();
-    ctx.strokeStyle = her ? 'rgba(200,170,160,.4)' : 'rgba(170,145,110,.4)'; ctx.lineWidth = 1.3;
+    ctx.fillStyle = her ? wc.main : '#e8dcc6'; rrect(ctx, -21, -17.5, 27, 35, 15); ctx.fill();
+    ctx.strokeStyle = her ? 'rgba(200,80,120,.3)' : 'rgba(170,145,110,.4)'; ctx.lineWidth = 1.3;
     for (const y of [-10, -5, 0, 5, 10]) { ctx.beginPath(); ctx.moveTo(-1, y); ctx.quadraticCurveTo(-10, y * 1.05, -17, y * 0.7); ctx.stroke(); }
-    if (her) { ctx.strokeStyle = wc.main; ctx.lineWidth = 2.4; for (const r of [12.5, 16]) { ctx.beginPath(); ctx.ellipse(-8, 0, r * 0.75, r, 0, Math.PI * 0.62, Math.PI * 1.38); ctx.stroke(); } }
-    ctx.fillStyle = her ? '#efe3d8' : '#d6c6aa'; rrect(ctx, -1, -18.5, 8.5, 37, 4.2); ctx.fill();
+    if (her) { ctx.strokeStyle = '#fff4ec'; ctx.lineWidth = 2.4; for (const r of [12.5, 16]) { ctx.beginPath(); ctx.ellipse(-8, 0, r * 0.75, r, 0, Math.PI * 0.62, Math.PI * 1.38); ctx.stroke(); } }
+    ctx.fillStyle = her ? wc.deep : '#d6c6aa'; rrect(ctx, -1, -18.5, 8.5, 37, 4.2); ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 1.1;
     for (let y = -15.5; y <= 15.5; y += 3.1) { ctx.beginPath(); ctx.moveTo(0.5, y); ctx.lineTo(6, y); ctx.stroke(); }
-    if (her) fluff(-8, 0, 9, '#fffaf5', '#e8dde0');
+    if (her) fluff(-8, 0, 9, '#fffaf5', wc.deep);
     else {
       shade(-8, 0, 7, 7);
       ctx.fillStyle = wc.main; ellipse(ctx, -8, 0, 7, 7); ctx.fill();
@@ -559,7 +559,7 @@ const wornOnFace = (kind, tag) => {
     ctx.fillStyle = sn.dot; ellipse(ctx, 2, -26.5, 1.6, 1.6); ctx.fill();
   } else if (kind === 'goggles') {
     // Mirrored ski goggles: one wide lens across both eyes on a strap round the back of the head.
-    const strap = her ? wc.main : '#3a3544';
+    const strap = her ? '#c4b0f7' : '#3a3544';
     ctx.strokeStyle = 'rgba(60,40,30,.16)'; ctx.lineWidth = 5;
     ctx.beginPath(); ctx.ellipse(-1, 1.5, 13, 22.5, 0, Math.PI * 0.5, Math.PI * 1.5); ctx.stroke();
     ctx.strokeStyle = strap; ctx.lineWidth = 4.5;
@@ -605,6 +605,11 @@ const wornOnFace = (kind, tag) => {
     }
   }
   ctx.restore();
+};
+// The earmuffs: lavender for Jonny, pink for Ellis, so they show against the fur.
+const MUFFS = {
+  Jonny: { fill: '#cdbdf7', under: '#9a80e6' },
+  Ellis: { fill: '#ffc2d5', under: '#f07aa0' },
 };
 // The snorkel masks: the strap, frame and tube, the mouthpiece, and a dot in their own colour.
 const SNORKEL = {
@@ -678,20 +683,19 @@ const wornAtNeck = (kind, tag) => {
   ctx.save();
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   if (kind === 'bowtie') {
-    // A white collar round the back of the neck, with a navy bow tie on it out past a backwards cap's peak.
-    ctx.fillStyle = '#fffaf2'; rrect(ctx, -32, -22, 16, 44, 7); ctx.fill();
-    ctx.fillStyle = 'rgba(60,40,30,.08)'; rrect(ctx, -32, -22, 4, 44, 2); ctx.fill();
-    ctx.save(); ctx.translate(-10.5, 0);
-    ctx.fillStyle = 'rgba(60,40,30,.16)';
-    ctx.beginPath(); ctx.moveTo(-22.5, 2); ctx.lineTo(-27.5, -9); ctx.lineTo(-17.5, -9); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(-22.5, 2); ctx.lineTo(-27.5, 13); ctx.lineTo(-17.5, 13); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#56628f';
-    for (const s of [-1, 1]) {
-      ctx.beginPath(); ctx.moveTo(-24, 0); ctx.lineTo(-29.5, s * 11); ctx.quadraticCurveTo(-24, s * 12.5, -18.5, s * 11); ctx.closePath(); ctx.fill();
-    }
+    // A thin white collar round the back of the neck, and a big navy bow tie on it, dotted in his colour.
+    ctx.fillStyle = 'rgba(60,40,30,.14)'; rrect(ctx, -28.5, -20.5, 7, 43, 3.5); ctx.fill();
+    ctx.fillStyle = '#fffaf2'; rrect(ctx, -30, -22, 7, 44, 3.5); ctx.fill();
+    ctx.save(); ctx.translate(-31, 0);
+    const wing = (sy) => { ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-7, sy * 4, -6, sy * 13); ctx.quadraticCurveTo(0, sy * 15, 6, sy * 13); ctx.quadraticCurveTo(7, sy * 4, 0, 0); ctx.closePath(); };
+    ctx.fillStyle = 'rgba(60,40,30,.18)'; for (const sy of [-1, 1]) { ctx.save(); ctx.translate(1.2, 1.6); wing(sy); ctx.fill(); ctx.restore(); }
+    ctx.fillStyle = '#56628f'; for (const sy of [-1, 1]) { wing(sy); ctx.fill(); }
+    ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1;
+    for (const sy of [-1, 1]) { ctx.beginPath(); ctx.moveTo(-2, sy * 4); ctx.lineTo(-3, sy * 11); ctx.stroke(); ctx.beginPath(); ctx.moveTo(2, sy * 4); ctx.lineTo(3, sy * 11); ctx.stroke(); }
     ctx.fillStyle = wc.main;
-    for (const [x, y] of [[-25.5, -7], [-22, -4.5], [-25.5, 7], [-22, 4.5]]) { ellipse(ctx, x, y, 1.1, 1.1); ctx.fill(); }
-    ctx.fillStyle = '#46507a'; rrect(ctx, -27, -3, 6, 6, 2.5); ctx.fill();
+    for (const [x, y] of [[-2.5, -8], [2.5, -10.5], [-2.5, 8], [2.5, 10.5], [0, -12.8], [0, 12.8]]) { ellipse(ctx, x, y, 1.2, 1.2); ctx.fill(); }
+    ctx.fillStyle = '#46507a'; rrect(ctx, -4, -3.5, 8, 7, 3); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.2)'; rrect(ctx, -3, -2.6, 3, 2, 1); ctx.fill();
     ctx.restore();
   } else if (kind === 'pearls') {
     // A string of pearls round the back of the neck, with a little pink heart in the middle.
@@ -708,8 +712,8 @@ const wornAtNeck = (kind, tag) => {
     ctx.restore();
   } else if (kind === 'scarf') {
     // A knitted scarf wound round the neck, its two ends trailing back over the shoulders:
-    // green with cream stripes for Jonny, cream with pink stripes for Ellis.
-    const her = tag === '#ffc2d5', main = her ? '#fff4ec' : '#5e8a6a', stripe = her ? wc.main : '#f3ead9';
+    // green with cream stripes for Jonny, pink with cream stripes for Ellis.
+    const her = tag === '#ffc2d5', main = her ? wc.main : '#5e8a6a', stripe = her ? '#fff4ec' : '#f3ead9';
     for (const [s, ang] of [[-1, -0.32], [1, 0.12]]) {
       ctx.save(); ctx.translate(-30, s * 8); ctx.rotate(Math.PI + ang);
       ctx.fillStyle = 'rgba(60,40,30,.16)'; rrect(ctx, 1, -3.5, 26, 10, 3); ctx.fill();
@@ -783,9 +787,10 @@ const outfitIcon = (key, tag, t) => {
   }
   if (key === 'earmuffs') {
     ctx.translate(0, 3);
-    ctx.strokeStyle = wc.main; ctx.lineWidth = 3.4;
+    ctx.strokeStyle = wc.deep; ctx.lineWidth = 3.4;
     ctx.beginPath(); ctx.arc(0, 2, 13, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
-    for (const s of [-1, 1]) fluff(s * 13, 4, 7.5, her ? '#fffaf5' : '#c9ad8c', her ? '#eadfe2' : '#a88d6e');
+    const m = MUFFS[her ? 'Ellis' : 'Jonny'];
+    for (const s of [-1, 1]) fluff(s * 13, 4, 7.5, m.fill, m.under);
     return;
   }
   if (key === 'mortarboard') {
@@ -820,14 +825,15 @@ const outfitIcon = (key, tag, t) => {
     return;
   }
   if (key === 'bobble') {
+    // A pink knitted hat with cream stripes, a deeper pink ribbed brim and a big cream pom-pom.
     ctx.translate(0, 8);
-    ctx.fillStyle = '#f7f0e8';
+    ctx.fillStyle = wc.main;
     ctx.beginPath(); ctx.ellipse(0, -2, 15, 16, 0, Math.PI, TAU); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = wc.main; for (const y of [-9, -13.5]) { ctx.save(); ctx.beginPath(); ctx.ellipse(0, -2, 15, 16, 0, Math.PI, TAU); ctx.clip(); ctx.fillRect(-16, y, 32, 2.4); ctx.restore(); }
-    ctx.fillStyle = '#efe3d8'; rrect(ctx, -16, -6, 32, 8, 4); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.2;
+    ctx.fillStyle = '#fff4ec'; for (const y of [-9, -13.5]) { ctx.save(); ctx.beginPath(); ctx.ellipse(0, -2, 15, 16, 0, Math.PI, TAU); ctx.clip(); ctx.fillRect(-16, y, 32, 2.4); ctx.restore(); }
+    ctx.fillStyle = wc.deep; rrect(ctx, -16, -6, 32, 8, 4); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1.2;
     for (let x = -13; x <= 13; x += 3.25) { ctx.beginPath(); ctx.moveTo(x, -5); ctx.lineTo(x, 1); ctx.stroke(); }
-    fluff(0, -20, 7.5, '#fffaf5', '#e8dde0');
+    fluff(0, -20, 7.5, '#fffaf5', wc.deep);
     return;
   }
   if (key === 'specs') {
@@ -858,44 +864,44 @@ const outfitIcon = (key, tag, t) => {
     return;
   }
   if (key === 'trunks') {
-    // Jonny's swim shorts from the front: sea-green with white waves, and a drawstring in his colour.
-    const sh = () => { ctx.beginPath(); ctx.moveTo(-13, -10); ctx.lineTo(13, -10); ctx.lineTo(15.5, 11); ctx.lineTo(3.5, 12); ctx.lineTo(0, 3); ctx.lineTo(-3.5, 12); ctx.lineTo(-15.5, 11); ctx.closePath(); };
+    // Jonny's board shorts from the front: short and wide in the leg, sea-green with sunny side
+    // stripes, white hibiscus and a lace-up tie in his colour.
+    const sh = () => { ctx.beginPath(); ctx.moveTo(-14, -9); ctx.lineTo(14, -9); ctx.lineTo(17.5, 7); ctx.lineTo(3, 8.5); ctx.lineTo(0, 1); ctx.lineTo(-3, 8.5); ctx.lineTo(-17.5, 7); ctx.closePath(); };
     ctx.fillStyle = 'rgba(60,40,30,.13)'; ctx.save(); ctx.translate(1, 1.5); sh(); ctx.fill(); ctx.restore();
     ctx.fillStyle = SWIM.Jonny.main; sh(); ctx.fill();
     ctx.save(); sh(); ctx.clip();
-    ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.4;
-    for (const y of [-3, 4, 11]) { ctx.beginPath(); for (let x = -16; x <= 16; x += 1) ctx.lineTo(x, y + Math.sin(x * 0.7) * 1.3); ctx.stroke(); }
-    ctx.fillStyle = 'rgba(255,255,255,.18)'; ellipse(ctx, -8, -4, 3.5, 2.2, -0.3); ctx.fill();
+    ctx.fillStyle = SWIM.Jonny.side;
+    for (const sx of [-1, 1]) { ctx.beginPath(); ctx.moveTo(sx * 12, -9); ctx.lineTo(sx * 15, -9); ctx.lineTo(sx * 18.5, 8); ctx.lineTo(sx * 15, 8); ctx.closePath(); ctx.fill(); }
+    for (const [x, y] of [[-7, -2], [7.5, 2.5], [-9, 5.5]]) hibiscus(x, y, 3.4);
     ctx.restore();
-    ctx.fillStyle = SWIM.Jonny.deep; rrect(ctx, -13.5, -13, 27, 4.5, 2); ctx.fill();
+    ctx.fillStyle = SWIM.Jonny.deep; rrect(ctx, -14.5, -12, 29, 4.5, 2); ctx.fill();
     ctx.strokeStyle = wc.main; ctx.lineWidth = 1.3;
-    for (const sx of [-1, 1]) { ctx.beginPath(); ctx.moveTo(0, -10.5); ctx.quadraticCurveTo(sx * 3, -6, sx * 2, -3.5); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(-1.5, -8); ctx.lineTo(1.5, -5); ctx.moveTo(1.5, -8); ctx.lineTo(-1.5, -5); ctx.stroke();
+    for (const sx of [-1, 1]) { ctx.beginPath(); ctx.moveTo(0, -9.5); ctx.quadraticCurveTo(sx * 3, -6.5, sx * 2.5, -2.5); ctx.stroke(); }
     return;
   }
   if (key === 'swimsuit') {
-    // Ellis's swimsuit from the front: coral with white polka dots, a frill along the top and a
-    // little bow in her colour.
-    const sw = () => {
-      ctx.beginPath(); ctx.moveTo(-9, -17); ctx.lineTo(-6.5, -17); ctx.lineTo(-5.5, -9); ctx.quadraticCurveTo(0, -5.5, 5.5, -9); ctx.lineTo(6.5, -17); ctx.lineTo(9, -17);
-      ctx.lineTo(9.5, -6); ctx.quadraticCurveTo(11.5, 3, 9.5, 8); ctx.quadraticCurveTo(5, 12.5, 3, 17); ctx.lineTo(-3, 17); ctx.quadraticCurveTo(-5, 12.5, -9.5, 8);
-      ctx.quadraticCurveTo(-11.5, 3, -9.5, -6); ctx.closePath();
-    };
-    ctx.fillStyle = 'rgba(60,40,30,.13)'; ctx.save(); ctx.translate(1, 1.5); sw(); ctx.fill(); ctx.restore();
-    ctx.fillStyle = SWIM.Ellis.main; sw(); ctx.fill();
-    ctx.save(); sw(); ctx.clip();
-    ctx.fillStyle = 'rgba(255,255,255,.92)';
-    for (let y = -4, r = 0; y <= 16; y += 4.5, r++) for (let x = -10 + (r % 2) * 2.5; x <= 10; x += 5) { ellipse(ctx, x, y, 1.1, 1.1); ctx.fill(); }
-    ctx.fillStyle = 'rgba(255,255,255,.18)'; ellipse(ctx, -6, -2, 2.5, 4, 0.2); ctx.fill();
-    ctx.restore();
-    ctx.fillStyle = SWIM.Ellis.deep;
-    // A frill along the neckline.
-    for (let i = 0; i <= 6; i++) { const t = i / 6, x = -5.5 + 11 * t, y = (1 - t) ** 2 * -9 + 2 * (1 - t) * t * -5.5 + t * t * -9; ellipse(ctx, x, y, 1.4, 1.4); ctx.fill(); }
-    ctx.fillStyle = wc.main; for (const sx of [-1, 1]) { ellipse(ctx, sx * 2.6, 0, 2.6, 1.8, sx * -0.3); ctx.fill(); }
-    ctx.fillStyle = wc.deep; ellipse(ctx, 0, 0, 1.2, 1.2); ctx.fill();
+    // Ellis's bikini from the front: a coral halter top and bottoms with white polka dots, a frill
+    // along the bottoms and little bows in her colour.
+    const top = (sx) => { ctx.beginPath(); ctx.moveTo(sx * 1, -4); ctx.quadraticCurveTo(sx * 2, -12, sx * 7, -14); ctx.quadraticCurveTo(sx * 12, -9, sx * 13, -4); ctx.closePath(); };
+    const bot = () => { ctx.beginPath(); ctx.moveTo(-12, 3); ctx.lineTo(12, 3); ctx.quadraticCurveTo(9, 8, 3, 15); ctx.lineTo(-3, 15); ctx.quadraticCurveTo(-9, 8, -12, 3); ctx.closePath(); };
+    ctx.strokeStyle = SWIM.Ellis.deep; ctx.lineWidth = 1.2;
+    for (const sx of [-1, 1]) { ctx.beginPath(); ctx.moveTo(sx * 7, -14); ctx.lineTo(sx * 2.5, -19); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(-13, -4); ctx.lineTo(13, -4); ctx.stroke();
+    for (const shape of [() => top(-1), () => top(1), bot]) {
+      ctx.fillStyle = 'rgba(60,40,30,.13)'; ctx.save(); ctx.translate(1, 1.5); shape(); ctx.fill(); ctx.restore();
+      ctx.fillStyle = SWIM.Ellis.main; shape(); ctx.fill();
+      ctx.save(); shape(); ctx.clip(); ctx.fillStyle = 'rgba(255,255,255,.92)';
+      for (let y = -15, r = 0; y <= 16; y += 4.2, r++) for (let x = -13 + (r % 2) * 2.2; x <= 13; x += 4.4) { ellipse(ctx, x, y, 1.05, 1.05); ctx.fill(); }
+      ctx.restore();
+    }
+    ctx.fillStyle = SWIM.Ellis.deep; for (let x = -10.5; x <= 10.6; x += 3) { ellipse(ctx, x, 3.2, 1.4, 1.4); ctx.fill(); }
+    ctx.fillStyle = wc.main; for (const sx of [-1, 1]) { ellipse(ctx, sx * 2.3, -3.5, 2.4, 1.7, sx * -0.3); ctx.fill(); }
+    ctx.fillStyle = wc.deep; ellipse(ctx, 0, -3.5, 1.1, 1.1); ctx.fill();
     return;
   }
   if (key === 'goggles') {
-    ctx.strokeStyle = her ? wc.main : '#3a3544'; ctx.lineWidth = 4;
+    ctx.strokeStyle = her ? '#c4b0f7' : '#3a3544'; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.moveTo(-20, 1); ctx.lineTo(20, 1); ctx.stroke();
     const g = ctx.createLinearGradient(-15, 0, 15, 0);
     if (her) { g.addColorStop(0, '#ffc0d8'); g.addColorStop(0.5, '#d9b3ff'); g.addColorStop(1, '#a58bf0'); }
@@ -983,7 +989,7 @@ const outfitIcon = (key, tag, t) => {
     return;
   }
   if (key === 'scarf') {
-    const main = her ? '#fff4ec' : '#5e8a6a', stripe = her ? wc.main : '#f3ead9';
+    const main = her ? wc.main : '#5e8a6a', stripe = her ? '#fff4ec' : '#f3ead9';
     ctx.fillStyle = main; rrect(ctx, -16, -12, 32, 10, 5); ctx.fill();
     ctx.save(); ctx.translate(6, -4); ctx.rotate(0.12);
     ctx.fillStyle = main; rrect(ctx, -5, 0, 10, 20, 2.5); ctx.fill();
@@ -1137,10 +1143,12 @@ const outfitIcon = (key, tag, t) => {
   if (key === 'pearls') {
     for (let i = 0; i <= 8; i++) {
       const a = Math.PI * (0.12 + (i / 8) * 0.76), x = Math.cos(a) * 15, y = -9 + Math.sin(a) * 15;
-      ctx.fillStyle = '#e8dce4'; ellipse(ctx, x + 0.6, y + 0.7, 2.7, 2.7); ctx.fill();
-      ctx.fillStyle = '#fffaf5'; ellipse(ctx, x, y, 2.5, 2.5); ctx.fill();
+      ctx.fillStyle = 'rgba(60,40,30,.14)'; ellipse(ctx, x + 0.7, y + 0.9, 3.1, 3.1); ctx.fill();
+      ctx.fillStyle = '#fffaf5'; ellipse(ctx, x, y, 3.1, 3.1); ctx.fill();
+      ctx.strokeStyle = '#c7b3c6'; ctx.lineWidth = 1.1; ellipse(ctx, x, y, 3.1, 3.1); ctx.stroke();
+      ctx.fillStyle = '#fff'; ellipse(ctx, x - 1, y - 1, 0.9, 0.9); ctx.fill();
     }
-    heartPath(ctx, 0, 12.5, 6); ctx.fillStyle = wc.deep; ctx.fill();
+    heartPath(ctx, 0, 12.5, 7); ctx.fillStyle = wc.deep; ctx.fill();
     return;
   }
   if (key === 'bow') {

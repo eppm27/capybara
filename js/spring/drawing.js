@@ -73,10 +73,16 @@ const JUMPER = {
   Jonny: { main: '#5e8a6a', band: '#f3ead9', zig: '#d1544a', flake: '#fffaf2', sleeve: 'rgba(94,138,106,.8)', cuff: 'rgba(243,234,217,.9)' },
   Ellis: { main: '#e3646f', band: '#fff4ec', zig: '#7fb08a', flake: '#fffaf2', sleeve: 'rgba(227,100,111,.8)', cuff: 'rgba(255,244,236,.9)' },
 };
-// Swimwear: sea-green shorts with white waves for Jonny, a coral swimsuit with white dots for Ellis.
+// Swimwear: sea-green board shorts with sunny side stripes for Jonny, a coral bikini with white dots for Ellis.
 const SWIM = {
-  Jonny: { main: '#5fbfb6', deep: '#3f9f97', leg: 'rgba(95,191,182,.8)', cuff: 'rgba(63,159,151,.9)' },
+  Jonny: { main: '#5fbfb6', deep: '#3f9f97', side: '#ffd36e', leg: 'rgba(95,191,182,.8)', cuff: 'rgba(255,211,110,.95)' },
   Ellis: { main: '#ff9a8b', deep: '#ee7d70' },
+};
+// A little white hibiscus with a yellow middle, for the board shorts.
+const hibiscus = (x, y, r) => {
+  ctx.fillStyle = '#fffaf2';
+  for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU - Math.PI / 2; ellipse(ctx, x + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.55, r * 0.5, r * 0.5); ctx.fill(); }
+  ctx.fillStyle = '#ffd36e'; ellipse(ctx, x, y, r * 0.3, r * 0.3); ctx.fill();
 };
 // A little rose in their colour with a leaf, for a buttonhole.
 const buttonRose = (x, y, r, wc) => {
@@ -140,40 +146,44 @@ const wornOnBody = (kind, her, wc) => {
     ctx.strokeStyle = 'rgba(0,0,0,.14)'; ctx.lineWidth = 1;
     for (let y = -16; y <= 16; y += 3) { ctx.beginPath(); ctx.moveTo(-26, y); ctx.lineTo(-19, y); ctx.stroke(); }
   } else if (kind === 'trunks') {
-    // Jonny's swim shorts: sea-green with white waves rolling down them, a waistband, and a
-    // drawstring in his colour.
+    // Jonny's board shorts: shorter than his pyjamas, sea-green with a sunny stripe down each side,
+    // little white hibiscus flowers, a waistband and a lace-up tie in his colour.
     ctx.save(); clipBody();
-    ctx.fillStyle = SWIM.Jonny.main; ctx.fillRect(-112, -50, 62, 100);
-    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2;
-    for (let y = -36; y <= 36; y += 12) { ctx.beginPath(); for (let x = -112; x <= -54; x += 2) ctx.lineTo(x, y + Math.sin(x * 0.32) * 2.2); ctx.stroke(); }
-    const g = ctx.createRadialGradient(-74, -14, 2, -74, -14, 30);
-    g.addColorStop(0, 'rgba(255,255,255,.2)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = g; ctx.fillRect(-112, -50, 62, 100);
-    ctx.fillStyle = SWIM.Jonny.deep; ctx.fillRect(-55, -50, 5.5, 100);
+    ctx.fillStyle = SWIM.Jonny.main; ctx.fillRect(-112, -50, 52, 100);
+    ctx.fillStyle = SWIM.Jonny.side; ctx.fillRect(-112, -50, 52, 22); ctx.fillRect(-112, 28, 52, 22);
+    ctx.fillStyle = '#fffaf2'; ctx.fillRect(-112, -28.8, 52, 1.6); ctx.fillRect(-112, 27.2, 52, 1.6);
+    for (const [x, y] of [[-74, -14], [-92, -3], [-76, 13], [-97, 16], [-96, -19]]) hibiscus(x, y, 4.4);
+    const g = ctx.createRadialGradient(-80, -12, 2, -80, -12, 28);
+    g.addColorStop(0, 'rgba(255,255,255,.18)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(-112, -50, 52, 100);
+    ctx.fillStyle = SWIM.Jonny.deep; ctx.fillRect(-64, -50, 5, 100);
     ctx.restore();
     ctx.strokeStyle = wc.main; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
-    for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(-51, s * 1.5); ctx.quadraticCurveTo(-57, s * 5.5, -61, s * 3); ctx.stroke(); }
+    for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(-60.5, s * 1.5); ctx.quadraticCurveTo(-67, s * 6, -71, s * 3.5); ctx.stroke(); }
   } else if (kind === 'swimsuit') {
-    // Ellis's swimsuit: coral with white polka dots, open at the back with a frilled edge and two
-    // straps crossing over it, tied with a little bow in her colour where they cross.
+    // Ellis's bikini: coral with white polka dots. The bottoms on her back end with a little bow at
+    // each hip; the top's strap goes across her back, tied with a bow in her colour, and two halter
+    // strings run up to her neck.
     ctx.save(); clipBody();
-    ctx.fillStyle = SWIM.Ellis.main; ctx.fillRect(-112, -50, 70, 100);
+    ctx.beginPath();
+    ctx.moveTo(-112, -50); ctx.lineTo(-72, -50); ctx.lineTo(-72, -24); ctx.quadraticCurveTo(-62, 0, -72, 24); ctx.lineTo(-72, 50); ctx.lineTo(-112, 50); ctx.closePath();
+    ctx.fillStyle = SWIM.Ellis.main; ctx.fill();
+    ctx.save(); ctx.clip();
     ctx.fillStyle = 'rgba(255,255,255,.9)';
-    for (let x = -108, r = 0; x <= -46; x += 7, r++) for (let y = -42 + (r % 2) * 3.5; y <= 42; y += 7) { ellipse(ctx, x, y, 1.6, 1.6); ctx.fill(); }
-    const g = ctx.createRadialGradient(-70, -14, 2, -70, -14, 32);
-    g.addColorStop(0, 'rgba(255,255,255,.2)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = g; ctx.fillRect(-112, -50, 70, 100);
-    ctx.fillStyle = SWIM.Ellis.deep;
-    for (let y = -42; y <= 42; y += 4.2) { ellipse(ctx, -42.5, y, 2.4, 2.4); ctx.fill(); }
+    for (let x = -108, r = 0; x <= -62; x += 7, r++) for (let y = -42 + (r % 2) * 3.5; y <= 42; y += 7) { ellipse(ctx, x, y, 1.6, 1.6); ctx.fill(); }
     ctx.restore();
-    for (const s of [-1, 1]) {
-      ctx.strokeStyle = 'rgba(60,40,30,.16)'; ctx.lineWidth = 4.5;
-      ctx.beginPath(); ctx.moveTo(-43, s * 17 + 1); ctx.quadraticCurveTo(-30, s * 1, -15, -s * 13 + 1.5); ctx.stroke();
-      ctx.strokeStyle = SWIM.Ellis.main; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.moveTo(-44, s * 17); ctx.quadraticCurveTo(-31, s * 0, -16, -s * 13); ctx.stroke();
+    ctx.strokeStyle = SWIM.Ellis.deep; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-72, -50); ctx.lineTo(-72, -24); ctx.quadraticCurveTo(-62, 0, -72, 24); ctx.lineTo(-72, 50); ctx.stroke();
+    // The top's strap across the back.
+    ctx.fillStyle = SWIM.Ellis.main; ctx.fillRect(-30, -50, 6, 100);
+    ctx.fillStyle = 'rgba(255,255,255,.9)'; for (let y = -44; y <= 44; y += 6) { ellipse(ctx, -27, y, 1.1, 1.1); ctx.fill(); }
+    ctx.restore();
+    ctx.strokeStyle = SWIM.Ellis.deep; ctx.lineWidth = 1.3;
+    for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(-26, s * 2); ctx.quadraticCurveTo(-18, s * 9, -11, s * 7); ctx.stroke(); }
+    for (const [x, y, r] of [[-27, 0, 1], [-74, -30, 0.7], [-74, 30, 0.7]]) {
+      ctx.fillStyle = wc.main; for (const s of [-1, 1]) { ellipse(ctx, x, y + s * 3.6 * r, 2.6 * r, 4 * r, s * 0.4); ctx.fill(); }
+      ctx.fillStyle = wc.deep; ellipse(ctx, x, y, 1.8 * r, 1.8 * r); ctx.fill();
     }
-    ctx.fillStyle = wc.main; for (const s of [-1, 1]) { ellipse(ctx, -30, s * 3.6, 2.6, 4, s * 0.4); ctx.fill(); }
-    ctx.fillStyle = wc.deep; ellipse(ctx, -30, 0, 1.8, 1.8); ctx.fill();
   } else if (kind === 'gradgown') {
     // A graduation gown: black over the whole back with soft pleats down it, and a hood in their
     // colour lying down the back from the collar, trimmed in cream with a gold edge at its point.
@@ -314,7 +324,7 @@ const legWear = (kind, her, hind, side) => {
   if (kind === 'pjs' && !her && hind) sleeve('rgba(142,155,224,.8)', 'rgba(111,123,196,.9)', 8);
   else if (kind === 'pjs' && her) sleeve(hind ? 'rgba(255,159,194,.8)' : 'rgba(255,196,218,.8)', 'rgba(255,255,255,.85)', hind ? 1 : 0);
   else if (kind === 'tux') sleeve('rgba(43,39,51,.75)', hind ? 'rgba(43,39,51,.85)' : 'rgba(255,250,245,.9)', 8);
-  else if (kind === 'trunks' && hind) sleeve(SWIM.Jonny.leg, SWIM.Jonny.cuff, 3);
+  else if (kind === 'trunks' && hind) sleeve(SWIM.Jonny.leg, SWIM.Jonny.cuff, 1);
   else if (kind === 'gradgown') sleeve('rgba(47,43,54,.78)', hind ? 'rgba(47,43,54,.85)' : 'rgba(58,53,68,.9)', 9);
   else if (kind === 'jumper' && !hind) { const j = JUMPER[her ? 'Ellis' : 'Jonny']; sleeve(j.sleeve, j.cuff, 8); }
 };

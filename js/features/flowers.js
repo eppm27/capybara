@@ -403,6 +403,11 @@ const keptSvg = (b, narrow = false) => {
     : svg.replace('viewBox="0 0 354 220" width="354" height="220"', `viewBox="${x} -28 ${w} 252" width="${w}" height="252"`);
 };
 const jarSvg = (b) => keptSvg(b, true);
+// A little glass jar with a bit of water in it and nothing else, for a day nobody's picked any yet.
+const EMPTY_JAR = '<svg viewBox="0 0 40 48" aria-hidden="true"><ellipse cx="20" cy="45" rx="13" ry="2.4" fill="rgba(60,40,30,.1)"/>'
+  + '<path d="M11 6h18v4c5 3 7 8 7 15v12c0 5-3 8-8 8H12c-5 0-8-3-8-8V25c0-7 2-12 7-15z" fill="rgba(200,230,245,.35)" stroke="#b9d6e6" stroke-width="2" stroke-linejoin="round"/>'
+  + '<path d="M6 31h28v6c0 4-2.5 6-6.5 6h-15C8.5 43 6 41 6 37z" fill="rgba(150,205,230,.45)"/>'
+  + '<rect x="10" y="3" width="20" height="5" rx="2.5" fill="#f7c9d8"/><path d="M9 19c0-3 1-5 3-6.5" stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none"/></svg>';
 let flowerPop = null, flowerShown = null, flowerNote = '', flowerNoteAt = 0;
 // A few words in the card's line for a moment (sent, or not).
 const sayFlowers = (text, ms) => {
@@ -431,7 +436,7 @@ const renderFlowerCard = () => {
     const pop = flowerPop && [got?.id, gave?.id].includes(flowerPop) ? ' pop' : '';
     html = `<article class="card brief flowerbox${open ? ' open' : ''}${pop}"><div class="row">`
       + `<button type="button" class="strip" data-fold aria-expanded="${open}" aria-label="Flowers: ${open ? 'fold away' : any ? 'see them' : 'more'}">`
-      + `${FLOWER_ICON}<span class="title">Flowers</span><span class="detail">${line}</span><span class="side chev" aria-hidden="true">${open ? '\u2303' : '\u2304'}</span></button>`
+      + `${FLOWER_ICON}<span class="title">Flowers</span><span class="detail">${line}</span><span class="side chev" aria-hidden="true"><span class="turn ${open ? 'up' : 'down'}">›</span></span></button>`
       + `<button type="button" class="go" data-flowers="pick" aria-label="Pick some for ${other}">Pick</button>`
       + '</div>';
     if (open && any) {
@@ -450,6 +455,10 @@ const renderFlowerCard = () => {
           + `<span class="art">${jarSvg(gave)}</span><span class="who">Yours for ${esc(other)}</span><span class="stays">${keptHow(gave)}</span></button>`;
       }
       html += '</div>';
+    } else if (open) {
+      // Nothing picked yet today: the empty jar waiting on the sill, so the open card isn't bare.
+      html += `<div class="sill empty"><span class="art">${EMPTY_JAR}</span><span class="words"><b>The jar's empty today</b>`
+        + `<span>Flowers either of you pick sit here till midnight</span></span></div>`;
     }
     if (open) html += '<div class="more"><button type="button" class="book" data-flowers="keeps">Keepsakes ›</button></div>';
     html += '</article>';

@@ -153,7 +153,7 @@ const WEAR_NAMES = {
   tophat: 'Top hat', bow: 'Bow', sunhat: 'Sun hat', beret: 'Beret', crown: 'Flower crown', bunny: 'Bunny ears', bobble: 'Bobble hat',
   tiara: 'Tiara', sunglasses: 'Sunglasses', specs: 'Round glasses', goggles: 'Ski goggles', hearts: 'Heart glasses',
   stars: 'Star stickers', sleepmask: 'Sleep mask', snorkel: 'Snorkel mask', bowtie: 'Bow tie', scarf: 'Scarf', lei: 'Flower necklace', swimring: 'Swim ring',
-  pearls: 'Pearls', lights: 'Christmas lights', pjs: 'Pyjamas', trunks: 'Swim shorts', swimsuit: 'Swimsuit', jumper: 'Christmas jumper', gradgown: 'Graduation gown', tux: 'Wedding suit', gown: 'Wedding dress',
+  pearls: 'Pearls', lights: 'Christmas lights', pjs: 'Pyjamas', trunks: 'Board shorts', swimsuit: 'Bikini', jumper: 'Christmas jumper', gradgown: 'Graduation gown', tux: 'Wedding suit', gown: 'Wedding dress',
 };
 const SLOT_NAMES = { head: 'On the head', face: 'On the face', neck: 'Round the neck', body: 'To wear' };
 const wearDialog = document.getElementById('wear');
