@@ -149,9 +149,8 @@ const openBoat = () => {
   if (boatDialog.open) return;
   document.getElementById('boat-title').textContent = `A paper boat for ${me === 'Jonny' ? 'Ellis' : 'Jonny'}`;
   showCount();
-  boatDialog.classList.remove('shake');
-  boatDialog.showModal();
-  setTimeout(() => boatText.focus(), 50);
+  // As with the flight box, the keyboard waits until the note itself is tapped.
+  openPanel(boatDialog);
 };
 document.getElementById('boat-later').addEventListener('click', () => boatDialog.close());
 boatDialog.addEventListener('click', (e) => { if (e.target === boatDialog) boatDialog.close(); });
