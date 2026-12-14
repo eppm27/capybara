@@ -254,16 +254,10 @@ dialog:focus{outline:none}
 #bloom .more.gone{opacity:0}
 #bloom .empty{position:absolute;inset:0;z-index:8;display:grid;place-content:center;margin:0;padding:0 24px;font:600 14px/1.4 Fredoka,Figtree,sans-serif;color:light-dark(#4f6b55,#bfe3c6)}
 #bloom .empty[hidden]{display:none}
-/* Send stays in reach at the bottom of the box while the rest scrolls under it (on a small phone it's
-   taller than the screen). */
-#bloom{--box-pad:18px 18px 0;--box-end:0px}
-#bloom>.row{position:sticky;bottom:0;z-index:9;margin:0 -18px;padding:10px 18px 16px;background:linear-gradient(transparent,var(--card) 24%)}
-@media (orientation:portrait) and (max-width:600px){#bloom>.row{padding-bottom:calc(16px + env(safe-area-inset-bottom))}.typing #bloom>.row{padding-bottom:16px}}
 /* A short screen gets a smaller bouquet, so more of the meadow shows. */
 @media (max-height:740px){
   #bloom .stage{height:180px}
   #bloom .art{transform:scale(.82);transform-origin:50% 0}
-  #bloom .tag{margin-bottom:4px}
 }
 #bloom .book{position:absolute;top:10px;right:10px;width:44px;min-height:44px;padding:0;border-radius:50%;background:none;box-shadow:none;color:var(--soft);display:grid;place-items:center}
 /* A jar that arrived: its tag, what it says, how long it stays, watering and sending one back. */
