@@ -10,7 +10,7 @@ const rcLooks = document.getElementById('rc-looks'), rcTags = document.getElemen
 const rcNeed = document.getElementById('rc-need'), rcSteps = document.getElementById('rc-steps');
 const rcNote = document.getElementById('rc-note'), rcAdd = document.getElementById('rc-add');
 // The corner's dishes, in words, for picking which one a recipe looks like.
-const LOOK_NAMES = { bowl: 'Bowl', hotpot: 'Hotpot', ramen: 'Noodles', pho: 'Pho', cold: 'Cold', friedrice: 'Rice', curry: 'Curry', dumplings: 'Dumplings', sushi: 'Sushi', eggs: 'Eggs', salad: 'Salad', roast: 'Roast', pumpkin: 'Pumpkin', burger: 'Burgers', quesadilla: 'Wraps', pizza: 'Pizza', pancakes: 'Pancakes', sweets: 'Sweets' };
+const LOOK_NAMES = { bowl: 'Bowl', hotpot: 'Hotpot', ramen: 'Noodles', pho: 'Pho', cold: 'Cold', friedrice: 'Rice', chickenrice: 'Chicken', curry: 'Curry', dumplings: 'Dumplings', sushi: 'Sushi', eggs: 'Eggs', salad: 'Salad', roast: 'Roast', pumpkin: 'Pumpkin', burger: 'Burgers', quesadilla: 'Wraps', pizza: 'Pizza', pancakes: 'Pancakes', sweets: 'Sweets' };
 let rDraft = { look: 'bowl', tags: new Set(), source: null };
 
 const openRecipe = () => {

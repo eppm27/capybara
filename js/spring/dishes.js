@@ -421,6 +421,35 @@ const coldNoodles = (s, t, bob) => {
   for (const [x, y, r, i] of [[-3, 11, 0.3, 0], [4, -11, -0.4, 1]]) iceCube(x * s, (y + Math.sin(t * 1.4 + i * 2) * bob) * s, s, r + Math.sin(t * 0.9 + i) * 0.1 * bob);
 };
 
+// Hainanese chicken rice: poached chicken sliced over golden rice, cucumber and coriander, and its
+// three sauces (chilli, ginger and sweet soy).
+const chickenSlice = (x, y, s, rot) => {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+  ctx.fillStyle = 'rgba(150,110,80,.18)'; rrect(ctx, -4.6 * s, -1.8 * s, 9.2 * s, 4.6 * s, 2 * s); ctx.fill();
+  ctx.fillStyle = '#fff8ec'; rrect(ctx, -4.6 * s, -2.2 * s, 9.2 * s, 4.4 * s, 2 * s); ctx.fill();
+  ctx.fillStyle = '#f2cc72'; rrect(ctx, -4.6 * s, -2.2 * s, 9.2 * s, 2.9 * s, 1.5 * s); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.5)'; ellipse(ctx, -1.8 * s, -1.4 * s, 2 * s, 0.55 * s); ctx.fill();
+  ctx.restore();
+};
+const coriander = (x, y, s) => {
+  ctx.fillStyle = '#6fb85a';
+  for (const [dx, dy] of [[0, -1.6], [-1.5, 0.4], [1.5, 0.4], [0, 1.6]]) { ellipse(ctx, x + dx * s, y + dy * s, 1.5 * s, 1.5 * s); ctx.fill(); }
+  ctx.fillStyle = '#8fd07a'; ellipse(ctx, x, y, 1.1 * s, 1.1 * s); ctx.fill();
+};
+// A whole poached chicken, from above: golden and plump, with its wings tucked in and its drumsticks at
+// the bottom.
+const poachedChicken = (x, y, s) => {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ctx.fillStyle = 'rgba(150,100,50,.2)'; ellipse(ctx, 1, 1.5, 11.5, 13.5); ctx.fill();
+  ctx.fillStyle = '#ecc06a'; for (const dx of [-6, 6]) { ellipse(ctx, dx, 9.5, 3.4, 4.6, dx * -0.06); ctx.fill(); }
+  ctx.fillStyle = '#fbf3e6'; for (const dx of [-6.6, 6.6]) { ellipse(ctx, dx * 1.05, 13.2, 1.5, 1.3); ctx.fill(); }
+  ctx.fillStyle = '#ecc06a'; ellipse(ctx, -9.2, -1, 3, 6, 0.15); ctx.fill(); ellipse(ctx, 9.2, -1, 3, 6, -0.15); ctx.fill();
+  ctx.fillStyle = '#f3d384'; ellipse(ctx, 0, 0, 9, 11.5); ctx.fill();
+  ctx.fillStyle = '#f8e2a6'; ellipse(ctx, 0, -0.5, 5.6, 8.5); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.5)'; ellipse(ctx, -2.2, -4.5, 2.2, 3.6, 0.2); ctx.fill();
+  ctx.restore();
+};
+
 // A bowl of anything: grains underneath, five toppings in wedges round a spoon of sauce, sesame on top.
 const BOWL_SPOTS = Array.from({ length: 9 }, (_, i) => [0.35 + (i % 3) * 0.22, ((i / 3) | 0) * 0.33 - 0.33]);
 const wedge = (r, a0, a1, draw) => {
@@ -724,6 +753,34 @@ const DISH = {
     side: () => {
       dip(-6, '#f2c94c');
       ctx.save(); ctx.translate(9, 0); ctx.rotate(Math.PI / 2); ctx.scale(0.42, 1); chopsticks(0); ctx.restore();
+    },
+  },
+  chickenrice: {
+    wet: true, tool: LADLE,
+    // A whole chicken poaching gently in pale stock with ginger and spring onion.
+    pot: (t, busy) => {
+      broth('#fbf0d8', '#ead0a0');
+      ctx.fillStyle = '#fff3c2'; for (const [x, y, r] of [[14, 9, 0.4], [-16, -6, -0.6], [10, -12, 1.1]]) { ellipse(ctx, x, y, 3.2, 2.2, r); ctx.fill(); }
+      ctx.fillStyle = '#8fd07a'; for (const [x, y, r] of [[16, 1, 1.2], [7, 15, 0.2], [-18, 4, 1.6]]) { ctx.save(); ctx.translate(x, y); ctx.rotate(r); rrect(ctx, -3.5, -1, 7, 2, 1); ctx.fill(); ctx.restore(); }
+      poachedChicken(-4, 2 + Math.sin(t * 1.3) * (0.4 + busy * 0.5), 0.95);
+    },
+    // Golden rice on one side, the chicken fanned across the other, cucumber and coriander.
+    served: () => {
+      ctx.fillStyle = '#f6e3b2'; ellipse(ctx, -4.5, 1, 8, 9); ctx.fill();
+      ctx.save(); ctx.translate(-4.5, 1); rice(7, 8, 26, 'rgba(255,253,244,.85)', 0.8); ctx.restore();
+      for (const [x, y] of [[-7, -9], [-1.5, -10.5]]) cucumber(x, y, 3);
+      for (const [x, y] of [[2.5, -4.5], [3.5, -0.5], [4.5, 3.5]]) chickenSlice(x, y, 0.95, 0.4);
+      coriander(1, 9, 0.9); coriander(-9.5, 7, 0.75);
+    },
+    // Chilli, ginger and spring onion, and sweet soy.
+    side: () => {
+      for (const [x, col] of [[-11, '#e8553f'], [0, '#cfe39a'], [11, '#5a3226']]) {
+        ctx.fillStyle = '#ffffff'; ellipse(ctx, x, 0, 5.2, 5.2); ctx.fill();
+        ctx.fillStyle = col; ellipse(ctx, x, 0, 3.7, 3.7); ctx.fill();
+      }
+      ctx.fillStyle = '#7fc76a'; for (const [dx, dy] of [[-1.2, -0.8], [1.1, 0.5], [-0.3, 1.5]]) { ellipse(ctx, dx, dy, 0.8, 0.7); ctx.fill(); }
+      ctx.fillStyle = '#ffb3a3'; for (const [dx, dy] of [[-12.2, -0.8], [-10, 0.9]]) { ellipse(ctx, dx, dy, 0.7, 0.6); ctx.fill(); }
+      ctx.fillStyle = 'rgba(255,255,255,.35)'; ellipse(ctx, 9.9, -1.2, 1.3, 0.8); ctx.fill();
     },
   },
   salad: {

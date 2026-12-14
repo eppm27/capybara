@@ -9,7 +9,7 @@ import { CUSTOM, customOf } from './recipes.js';
 // a pick, and what was made, last until 4am where the phone is (the phone says when that is). Every pick
 // tells the other phone, so its notification always has the latest one.
 const RECIPES = {
-  hotpot: 'Easy hotpot', kimchistew: 'Kimchi stew', misoramen: 'Miso ramen', udon: 'Udon in dashi', beefpho: 'Beef pho', coldnoodles: 'Korean cold noodles',
+  hotpot: 'Easy hotpot', kimchistew: 'Kimchi stew', misoramen: 'Miso ramen', udon: 'Udon in dashi', beefpho: 'Beef pho', coldnoodles: 'Korean cold noodles', chickenrice: 'Hainanese chicken rice',
   dumplings: 'Pan-fried dumplings', dumplingsoup: 'Dumpling soup', onseneggs: 'Onsen eggs on rice',
   soyeggs: 'Soy-marinated eggs', handrolls: 'Hand rolls', curry: 'Japanese curry', katsucurry: 'Katsu curry',
   friedrice: 'Egg fried rice', kimchirice: 'Kimchi fried rice', misopumpkin: 'Miso butter pumpkin', pumpkinsoup: 'Pumpkin soup',

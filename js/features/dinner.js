@@ -82,6 +82,11 @@ const RECIPES = [
     steps: ['Fry the bacon for 2 minutes, then add the kimchi and fry 3 minutes more.', 'Add the rice, kimchi juice and gochujang, and fry until it’s all red and a little crispy.', 'Stir in the sesame oil.', 'Fry two eggs sunny side up and put one on each plate, with nori and sesame seeds.'],
   },
   {
+    key: 'chickenrice', name: 'Hainanese chicken rice', look: 'chickenrice', mins: 60, tags: ['rice', 'slow'],
+    need: ['4 chicken thighs, bone in and skin on', 'A thumb of ginger, sliced, plus 2 tbsp grated', '4 spring onions', '4 cloves garlic', '1½ cups jasmine rice', '2 pandan leaves, knotted (if you can find them)', '1 tsp sesame oil', '1 Lebanese cucumber and some coriander', '3 red chillies and 1 lime, for the chilli sauce', 'Kecap manis (sweet soy), to serve'],
+    steps: ['Rub the chicken with salt. Boil a pot of water with the sliced ginger and 2 spring onions, add the chicken, then turn it right down, cover and poach very gently for 25 minutes.', 'Lift the chicken into iced water for 5 minutes so the skin goes silky, then rub it with the sesame oil. Keep the stock.', 'Fry 2 cloves of garlic, chopped, and a little grated ginger in a spoon of oil, add the rinsed rice and stir for a minute.', 'Cook the rice with 2 cups of the stock, the pandan and a pinch of salt.', 'Chilli sauce: blend the chillies, 2 cloves of garlic, a little grated ginger, the lime juice, a spoon of stock and a pinch of sugar.', 'Ginger sauce: mix the rest of the grated ginger with the other 2 spring onions, chopped, and a pinch of salt, then pour 2 tbsp hot oil over.', 'Slice the chicken onto the rice with cucumber and coriander, the sauces and sweet soy on the side, and a little bowl of the hot stock.'],
+  },
+  {
     key: 'misopumpkin', name: 'Miso butter pumpkin', look: 'pumpkin', mins: 40, tags: ['bites'],
     need: ['¼ Kent pumpkin, in wedges, skin on', '1 tbsp oil', '1 tbsp miso', '1 tbsp butter, soft', '1 tsp honey', 'Sesame seeds and spring onion, to top'],
     steps: ['Heat the oven to 200°C.', 'Toss the wedges in the oil and roast for 30 minutes, turning once.', 'Mix the miso, butter and honey.', 'Brush it over the pumpkin and roast 5 minutes more.', 'Top with sesame seeds and spring onion.'],

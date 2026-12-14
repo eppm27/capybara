@@ -8,7 +8,7 @@ import { notify } from '../_lib/push.js';
 
 export const CUSTOM = 'recipes:custom';
 // The corner's dishes a recipe can be drawn as (js/spring/dishes.js), and the machine's tags.
-const LOOKS = ['hotpot', 'ramen', 'dumplings', 'eggs', 'sushi', 'curry', 'friedrice', 'pumpkin', 'quesadilla', 'pizza', 'salad', 'pancakes', 'burger', 'sweets', 'roast', 'bowl', 'pho', 'cold'];
+const LOOKS = ['hotpot', 'ramen', 'dumplings', 'eggs', 'sushi', 'curry', 'friedrice', 'pumpkin', 'quesadilla', 'pizza', 'salad', 'pancakes', 'burger', 'sweets', 'roast', 'bowl', 'pho', 'cold', 'chickenrice'];
 const TAGS = ['noodles', 'rice', 'soup', 'bites', 'slow'];
 const RECIPES_MAX = 100;
 const PAGE_MAX_BYTES = 3 * 1024 * 1024;
@@ -77,6 +77,7 @@ const GUESS = [
   [/curry|katsu|dal\b|dhal|masala|korma|vindaloo|rendang/, 'curry', ['rice']],
   [/dumpling|gyoza|wonton|bao\b|buns?\b|spring roll|mandu/, 'dumplings', ['bites']],
   [/sushi|hand ?roll|onigiri|poke|maki|temaki/, 'sushi', ['rice']],
+  [/hainan|chicken rice\b(?! bowl)|khao man gai|com ga\b/, 'chickenrice', ['rice']],
   [/fried rice|risotto|bibimbap|donburi|rice bowl|paella|congee|jook/, 'friedrice', ['rice']],
   [/hot ?pot|stew|soup|chowder|broth|jjigae|casserole|nabe|shabu/, 'hotpot', ['soup']],
   [/egg|omelet|frittata|shakshuka|tamago/, 'eggs', []],
