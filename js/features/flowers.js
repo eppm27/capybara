@@ -394,7 +394,8 @@ const keptYet = (b) => inAJar(b) || b.kept === 'wrapped';
 // How long they stay, in a word or two.
 const keptWords = (b) => (inAJar(b) && bouquetThirsty(b) ? 'Thirsty' : `Till ${nightOf(b)}`);
 // How the other one's keeping yours, in a word.
-const keptHow = (b) => (inAJar(b) ? 'in a jar' : b.kept === 'wrapped' ? 'kept wrapped' : 'just arrived');
+// How the ones you gave are being kept (or that they haven't been opened yet).
+const keptHow = (b) => (inAJar(b) ? 'in a jar' : b.kept === 'wrapped' ? 'kept wrapped' : 'not opened yet');
 // The bouquet as it's kept, drawn the whole width of the box (or just round the flowers, for the card).
 // Both kinds fill the same frame, so a jar and a wrapped bouquet stand level side by side.
 const keptSvg = (b, narrow = false) => {
@@ -536,7 +537,7 @@ const renderVase = () => {
   tag.querySelector('span').textContent = b.tag || '';
   // How they're kept, and the last day they stay (they go at the midnight after it).
   const fresh = document.getElementById('vase-fresh'), night = nightOf(b);
-  fresh.textContent = !chosen ? (mine ? 'Where to keep them?' : `Just arrived · till ${night}`)
+  fresh.textContent = !chosen ? (mine ? 'Where to keep them?' : `Not opened yet · till ${night}`)
     : droop ? 'Thirsty' : `${mine ? '' : jar ? 'In a jar · ' : 'Kept wrapped · '}${b.days ? 'Watered · ' : ''}Till ${night}`.replace('· Till', '· till');
   fresh.classList.toggle('thirsty', droop);
   document.getElementById('vase-keep').hidden = !mine || chosen;

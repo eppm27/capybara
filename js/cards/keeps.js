@@ -75,7 +75,9 @@ let keepsShow = 'all';
 const KEEPS_NONE = { all: 'Nothing yet. Notes, flowers and dinners land here.', note: 'No paper boats kept yet', flowers: 'No flowers kept yet', dish: 'No dinners made yet' };
 const renderKeeps = () => {
   for (const b of keepsChips.querySelectorAll('[data-keeps-show]')) b.setAttribute('aria-pressed', String(b.dataset.keepsShow === keepsShow));
-  const list = keepsShow === 'all' ? keepsHad : keepsHad.filter((k) => k.kind === keepsShow);
+  // Newest first by when each was sent (a boat is kept when it's opened, which can be later, or out of
+  // order), so a day's boats read in the order they were written and the months stay in order.
+  const list = (keepsShow === 'all' ? [...keepsHad] : keepsHad.filter((k) => k.kind === keepsShow)).sort((a, b) => b.at - a.at);
   if (!list.length) { keepsList.innerHTML = `<p class="empty">${KEEPS_NONE[keepsShow]}${keepsOlder.hidden ? '' : ' (tap Older for more)'}</p>`; return; }
   // A day's boats go together, where the newest of them is.
   const days = new Map();
