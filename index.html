@@ -50,13 +50,14 @@
 </div>
 
 <!-- Below the spring on an upright phone: the weather where you are, and trains between your places. -->
-<section class="below" aria-label="Weather, transport, flowers and cooking">
+<section class="below" aria-label="Weather, transport, flowers, cooking and keepsakes">
   <div class="skies" id="skies"></div>
   <div class="flights" id="flights" hidden></div>
   <div class="card trips" id="trips"></div>
   <div class="onways" id="onway" hidden></div>
   <div class="flowers" id="flowers" hidden></div>
   <div class="dinners" id="dinner" hidden></div>
+  <div class="keepsakes" id="keeps-card" hidden></div>
 </section>
 
 <dialog id="letter" aria-label="Love letter" tabindex="-1">
@@ -122,6 +123,7 @@
     <p class="note" id="gacha-note" role="status"></p>
     <div class="row">
       <button type="button" class="later" id="gacha-later">Not now</button>
+      <button type="button" class="later" id="gacha-add">Add a recipe</button>
     </div>
   </div>
   <div class="card" id="gacha-card" hidden>
@@ -133,12 +135,46 @@
     <ul class="need" id="gacha-need"></ul>
     <h3>Steps</h3>
     <ol class="steps" id="gacha-steps"></ol>
+    <p class="source" id="gacha-source" hidden>From <a target="_blank" rel="noopener noreferrer"></a></p>
+    <button type="button" class="later out" id="gacha-remove" hidden>Take it out of the machine</button>
     <div class="row">
       <p class="note" id="gacha-card-note" role="status"></p>
       <button type="button" class="later" id="gacha-back">Again</button>
       <button type="button" class="go" id="gacha-go">Let’s cook this</button>
     </div>
   </div>
+</dialog>
+
+<dialog id="recipe" class="box" aria-labelledby="recipe-title" tabindex="-1">
+  <div id="recipe-paste">
+    <h2 id="recipe-title">Add a recipe</h2>
+    <p class="sub">Paste a link, or the recipe itself</p>
+    <textarea id="recipe-in" rows="6" placeholder="https://… or the whole recipe" aria-label="A link, or the recipe" autocomplete="off"></textarea>
+    <p class="note" id="recipe-note" role="status"></p>
+    <div class="row">
+      <button type="button" class="later" id="recipe-later">Not now</button>
+      <button type="button" class="go" id="recipe-read">Read it</button>
+    </div>
+  </div>
+  <form id="recipe-check" novalidate hidden>
+    <h2>Look right?</h2>
+    <label class="field"><span>Name</span><input id="rc-name" maxlength="60" autocomplete="off"></label>
+    <div class="two">
+      <label class="field"><span>Minutes</span><input id="rc-mins" type="number" inputmode="numeric" min="1" max="1440"></label>
+      <label class="field"><span>Serves</span><input id="rc-serves" type="number" inputmode="numeric" min="1" max="50"></label>
+    </div>
+    <p class="label">Looks like</p>
+    <div class="looks" id="rc-looks"></div>
+    <p class="label">Tags</p>
+    <div class="tags" id="rc-tags"></div>
+    <label class="field"><span>You’ll need <small>one a line</small></span><textarea id="rc-need" rows="6"></textarea></label>
+    <label class="field"><span>Steps <small>one a line</small></span><textarea id="rc-steps" rows="7"></textarea></label>
+    <p class="note" id="rc-note" role="status"></p>
+    <div class="row">
+      <button type="button" class="later" id="rc-back">Back</button>
+      <button type="submit" class="go" id="rc-add">Add to the machine</button>
+    </div>
+  </form>
 </dialog>
 
 <dialog id="wear" class="box" aria-labelledby="wear-title" tabindex="-1">
@@ -178,6 +214,26 @@
   </div>
 </dialog>
 
+<dialog id="keeps" class="box" aria-labelledby="keeps-title" tabindex="-1">
+  <h2 id="keeps-title">Keepsakes</h2>
+  <div class="scroll" id="keeps-list"></div>
+  <button type="button" class="later older" id="keeps-older" hidden>Older</button>
+  <div class="row">
+    <button type="button" class="later" id="keeps-pressed">Pressed</button>
+    <button type="button" class="go" id="keeps-done">Close</button>
+  </div>
+</dialog>
+
+<dialog id="town" class="box" aria-labelledby="town-title" tabindex="-1">
+  <form id="town-form" novalidate>
+    <h2 id="town-title">Your town</h2>
+    <input id="town-name" type="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Town or suburb" aria-label="Town or suburb" enterkeyhint="search">
+    <div class="list" id="town-list"></div>
+    <p class="note" id="town-note" role="status"></p>
+    <div class="row"><button type="button" class="later" id="town-later">Not now</button></div>
+  </form>
+</dialog>
+
 <dialog id="vase" class="box" aria-labelledby="vase-title" tabindex="-1">
   <h2 id="vase-title">Flowers</h2>
   <div class="stage">
@@ -204,6 +260,7 @@
     <button type="button" class="later" id="vase-pick-cancel">Keep all</button>
   </div>
   <p class="sent" id="vase-sent" aria-live="polite" hidden></p>
+  <button type="button" class="swap" id="vase-swap" hidden></button>
   <div class="row acts" id="vase-actions">
     <button type="button" class="soft" id="vase-water">Water</button>
     <button type="button" class="soft" id="vase-unwrap">Into a jar</button>
@@ -276,12 +333,14 @@
     'js/features/hello.js',
     'js/features/wardrobe.js',
     'js/features/dinner.js',
+    'js/features/recipes.js',
     'js/features/party.js',
     'js/features/weather.js',
     'js/cards/weather.js',
     'js/cards/trips.js',
     'js/cards/onway.js',
     'js/cards/flights.js',
+    'js/cards/keeps.js',
     'js/cards/start.js',
     'js/app/pairing.js',
     'js/spring/touch.js',

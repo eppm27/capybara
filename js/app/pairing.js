@@ -52,6 +52,7 @@ pairForm.addEventListener('submit', async (e) => {
     c.tagFrom = t; c.tagUntil = t + TAG_SECONDS;
     checkInbox();
     loadTrips();
+    renderKeepsCard();
     if (push === 'granted') { pairDialog.close(); return; }
     // Joined, but this phone can't be sent hearts yet; say why, once.
     pairNote.textContent = push === 'denied' ? 'Notifications are off for this app'

@@ -5,7 +5,7 @@ const leave = () => {
     fetch('api/spring', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'leave', token }) }).catch(() => {});
   } catch {}
 };
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { leave(); lastLook = 0; } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { leave(); lastLook = 0; inboxFullAt = 0; } });
 addEventListener('pagehide', leave);
 // While it's open it checks in now and then, which is also how each phone knows the other is there.
 setInterval(() => { if (document.visibilityState === 'visible') checkInbox(); }, 20000);
@@ -47,6 +47,10 @@ const receiveLove = (from, at) => {
 };
 // Opening the app shows a heart that came while it was closed, once.
 let lastLook = 0, notesSeenOnce = false, news = null;
+// Which version of everything this phone has: the server sends it all again only when that's changed,
+// or every few minutes all the same (some things simply run out with time).
+let inboxVer = null, inboxFullAt = 0;
+const INBOX_FULL_MS = 3 * 60e3;
 // Whichever trip each of you said you're on (see "On my way" with the trains).
 let onways = { Jonny: null, Ellis: null };
 // And the flights either of you has lined up (see "Flights" with the trains), soonest first; the
@@ -93,7 +97,9 @@ const checkInbox = async () => {
   if (!paired() || Date.now() - lastLook < 5000) return;
   lastLook = Date.now();
   try {
-    const data = await api('inbox');
+    const full = inboxVer === null || Date.now() - inboxFullAt > INBOX_FULL_MS;
+    const data = await api('inbox', full ? {} : { ver: inboxVer });
+    if (!data.same) { inboxVer = Number.isSafeInteger(data.ver) ? data.ver : null; inboxFullAt = Date.now(); }
     const { last, spin, who, key, moods: fresh, together: both, notes, outfits: dressed, news: count } = data;
     if (Number.isFinite(count)) news = count;
     if (data.weathers) { forecasts = data.weathers; renderSkies(); }
@@ -125,7 +131,7 @@ setInterval(async () => {
   if (!together || !paired() || document.visibilityState !== 'visible' || !navigator.onLine) return;
   try {
     const { news: count, together: both } = await api('ping');
-    if (news !== null && count !== news) { lastLook = 0; checkInbox(); }
+    if (news !== null && count !== news) { lastLook = 0; inboxFullAt = 0; checkInbox(); }
     news = count;
     if (!both) together = false;
   } catch {}
@@ -141,6 +147,7 @@ if ('serviceWorker' in navigator) {
     if (e.data && e.data.kind === 'flight' && e.data.from !== me) { lastLook = 0; checkInbox(); }
     if (e.data && e.data.kind === 'mood' && e.data.from !== me) { lastLook = 0; checkInbox(); }
     if (e.data && e.data.kind === 'gacha' && e.data.from !== me) { lastLook = 0; checkInbox(); }
+    if (e.data && e.data.kind === 'recipe' && e.data.from !== me) { lastLook = 0; checkInbox(); }
     // Flowers came (or one was sent back): the inbox has the jar.
     if (e.data && (e.data.kind === 'flowers' || e.data.kind === 'flowerback') && e.data.from !== me) { lastLook = 0; checkInbox(); }
   });

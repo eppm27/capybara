@@ -10,7 +10,7 @@
 //   KV_REST_API_URL, KV_REST_API_TOKEN   added by connecting an Upstash Redis database to the project
 //   TFNSW_API_KEY                        for the trains (opendata.transport.nsw.gov.au)
 //   AERODATABOX_KEY                      for flights (AeroDataBox, through RapidAPI)
-import { env, PEOPLE, otherOf, redis, reply, configured, deviceKey, deviceRecord, pinTag, HERE_SECONDS } from './_lib/core.js';
+import { env, PEOPLE, otherOf, redis, reply, configured, deviceKey, deviceRecord, pinTag, HERE_SECONDS, VERSION } from './_lib/core.js';
 import * as devices from './_features/devices.js';
 import * as love from './_features/love.js';
 import * as lucky from './_features/lucky.js';
@@ -22,20 +22,26 @@ import * as trains from './_features/trains.js';
 import * as flights from './_features/flights.js';
 import * as dinner from './_features/dinner.js';
 import * as flowers from './_features/flowers.js';
+import * as keeps from './_features/keeps.js';
+import * as recipes from './_features/recipes.js';
 
-const FEATURES = [devices, love, lucky, moods, outfits, notes, weather, trains, flights, dinner, flowers];
+const FEATURES = [devices, love, lucky, moods, outfits, notes, weather, trains, flights, dinner, recipes, flowers, keeps];
 const ACTIONS = Object.assign({}, ...FEATURES.map((f) => f.actions));
 
-// Called when the app opens and every 20 seconds while it's on screen: it marks this one as here, says
-// whether the other one is too, and brings everything each feature has to show, in one trip to the store.
-const inbox = async ({ who, req, res }) => {
+// Called when the app opens and every 20 seconds while it's on screen: it marks this one as here and
+// says whether the other one is too. A phone that says which version it has is only sent everything
+// again when something has changed since (most looks change nothing); otherwise it gets everything
+// each feature has to show.
+const inbox = async ({ body, who, req, res }) => {
+  const have = Number.isSafeInteger(body.ver) ? body.ver : null;
+  const look = [['SET', `here:${who}`, Date.now(), 'EX', HERE_SECONDS], ['GET', `here:${otherOf(who)}`], ['GET', `news:${who}`], ['GET', VERSION]];
   const parts = FEATURES.filter((f) => f.inbox);
   const reads = parts.map((f) => f.inbox.reads(who));
-  const [, otherHere, news, ...values] = await redis(
-    ['SET', `here:${who}`, Date.now(), 'EX', HERE_SECONDS], ['GET', `here:${otherOf(who)}`], ['GET', `news:${who}`],
-    ...reads.flat(),
-  );
-  const answer = { ok: true, who, key: env.VAPID_PUBLIC_KEY, together: Boolean(otherHere), news: Number(news) || 0 };
+  // Knowing nothing yet, it all comes in one trip; otherwise a small look first.
+  const [, otherHere, news, ver, ...first] = await redis(...look, ...(have === null ? reads.flat() : []));
+  const answer = { ok: true, who, key: env.VAPID_PUBLIC_KEY, together: Boolean(otherHere), news: Number(news) || 0, ver: Number(ver) || 0 };
+  if (have !== null && have === answer.ver) return reply(res, 200, { ...answer, same: true });
+  const values = have === null ? first : await redis(...reads.flat());
   let at = 0;
   for (const [i, f] of parts.entries()) {
     Object.assign(answer, await f.inbox.shape(values.slice(at, at + reads[i].length), who, req));
@@ -89,7 +95,7 @@ export default async function handler(req, res) {
       return reply(res, 401, { error: 'device' });
     }
 
-    if (action === 'inbox') return await inbox({ who, req, res });
+    if (action === 'inbox') return await inbox({ body, who, req, res });
     if (typeof action === 'string' && Object.hasOwn(ACTIONS, action)) return await ACTIONS[action]({ body, who, req, res });
     return reply(res, 400, { error: 'action' });
   } catch (err) {

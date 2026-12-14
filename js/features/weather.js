@@ -18,7 +18,11 @@ const findPlace = () => new Promise((resolve) => {
     const p = { lat: Math.round(pos.coords.latitude * 10) / 10, lon: Math.round(pos.coords.longitude * 10) / 10, at: Date.now() };
     saved.set('place', JSON.stringify(p));
     resolve(p);
-  }, () => resolve(null), { enableHighAccuracy: false, maximumAge: 6 * 3600e3, timeout: 20000 });
+  }, (err) => {
+    // Turned down (iPhones can't always say so beforehand): the card offers picking a town instead.
+    if (err && err.code === 1) { locationOff = true; renderSkies(); }
+    resolve(null);
+  }, { enableHighAccuracy: false, maximumAge: 6 * 3600e3, timeout: 20000 });
 });
 
 let weatherAt = 0;
@@ -26,7 +30,9 @@ const checkWeather = async () => {
   if (WEATHER_KINDS.includes(weatherAsked)) { weather = { kind: weatherAsked, strength: 1 }; goalLight = targetLight(); return; }
   let p = place(), state = null;
   try { state = (await navigator.permissions.query({ name: 'geolocation' })).state; } catch {}
-  locationOff = state === 'denied';
+  if (state) locationOff = state === 'denied';
+  // A town picked by hand stays put; the phone's location isn't asked for.
+  if (p && p.town) { await fetchWeather(p); return; }
   if (locationOff) { renderSkies(); return; }
   const askedAt = Number(saved.get('placeAsked') || 0);
   // Only asks the person once a day at most; once allowed, it just looks again now and then.
@@ -36,6 +42,9 @@ const checkWeather = async () => {
   const allowed = state === 'granted' || (state === null && p && Date.now() - askedAt > 6 * 3600e3);
   if ((allowed && (!p || old)) || (!p && Date.now() - askedAt > 864e5)) p = (await findPlace()) || p;
   if (!p) return;
+  await fetchWeather(p);
+};
+const fetchWeather = async (p) => {
   try {
     // Now, for the spring's own weather, and today and tomorrow for the card below it.
     const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=weather_code,temperature_2m,apparent_temperature,is_day,wind_gusts_10m`

@@ -5,7 +5,7 @@
 const BIRTHDAYS = { Jonny: [6, 26, 2002], Ellis: [9, 27, 2002] };
 const dayAsked = new URLSearchParams(location.search).get('day');
 const celebration = () => {
-  const n = new Date();
+  const n = homeNow();
   let m = n.getMonth(), d = n.getDate();
   if (dayAsked && /^\d\d-\d\d$/.test(dayAsked)) { m = Number(dayAsked.slice(0, 2)) - 1; d = Number(dayAsked.slice(3)); }
   const y = n.getFullYear();
@@ -15,8 +15,8 @@ const celebration = () => {
   }
   // The anniversary comes round every month on the same date (or the last day of a shorter month).
   // Every twelfth one is a whole year, and counts years.
-  const months = (y - TOGETHER_SINCE.getFullYear()) * 12 + m - TOGETHER_SINCE.getMonth();
-  const onTheDay = d === Math.min(TOGETHER_SINCE.getDate(), new Date(y, m + 1, 0).getDate());
+  const months = (y - TOGETHER_DAY.y) * 12 + m - TOGETHER_DAY.m;
+  const onTheDay = d === Math.min(TOGETHER_DAY.d, new Date(y, m + 1, 0).getDate());
   if (onTheDay && (months > 0 || dayAsked)) {
     return months > 0 && months % 12 === 0 ? { kind: 'anniversary', number: months / 12 } : { kind: 'anniversary', number: Math.max(1, months), monthly: true };
   }

@@ -27,6 +27,16 @@ const RECIPES = [
     steps: ['Simmer the dashi with the soy sauce, mirin and sugar.', 'Cook the udon in boiling water for a minute, then drain.', 'Udon into bowls, hot broth over, and top with spring onion and whatever you like.'],
   },
   {
+    key: 'beefpho', name: 'Beef pho', look: 'pho', mins: 45, tags: ['noodles', 'soup'],
+    need: ['1.5 L beef stock', '1 onion, halved', 'A thumb of ginger, halved', '2 star anise, 1 cinnamon stick and 3 cloves', '2 tbsp fish sauce', '1 tsp sugar', '200 g dried flat rice noodles', '150 g beef sirloin or eye fillet', '2 big handfuls bean sprouts', 'Thai basil, mint, lime and sliced chilli', 'Hoisin and sriracha, to serve'],
+    steps: ['Pop the beef in the freezer for 20 minutes so it slices thinly.', 'Char the onion and ginger cut side down in a dry pot until blackened, about 5 minutes.', 'Toast the star anise, cinnamon and cloves for a minute, then add the stock and simmer for 25 minutes.', 'Meanwhile soak or cook the noodles as the packet says, and slice the beef as thin as you can.', 'Strain the broth and season with the fish sauce and sugar. Keep it at a rolling boil.', 'Noodles into bowls, raw beef on top, then ladle the boiling broth over: it cooks the beef.', 'Pile on the bean sprouts (they soften a little in the hot broth), then the herbs, lime and chilli, with hoisin and sriracha on the side.'],
+  },
+  {
+    key: 'coldnoodles', name: 'Korean cold noodles', look: 'cold', mins: 30, tags: ['noodles', 'soup'],
+    need: ['2 portions naengmyeon (buckwheat) noodles, with their broth packets', '200 g beef brisket or scotch fillet, thinly sliced', '1 tbsp soy sauce', '1 tsp sugar', '1 clove garlic, grated', '2 eggs', '½ Lebanese cucumber', '¼ nashi (Korean) pear', '1 tbsp rice vinegar', 'Korean mustard (in the packet, or a tube)', 'Toasted sesame seeds and a few ice cubes'],
+    steps: ['Put the broth packets in the freezer while you cook, so they’re icy.', 'Boil the eggs for 9 minutes, cool them in cold water, peel and halve.', 'Fry the beef with the soy sauce, sugar and garlic for 3 to 4 minutes, then let it cool.', 'Cut the cucumber and pear into thin matchsticks.', 'Cook the noodles as the packet says (often under a minute), then rinse hard under cold water and squeeze dry.', 'Twist the noodles into bowls, pour the icy broth over with the vinegar and add the ice.', 'Top with the beef, cucumber, pear, half an egg and sesame. Add mustard and more vinegar to taste, and snip the noodles with scissors to eat.'],
+  },
+  {
     key: 'dumplings', name: 'Pan-fried dumplings', look: 'dumplings', mins: 60, tags: ['bites', 'slow'],
     need: ['250 g pork mince', '2 cups finely chopped cabbage', '1 tsp salt', '2 spring onions, chopped', '1 tbsp soy sauce', '1 tsp sesame oil', '1 tsp grated ginger', 'About 30 round dumpling wrappers', 'Soy sauce, black vinegar and chilli oil, for dipping'],
     steps: ['Mix the cabbage with the salt, leave it 10 minutes, then squeeze out the water.', 'Mix it with the pork, spring onion, soy sauce, sesame oil and ginger.', 'One of you spoons filling onto a wrapper, the other wets the edge, folds it over and pinches little pleats.', 'Fry them flat side down in a little oil until golden underneath, about 2 minutes.', 'Pour in ⅓ cup water, cover, and cook for 6 minutes until the water’s gone.', 'Mix a dipping sauce and eat them hot.'],
@@ -92,8 +102,22 @@ const RECIPES = [
     steps: ['Heat the oven to 220°C and line a tray with baking paper.', 'Mix the mince, egg, parmesan, oregano, garlic powder, salt and pepper.', 'Press it out thin and even on the tray, about 5 mm thick. Wet hands help.', 'Bake the base for 15 to 20 minutes, until it’s golden and firm, and pour off any juices.', 'Spread on the sauce, then the mozzarella and pepperoni, and bake 8 to 10 minutes more, until it bubbles.', 'Let it sit 2 minutes, then slice, and top with basil or chilli flakes.'],
   },
 ];
+// Recipes you've added yourselves (see js/features/recipes.js) join the machine's own. They're kept on
+// the phone too, so the machine has them with no signal.
+const takeCustom = (list) => {
+  const clean = (Array.isArray(list) ? list : []).filter((r) => r && typeof r.key === 'string' && typeof r.name === 'string' && DISH[r.look]
+    && Array.isArray(r.need) && Array.isArray(r.steps) && Number.isFinite(r.mins))
+    .map((r) => ({ key: r.key, name: r.name, look: r.look, mins: r.mins, tags: Array.isArray(r.tags) ? r.tags : [], need: r.need, steps: r.steps,
+      serves: r.serves || null, source: r.source || null, by: r.by || null, at: r.at || 0, custom: true }));
+  for (let i = RECIPES.length - 1; i >= 0; i--) if (RECIPES[i].custom) RECIPES.splice(i, 1);
+  RECIPES.push(...clean);
+  saved.set('recipes', JSON.stringify(clean));
+};
+try { takeCustom(JSON.parse(saved.get('recipes') || '[]')); } catch {}
 const recipeOf = (key) => RECIPES.find((r) => r.key === key) || null;
-const capsuleColour = (r) => CAPSULE_COLOURS[RECIPES.indexOf(r) % CAPSULE_COLOURS.length];
+// By key, since an added recipe is a fresh copy each time the server sends them (and one just taken out
+// keeps the first colour).
+const capsuleColour = (r) => CAPSULE_COLOURS[Math.max(0, RECIPES.findIndex((x) => x.key === r.key)) % CAPSULE_COLOURS.length];
 
 // A capsule: a coloured top, a paler see-through bottom, a seam and a shine.
 const capsule = (c, x, y, r, col, rot = 0) => {
@@ -410,7 +434,7 @@ const renderRecipeRow = () => {
   gBy.hidden = !picked;
   gBy.textContent = !picked ? '' : pick.by === me ? 'You picked this' : `${pick.by} picked this`;
   const n = (gacha.made[r.key] && gacha.made[r.key].n) || 0;
-  gMeta.replaceChildren(...[r.time || `${r.mins} min`, 'Serves 2', n ? (n === 1 ? 'Made together once' : `Made together ${n} times`) : '']
+  gMeta.replaceChildren(...[r.time || `${r.mins} min`, r.serves ? `Serves ${r.serves}` : r.custom ? '' : 'Serves 2', n ? (n === 1 ? 'Made together once' : `Made together ${n} times`) : '']
     .filter(Boolean).map((text) => { const el = document.createElement('span'); el.textContent = text; return el; }));
   gBack.textContent = picked ? 'Pick another' : 'Again';
   gGo.textContent = picked ? 'We made it!' : 'Let’s cook this';
@@ -426,11 +450,37 @@ const showRecipe = (r) => {
   gSteps.replaceChildren(...r.steps.map(li));
   gCardNote.textContent = '';
   gGo.disabled = false;
+  // One of your own: where it came from, and a way to take it back out.
+  let host = '';
+  try { host = r.source ? new URL(r.source).hostname.replace(/^www[.]/, '') : ''; } catch {}
+  gSource.hidden = !host;
+  if (host) { const a = gSource.querySelector('a'); a.href = r.source; a.textContent = host; }
+  gRemove.hidden = !r.custom;
+  gRemove.dataset.sure = '';
+  gRemove.textContent = 'Take it out of the machine';
   renderRecipeRow();
   drawDishBox(r, now());
   gachaDialog.scrollTop = 0;
 };
 gBack.addEventListener('click', showMachine);
+const gSource = document.getElementById('gacha-source'), gRemove = document.getElementById('gacha-remove');
+gRemove.addEventListener('click', async () => {
+  const r = gShown;
+  if (!r || !r.custom) return;
+  if (gRemove.dataset.sure !== '1') { gRemove.dataset.sure = '1'; gRemove.textContent = 'Tap again to take it out'; return; }
+  gRemove.disabled = true;
+  try {
+    await api('recipeRemove', { key: r.key });
+    takeCustom(RECIPES.filter((x) => x.custom && x.key !== r.key));
+    if (gacha.pick && gacha.pick.recipe === r.key) gacha.pick = null;
+    renderDinner();
+    showMachine();
+  } catch {
+    gCardNote.textContent = 'That didn’t work. Try again';
+  } finally {
+    gRemove.disabled = false;
+  }
+});
 gGo.addEventListener('click', async () => {
   const r = gShown;
   if (!r) return;
@@ -508,6 +558,7 @@ dinnerBox.addEventListener('click', (e) => { if (e.target.closest('[data-dinner]
 // it's what's in the pot.
 takeGacha = (g) => {
   if (!g || typeof g !== 'object') return;
+  if (Array.isArray(g.custom)) takeCustom(g.custom);
   gacha = {
     pick: g.pick && recipeOf(g.pick.recipe) ? g.pick : null,
     done: g.done && recipeOf(g.done.recipe) ? g.done : null,

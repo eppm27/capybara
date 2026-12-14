@@ -194,10 +194,10 @@ let bloom = { stems: [], paper: 'blush', ribbon: 'pink', popLast: false, meadow:
 // heard) and by either of you (from the server). Each spot's name starts with its day.
 let fieldPicks = [];
 const pickedHere = () => {
-  try { const p = JSON.parse(saved.get('flowers.picked') || 'null'); return p && p.day === dayString(new Date()) ? p.ids : []; } catch { return []; }
+  try { const p = JSON.parse(saved.get('flowers.picked') || 'null'); return p && p.day === dayString(homeNow()) ? p.ids : []; } catch { return []; }
 };
-const pickedToday = () => [...pickedHere(), ...fieldPicks.filter((id) => id.startsWith(`${dayString(new Date())}-`))];
-const keepPicked = (ids) => saved.set('flowers.picked', JSON.stringify({ day: dayString(new Date()), ids }));
+const pickedToday = () => [...pickedHere(), ...fieldPicks.filter((id) => id.startsWith(`${dayString(homeNow())}-`))];
+const keepPicked = (ids) => saved.set('flowers.picked', JSON.stringify({ day: dayString(homeNow()), ids }));
 let seedDay = null, flowerBouquets = { Jonny: null, Ellis: null }, pressedKinds = [], foundSecrets = [];
 
 const renderBloomStage = () => {
@@ -258,7 +258,8 @@ const renderSwatches = () => {
 const openBloom = () => {
   if (!paired()) { openPair(); return; }
   if (bloomDialog.open) return;
-  const today = new Date();
+  // The meadow goes by the day at home, so it's the same field on both phones.
+  const today = homeNow();
   // A new day grows a new meadow (and puts back anything half-picked from yesterday's).
   if (!bloom.meadow || bloom.meadow.day !== dayString(today)) {
     bloom.meadow = meadowFor(today, seedDay === dayString(today));
@@ -278,7 +279,7 @@ bloomTrack.addEventListener('click', (e) => {
     // The bee leaves a seed: something rare grows in your meadow tomorrow. Off it buzzes.
     bloom.bee = false;
     bloom.seedNote = 'The bee left you a seed';
-    const tomorrow = dayString(dayAfter(new Date(), 1));
+    const tomorrow = dayString(dayAfter(homeNow(), 1));
     seedDay = tomorrow;
     api('seed', { day: tomorrow }).catch(() => {});
     if (navigator.vibrate) navigator.vibrate(10);
@@ -415,24 +416,19 @@ const renderFlowerCard = () => {
   const gave = bouquetFresh(flowerBouquets[other]) ? flowerBouquets[other] : null;
   let html = '';
   if (paired()) {
-    html = `<article class="card brief flowerbox"><button type="button" class="strip" data-flowers="pick" aria-label="Flowers: pick some for ${other}">`
-      + `${FLOWER_ICON}<span class="title">Flowers</span><span class="detail">${flowerNote ? `<b>${flowerNote}</b>` : `Pick some for ${other}`}</span><span class="side chev" aria-hidden="true">›</span></button>`;
-    // The flowers you've been given, big; the ones you gave, a line under them.
-    if (got) {
-      const who = `From ${esc(got.from)}`;
-      html += `<div class="sill"><button type="button" class="jar${inAJar(got) ? '' : ' wrapped'}${flowerPop === got.id ? ' pop' : ''}" data-jar="${me}" aria-label="${who}: look closer">`
-        + `<span class="art">${jarSvg(got)}</span><span class="who">${who}</span>`
-        + (got.secret ? `<span class="secret"><svg width="11" height="11" viewBox="-10 -10 20 20" aria-hidden="true"><path d="${SPARK}"/></svg>${esc(got.secret)}</span>` : '')
-        + (got.tag ? `<span class="tag">“${esc(got.tag)}”</span>` : '')
-        + (keptYet(got) ? `<span class="stays${inAJar(got) && bouquetThirsty(got) ? ' thirsty' : ''}">${keptWords(got)}</span>` : '<span class="ask">Jar or wrapped?</span>')
-        + '</button></div>';
-    }
-    if (gave || got) {
-      html += '<div class="more">'
-        + (gave ? `<button type="button" class="gave${flowerPop === gave.id ? ' pop' : ''}" data-jar="${other}">Yours for ${esc(other)} · ${keptHow(gave)} ›</button>` : '')
-        + '<button type="button" class="book" data-flowers="book">Pressed ›</button></div>';
-    }
-    html += '</article>';
+    // One line: the flowers you were given (or, failing that, the ones you gave), opened in their box;
+    // with Pick beside it to send some. With none about, the line itself is for picking.
+    const shown = got ? me : gave ? other : null;
+    const line = flowerNote ? `<b>${flowerNote}</b>`
+      : got ? `<b>From ${esc(got.from)}</b> · ${keptYet(got) ? keptWords(got) : 'Jar or wrapped?'}`
+      : gave ? `Yours for ${esc(other)} · ${keptHow(gave)}`
+      : `Pick some for ${other}`;
+    const pop = flowerPop && [got?.id, gave?.id].includes(flowerPop) ? ' pop' : '';
+    html = `<article class="card brief flowerbox${pop}">`
+      + `<button type="button" class="strip" ${shown ? `data-jar="${shown}" aria-label="Flowers: look closer"` : `data-flowers="pick" aria-label="Flowers: pick some for ${other}"`}>`
+      + `${FLOWER_ICON}<span class="title">Flowers</span><span class="detail">${line}</span>${shown ? '' : '<span class="side chev" aria-hidden="true">›</span>'}</button>`
+      + (shown ? `<button type="button" class="go" data-flowers="pick" aria-label="Pick some for ${other}">Pick</button>` : '')
+      + '</article>';
   }
   if (html === flowerShown) return;
   flowerShown = html; flowerCard.innerHTML = html; flowerCard.hidden = !html;
@@ -518,8 +514,19 @@ const renderVase = () => {
   const sent = document.getElementById('vase-sent');
   sent.hidden = !(mine && b.sentBack && vaseMode === 'sent');
   sent.textContent = b.sentBack ? `${flowerOf(b.sentBack).name} sent back to ${b.from}` : '';
+  // Both ways at once: a line to look at the other bouquet.
+  const other = me === 'Jonny' ? 'Ellis' : 'Jonny', elsewhere = mine ? other : me, there = flowerBouquets[elsewhere];
+  const swap = document.getElementById('vase-swap');
+  swap.hidden = !bouquetFresh(there) || vaseMode !== 'look';
+  swap.textContent = swap.hidden ? '' : mine ? `Yours for ${other} · ${keptHow(there)} ›` : `From ${there.from} ›`;
+  swap.dataset.to = elsewhere;
   renderFlowerCard();
 };
+document.getElementById('vase-swap').addEventListener('click', (e) => {
+  if (!flowerBouquets[e.currentTarget.dataset.to]) return;
+  vaseFor = e.currentTarget.dataset.to; vaseMode = 'look';
+  renderVase();
+});
 const openVase = (name) => {
   if (vaseDialog.open || !flowerBouquets[name]) return;
   vaseFor = name; vaseMode = 'look';

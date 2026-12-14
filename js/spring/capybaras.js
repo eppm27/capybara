@@ -59,8 +59,10 @@ const nextFourAm = () => {
 let dish = (() => { try { const d = localStorage.getItem('spring.dish'); return DISHES.includes(d) ? d : DISHES[0]; } catch { return DISHES[0]; } })();
 // How many mandarins are sitting in the basket, and until when they stay before it's tidied.
 let basketHeld = 0, basketUntil = 0;
-// How long they've been together: since 17 October 2026, 4:11 am, on this device's clock.
-const TOGETHER_SINCE = new Date(2026, 9, 17, 4, 11);
+// How long they've been together: since 17 October 2026, 4:11 am in Sydney (the same moment on both
+// phones, wherever they are).
+const TOGETHER_SINCE = new Date('2026-10-17T04:11:00+11:00');
+const TOGETHER_DAY = { y: 2026, m: 9, d: 17 };
 const timeTogether = () => {
   const minutes = Math.floor(Math.max(0, Date.now() - TOGETHER_SINCE.getTime()) / 60000);
   return { days: Math.floor(minutes / 1440), hours: Math.floor(minutes / 60) % 24, minutes: minutes % 60 };

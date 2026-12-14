@@ -11,18 +11,29 @@ const REDIS_TOKEN = env.KV_REST_API_TOKEN || env.UPSTASH_REDIS_REST_TOKEN;
 const PIN = String(env.SPRING_PIN || '').trim();
 export const configured = () => REDIS_URL && REDIS_TOKEN && env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY && /^\d{4}$/.test(PIN);
 
+// The keys the phones see in their inbox. Writing to any of them moves the spring's version on (the
+// VERSION key), so a phone that already has the latest is told so in one small look instead of being
+// sent everything again.
+export const VERSION = 'spring:ver';
+const SEEN = /^(bouquet|pressed|flowers|seed|gacha|last|spin|mood|notes|outfit|onway|weather|flight|recipes|keeps):/;
+const WRITES = new Set(['SET', 'DEL', 'HSET', 'HSETNX', 'HDEL', 'HINCRBY', 'SADD', 'SREM', 'ZADD', 'ZREM', 'ZREMRANGEBYSCORE',
+  'EXPIRE', 'INCR', 'LPUSH', 'RPUSH', 'LTRIM', 'LREM', 'GETDEL']);
+const changesInbox = ([op, key]) => WRITES.has(String(op).toUpperCase()) && SEEN.test(String(key));
+
 // Runs Redis commands in one round trip through Upstash's REST API, and returns their results in order.
 export const redis = async (...commands) => {
+  const bump = commands.some(changesInbox);
   const res = await fetch(`${REDIS_URL}/pipeline`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${REDIS_TOKEN}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(commands),
+    body: JSON.stringify(bump ? [...commands, ['INCR', VERSION]] : commands),
   });
   if (!res.ok) throw new Error(`storage answered ${res.status}`);
-  return (await res.json()).map((r) => {
+  const out = (await res.json()).map((r) => {
     if (r.error) throw new Error(r.error);
     return r.result;
   });
+  return bump ? out.slice(0, -1) : out;
 };
 
 export const sha = (s) => crypto.createHash('sha256').update(String(s)).digest();

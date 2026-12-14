@@ -36,15 +36,21 @@ upright phone a box slides up from the bottom.
   - `spring/`: drawing and moving the spring (water, rocks, capybaras, corners, what they wear,
     touch, the loop).
   - `features/`: one file per thing on the spring (moods, notes, lucky, wardrobe, party and so on),
-    plus `dinner` (its box) and `weather` (rain and snow on the spring).
-  - `cards/`: one file per card (weather, trips, on my way, flights); `start` fills them in.
+    plus `dinner` (its box), `recipes` (adding your own to the machine) and `weather` (rain and snow
+    on the spring).
+  - `cards/`: one file per card (weather, trips, on my way, flights, keepsakes); `start` fills them in.
   - `app/`: what everything shares: `api` (talking to the server), `outbox` (sending once there's
     signal), `sync` (the inbox and notifications), `boxes`, `pairing`.
 - `sw.js`: notifications (one entry per kind in `KINDS`) and the offline copy (`SHELL`).
 - `api/spring.js`: the server. It checks which phone is asking, then hands over to the feature.
   - `api/_lib/`: what every feature shares (`core`: the store, passes, replies; `push`: notifications).
   - `api/_features/`: one file per feature. Each exports `actions` and, if the phones should see some
-    of it every time they look, `inbox` (`reads` from the store, then `shape` for the answer).
+    of it every time they look, `inbox` (`reads` from the store, then `shape` for the answer). A key
+    the inbox reads must match `SEEN` in `api/_lib/core.js`, so writing to it tells the phones to
+    fetch again; otherwise they keep what they have for up to three minutes.
+- `dev/`: trying it on this computer (not deployed). `SPRING_PIN=1234 node dev/server.mjs` runs the
+  spring with an in-memory store, and `SPRING_PIN=1234 node dev/check.mjs` goes through the server's
+  actions against it. Use a made-up code.
 
 ## Adding a feature
 

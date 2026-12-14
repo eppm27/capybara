@@ -275,7 +275,7 @@ const update = (t, dt) => {
     party = celebration();
     today = dayKey();
     const { days } = timeTogether();
-    specialDay = new Date().getDate() === 17 || (days > 0 && days % 100 === 0);
+    specialDay = homeNow().getDate() === TOGETHER_DAY.d || (days > 0 && days % 100 === 0);
     nextLightCheck = t + 1;
   }
   light = mixLight(light, goalLight, Math.min(1, dt * 1.5));

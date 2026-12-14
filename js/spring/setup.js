@@ -1,3 +1,13 @@
+// Home is Sydney. Things both phones share by the day (the day's meadow, special days) go by the date
+// there, so they agree even when one of you is away in another time zone. This gives the time at home
+// as a Date whose own year, month, day and hours read as Sydney's.
+const HOME_ZONE = 'Australia/Sydney';
+const homeClock = new Intl.DateTimeFormat('en-AU', { timeZone: HOME_ZONE, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric', hourCycle: 'h23' });
+const homeNow = (ms = Date.now()) => {
+  const p = {};
+  for (const { type, value } of homeClock.formatToParts(new Date(ms))) p[type] = Number(value);
+  return new Date(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+};
 // Everything in the spring is laid out in a fixed 900 x 600 "pond space" and scaled to the screen.
 // The spring is VH tall and normally 900 wide. On a phone on its side it grows wider to fill the
 // screen: things on the rocks keep their place along the edges, and everything in between spreads out.

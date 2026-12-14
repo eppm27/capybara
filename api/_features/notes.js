@@ -2,6 +2,7 @@
 import crypto from 'node:crypto';
 import { otherOf, redis, reply, QUEUED_MAX_AGE } from '../_lib/core.js';
 import { notify } from '../_lib/push.js';
+import { keepsake } from './keeps.js';
 
 // Paper boat notes wait, unread, until the other one taps their boat; only so many at once.
 const NOTE_MAX_CHARS = 280;
@@ -33,10 +34,13 @@ export const actions = {
     return reply(res, 200, { ok: true, id, at: note.at });
   },
 
-  // A boat was opened and read: it's taken off the water.
+  // A boat was opened and read: it's taken off the water, and the note goes into the keepsakes.
   read: async ({ body, who, req, res }) => {
     if (typeof body.id !== 'string' || body.id.length > 40) return reply(res, 400, { error: 'note' });
-    await redis(['HDEL', `notes:${who}`, body.id]);
+    const [raw] = await redis(['HGET', `notes:${who}`, body.id]);
+    let note = null;
+    try { note = raw ? JSON.parse(raw) : null; } catch {}
+    await redis(['HDEL', `notes:${who}`, body.id], ...(note ? keepsake({ kind: 'note', from: note.from, to: who, text: note.text, at: note.at }) : []));
     return reply(res, 200, { ok: true });
   },
 };

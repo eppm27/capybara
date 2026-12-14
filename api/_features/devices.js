@@ -1,11 +1,13 @@
 // Each phone: joining once with the 4-digit code, where to send it notifications, and whether it has
 // the spring open right now.
 import crypto from 'node:crypto';
-import { env, PEOPLE, otherOf, redis, reply, pinOk, deviceKey, deviceRecord, pinTag, HERE_SECONDS } from '../_lib/core.js';
+import { env, PEOPLE, otherOf, redis, reply, pinOk, deviceKey, deviceRecord, pinTag } from '../_lib/core.js';
 import { subscriptionFrom } from '../_lib/push.js';
 
 // Four digits are quick to guess unless guessing is slow: a place gets this many wrong tries an hour,
-// and everyone together gets this many, after which joining waits. Phones that have joined carry on.
+// and everyone together gets this many, after which joining waits for places that have got it wrong.
+// A place that hasn't still gets one try, so someone else's guessing can't lock out a phone joining
+// with the right code. Phones that have joined carry on.
 const TRIES_PER_PLACE = 5;
 const TRIES_IN_ALL = 20;
 
@@ -15,7 +17,8 @@ export const join = async ({ body, req, res }) => {
   const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
   const here = `pinfails:${ip}`, all = 'pinfails:all';
   const [placeTries, allTries] = await redis(['GET', here], ['GET', all]);
-  if (Number(placeTries) >= TRIES_PER_PLACE || Number(allTries) >= TRIES_IN_ALL) return reply(res, 429, { error: 'wait' });
+  const wrongHere = Number(placeTries) || 0;
+  if (wrongHere >= TRIES_PER_PLACE || (Number(allTries) >= TRIES_IN_ALL && wrongHere > 0)) return reply(res, 429, { error: 'wait' });
   if (!pinOk(body.pin)) {
     // The first wrong try starts the hour; later ones only add to it.
     await redis(['SET', here, 0, 'EX', 3600, 'NX'], ['INCR', here], ['SET', all, 0, 'EX', 3600, 'NX'], ['INCR', all]);
@@ -36,12 +39,11 @@ export const actions = {
     return reply(res, 200, { ok: true });
   },
 
-  // A quick check-in every few seconds while both have the spring open: still here, and has anything
-  // been sent since? (The phone then asks for the inbox, which says what.)
+  // A quick check every few seconds while both have the spring open: has anything been sent since, and
+  // is the other one still here? (The phone then asks for the inbox, which says what. The inbox, every
+  // 20 seconds, is also what keeps this one counted as here.)
   ping: async ({ body, who, req, res }) => {
-    const [, news, otherHere] = await redis(
-      ['SET', `here:${who}`, Date.now(), 'EX', HERE_SECONDS], ['GET', `news:${who}`], ['GET', `here:${otherOf(who)}`],
-    );
+    const [news, otherHere] = await redis(['GET', `news:${who}`], ['GET', `here:${otherOf(who)}`]);
     return reply(res, 200, { ok: true, news: Number(news) || 0, together: Boolean(otherHere) });
   },
 

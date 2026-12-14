@@ -129,9 +129,10 @@ const skyCard = (name, w, mine, both, alone) => {
   const dots = alone ? `<span class="dots">${both ? dot('Jonny') + dot('Ellis') : dot(me || name)}</span>` : '';
   if (!fresh(w)) {
     const why = !mine ? `No weather from ${name} yet`
-      : locationOff ? 'Location is off for the spring, so your weather can’t show'
+      : locationOff ? 'Location is off. Pick your town instead?'
       : 'Waiting for your weather';
-    const ask = mine && !locationOff && !place() ? '<button type="button" class="ask" data-ask-place>Show my weather</button>' : '';
+    const ask = !mine || place() ? '' : locationOff ? '<button type="button" class="ask" data-ask-town>Pick my town</button>'
+      : '<button type="button" class="ask" data-ask-place>Show my weather</button>';
     return `<article class="card sky">${head}<p class="quiet">${dots}${why}</p>${ask}</article>`;
   }
   // A forecast from yesterday: its "tomorrow" is today now. Its reading of the temperature still
@@ -249,6 +250,7 @@ skiesBox?.addEventListener('click', async (e) => {
   }
   const tip = e.target.closest('[data-tip-wear]');
   if (tip) { const item = (WARDROBES[me] || []).find((i) => i.key === tip.dataset.tipWear); if (item) { toggleOutfit(item); renderSkies(); } return; }
+  if (e.target.closest('[data-ask-town]')) { openTown(); return; }
   if (!e.target.closest('[data-ask-place]')) return;
   e.target.closest('button').disabled = true;
   await findPlace();
@@ -314,3 +316,44 @@ const takeForecast = (data) => {
   renderSkies();
   shareSky();
 };
+
+// ---------- Picking a town by hand ----------
+// For a phone with location turned off: Open-Meteo's free place search (no account), and the town
+// picked stands in for where the phone is.
+const townDialog = document.getElementById('town');
+const townInput = document.getElementById('town-name');
+const townList = document.getElementById('town-list');
+const townNote = document.getElementById('town-note');
+let townFound = [], townAsk = 0;
+const openTown = () => {
+  townInput.value = ''; townList.innerHTML = ''; townNote.textContent = ''; townFound = [];
+  openPanel(townDialog);
+  townInput.focus();
+};
+const findTown = async () => {
+  const name = townInput.value.trim(), ask = ++townAsk;
+  if (name.length < 2) { townList.innerHTML = ''; townNote.textContent = ''; return; }
+  try {
+    const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=5&language=en&format=json`);
+    const data = await res.json();
+    if (ask !== townAsk) return;
+    townFound = (data.results || []).filter((r) => Number.isFinite(r.latitude) && Number.isFinite(r.longitude));
+    townNote.textContent = townFound.length ? '' : 'Nowhere by that name';
+    townList.innerHTML = townFound.map((r, i) => `<button type="button" data-town="${i}"><b>${esc(r.name)}</b><span>${esc([r.admin1, r.country].filter(Boolean).join(', '))}</span></button>`).join('');
+  } catch {
+    if (ask === townAsk) townNote.textContent = 'Couldn’t look just now';
+  }
+};
+let townWait = 0;
+townInput.addEventListener('input', () => { clearTimeout(townWait); townWait = setTimeout(findTown, 300); });
+document.getElementById('town-form').addEventListener('submit', (e) => { e.preventDefault(); clearTimeout(townWait); findTown(); });
+townList.addEventListener('click', async (e) => {
+  const r = townFound[Number(e.target.closest('[data-town]')?.dataset.town)];
+  if (!r) return;
+  saved.set('place', JSON.stringify({ lat: Math.round(r.latitude * 10) / 10, lon: Math.round(r.longitude * 10) / 10, at: Date.now(), town: r.name }));
+  townDialog.close();
+  await checkWeather();
+  renderSkies();
+});
+document.getElementById('town-later').addEventListener('click', () => townDialog.close());
+townDialog.addEventListener('click', (e) => { if (e.target === townDialog) townDialog.close(); });

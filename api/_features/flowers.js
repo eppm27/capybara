@@ -4,6 +4,7 @@
 import crypto from 'node:crypto';
 import { otherOf, redis, reply, clip, QUEUED_MAX_AGE } from '../_lib/core.js';
 import { notify } from '../_lib/push.js';
+import { keepsake } from './keeps.js';
 
 // Every flower that grows (js/features/flowers.js draws them), the wrapping, and the hidden mixes
 // that have names of their own (the same list as on the phones).
@@ -49,6 +50,9 @@ const deliver = async (to, bouquet, req, backKind = null) => {
   const kinds = [...new Set(bouquet.stems.map((s) => s.k))];
   const cmds = [['SET', `bouquet:${to}`, JSON.stringify(bouquet), 'EX', KEEP_SECONDS], ['SADD', `pressed:${to}`, ...kinds]];
   if (bouquet.secret) cmds.push(['SADD', 'flowers:secrets', bouquet.secret]);
+  // Into the keepsakes, as it came: a stem sent back on its own, or the bouquet.
+  const { stems, paper, ribbon, tag, secret } = bouquet;
+  cmds.push(...keepsake({ kind: 'flowers', from: otherOf(to), to, stems: backKind ? [{ k: backKind }] : stems, paper: backKind ? null : paper, ribbon, tag: backKind ? null : tag, secret: backKind ? null : secret }));
   await redis(...cmds);
   await notify(to, backKind ? { kind: 'flowerback', id: bouquet.id, from: otherOf(to), at: Date.now(), k: backKind }
     : { kind: 'flowers', id: bouquet.id, from: bouquet.from, at: bouquet.at, secret: bouquet.secret, tag: bouquet.tag }, 'flowers', req.headers.host);

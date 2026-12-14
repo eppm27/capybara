@@ -12,8 +12,8 @@ const SHELL = [
   'js/spring/motion.js', 'js/spring/screen.js', 'js/app/boxes.js', 'js/features/letter.js', 'js/app/api.js', 'js/app/outbox.js',
   'js/features/moods.js', 'js/features/goodnight.js', 'js/app/sync.js', 'js/features/hearts.js',
   'js/features/lucky.js', 'js/features/notes.js', 'js/features/flowers.js', 'js/features/hello.js', 'js/features/wardrobe.js',
-  'js/features/dinner.js', 'js/features/party.js', 'js/features/weather.js', 'js/cards/weather.js',
-  'js/cards/trips.js', 'js/cards/onway.js', 'js/cards/flights.js', 'js/cards/start.js', 'js/app/pairing.js',
+  'js/features/dinner.js', 'js/features/recipes.js', 'js/features/party.js', 'js/features/weather.js', 'js/cards/weather.js',
+  'js/cards/trips.js', 'js/cards/onway.js', 'js/cards/flights.js', 'js/cards/keeps.js', 'js/cards/start.js', 'js/app/pairing.js',
   'js/spring/touch.js', 'js/spring/start.js',
 ];
 const FONTS = ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
@@ -163,6 +163,12 @@ const KINDS = {
     keep: (d) => ({ from: named(d.from), recipe: short(d.recipe, 30), name: short(d.name, 40), at: d.at }),
     title: (m) => `${someone(m)} picked what to cook 🍳`,
     body: (m) => m.name || undefined,
+  },
+  // A recipe of your own, added to the capsule machine.
+  recipe: {
+    keep: (d) => ({ from: named(d.from), name: short(d.name, 60), at: d.at }),
+    title: (m) => `${someone(m)} added a recipe 🥢`,
+    body: (m) => (m.name ? `${m.name} is in the machine` : 'It’s in the machine'),
   },
 };
 
