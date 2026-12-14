@@ -265,6 +265,19 @@ dialog:focus{outline:none}
 #vase .fresh{margin:6px 0 12px;font-size:13px;color:var(--soft)}
 #vase .fresh.thirsty{color:light-dark(#b0607e,#ffb3cc)}
 #vase .acts{margin:0 0 4px}
+/* Jar or wrapped: two choices side by side, each with a little picture and what it means. */
+#vase .keep{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}
+#vase .keep[hidden]{display:none}
+#vase .keep button{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:0;padding:12px 10px 12px;border:2px solid transparent;border-radius:20px;
+  box-shadow:none;color:var(--ink);text-align:center;transition:transform .15s ease}
+#vase .keep button:active{transform:scale(.97)}
+#vase .keep [data-keep=jar]{background:light-dark(#eaf6f8,#2c3d44)}
+#vase .keep [data-keep=wrapped]{background:light-dark(#fff0f4,#45303f)}
+#vase .keep [data-keep=jar]:focus-visible{border-color:#8fc6d4}
+#vase .keep [data-keep=wrapped]:focus-visible{border-color:var(--pink)}
+#vase .keep svg{width:44px;height:48px;margin-bottom:2px}
+#vase .keep b{font:600 15.5px/1.25 Fredoka,Figtree,sans-serif}
+#vase .keep span{font:500 12.5px/1.35 Figtree,sans-serif;color:var(--soft)}
 #vase .acts[hidden],#vase .soft[hidden]{display:none}
 #vase .soft{min-height:42px;padding:0 16px;border-radius:999px;background:var(--line);color:var(--ink);box-shadow:none;font:600 14.5px/42px Figtree,sans-serif}
 #vase .soft[disabled]{opacity:.55}

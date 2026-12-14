@@ -88,7 +88,7 @@ const SPARK = 'M0 -9 L2.6 -2.6 L9 0 L2.6 2.6 L0 9 L-2.6 2.6 L-9 0 L-2.6 -2.6Z';
 // A bouquet as a picture. Wrapped (as it's made): paper behind and in front, a bow where the stems
 // meet. In a jar (once it's arrived): the stems stand in water, drooping a little if they're thirsty.
 // Each flower carries data-i, so a tap on it can say which.
-const bouquetSvg = ({ stems, paper, ribbon, jar = false, droop = false, popLast = false, waterLow = false, tappable = false }) => {
+const bouquetSvg = ({ stems, paper, ribbon, jar = false, droop = false, popLast = false, waterLow = false, tappable = false, tagged = false }) => {
   const H = jar ? 252 : 220, tie = jar ? 222 : 190, extra = jar ? 20 : 0;
   const [, back, front] = WRAPS[paper] || WRAPS.blush;
   const bow = (RIBBONS[ribbon] || RIBBONS.pink)[1];
@@ -122,6 +122,12 @@ const bouquetSvg = ({ stems, paper, ribbon, jar = false, droop = false, popLast 
       + `<ellipse cx="165" cy="191" rx="12" ry="7" fill="${bow}" transform="rotate(-20 165 191)"/><ellipse cx="189" cy="191" rx="12" ry="7" fill="${bow}" transform="rotate(20 189 191)"/>`
       + `<path d="M175 195 L167 214 L173 211 Z" fill="${bow}"/><path d="M179 195 L188 213 L182 211 Z" fill="${bow}"/>`
       + `<circle cx="177" cy="193" r="5" fill="${bow}" stroke="#fff" stroke-opacity=".5" stroke-width="1.2"/>`;
+    // A little paper tag on a string from the bow, when there's a message with them.
+    if (tagged) {
+      out += '<path d="M181 196 Q190 206 202 207" fill="none" stroke="#c9b39e" stroke-width="1.4" stroke-linecap="round"/>'
+        + '<g transform="translate(212 207) rotate(12)"><path d="M14 -9 H-10 L-16 0 L-10 9 H14 Z" fill="#fffaf2" stroke="#e5d3c2" stroke-width="1.4" stroke-linejoin="round"/>'
+        + '<circle cx="-10" cy="0" r="1.8" fill="#e5d3c2"/><path d="M-4 -2.5 H9 M-4 2.5 H5" stroke="#e0b9c6" stroke-width="1.6" stroke-linecap="round"/></g>';
+    }
   }
   return `${out}</svg>`;
 };
@@ -372,22 +378,31 @@ const nightOf = (b) => {
 };
 const bouquetFresh = (b) => b && Date.now() < bouquetUntil(b);
 const bouquetThirsty = (b) => bouquetUntil(b) - Date.now() < 6 * 36e5;
-// How long they stay, in a few words.
-const bouquetStays = (b) => {
-  if (bouquetThirsty(b)) return 'Getting a little thirsty';
-  return `Until ${nightOf(b)}`;
-};
 const MINI_BOUQUET = '<span class="mini" aria-hidden="true"><svg viewBox="0 0 32 40">'
   + '<path d="M16 30V14M11 30 8 16M21 30l3-14" stroke="#7fb77e" stroke-width="2" stroke-linecap="round"/>'
   + '<circle cx="16" cy="11" r="5.5" fill="#ff9fb8"/><circle cx="16" cy="11" r="2" fill="#ffd36e"/>'
   + '<circle cx="8" cy="15" r="4.5" fill="#fffaf2" stroke="#eadbd0" stroke-width=".8"/><circle cx="8" cy="15" r="1.7" fill="#ffcf5c"/>'
   + '<circle cx="24" cy="15" r="4.5" fill="#c9b2f5"/><circle cx="24" cy="15" r="1.7" fill="#fff6cf"/>'
   + '<path d="M5 22 16 38 27 22l-6 3-5-3-5 3Z" fill="#ffc0d3"/><circle cx="16" cy="33" r="2.2" fill="#f28bb0"/></svg></span>';
-const jarSvg = (b) => {
-  const droop = bouquetThirsty(b);
-  return bouquetSvg({ stems: b.stems, paper: b.paper, ribbon: b.ribbon, jar: true, droop, waterLow: droop })
-    .replace('viewBox="0 0 354 252" width="354" height="252"', 'viewBox="77 0 200 252" width="200" height="252"');
+// Flowers kept in a jar, or wrapped just as they came. A single stem sent back has no paper: it's always
+// in a jar. Ones nobody's decided on yet are still in their wrapping.
+const inAJar = (b) => b.kept === 'jar' || !b.paper;
+const keptYet = (b) => inAJar(b) || b.kept === 'wrapped';
+// How they're kept and how long they stay, in a few words for the card ("your" jar, or "Jonny's").
+const keptWords = (b, whose) => {
+  if (inAJar(b)) return bouquetThirsty(b) ? 'Getting a little thirsty' : `In ${whose} jar · until ${nightOf(b)}`;
+  return b.kept === 'wrapped' ? `Kept wrapped · until ${nightOf(b)}` : `Until ${nightOf(b)}`;
 };
+// The bouquet as it's kept, drawn the whole width of the box (or just round the flowers, for the card).
+// Both kinds fill the same frame, so a jar and a wrapped bouquet stand level side by side.
+const keptSvg = (b, narrow = false) => {
+  const jar = inAJar(b), droop = jar && bouquetThirsty(b);
+  const svg = bouquetSvg({ stems: b.stems, paper: b.paper, ribbon: b.ribbon, jar, droop, waterLow: droop, tagged: !jar && !!b.tag });
+  const [x, w] = narrow ? [77, 200] : [0, 354];
+  return jar ? svg.replace('viewBox="0 0 354 252" width="354" height="252"', `viewBox="${x} 0 ${w} 252" width="${w}" height="252"`)
+    : svg.replace('viewBox="0 0 354 220" width="354" height="220"', `viewBox="${x} -28 ${w} 252" width="${w}" height="252"`);
+};
+const jarSvg = (b) => keptSvg(b, true);
 let flowerPop = null, flowerShown = null, flowerNote = '', flowerNoteAt = 0;
 // A few words in the card's line for a moment (sent, or not).
 const sayFlowers = (text, ms) => {
@@ -407,12 +422,16 @@ const renderFlowerCard = () => {
       for (const n of jars) {
         const b = flowerBouquets[n], mine = n === me;
         const who = mine ? (b.back ? `One back from ${esc(b.from)}` : `From ${esc(b.from)}`) : `For ${esc(n)}`;
-        html += `<button type="button" class="jar${flowerPop === b.id ? ' pop' : ''}" data-jar="${n}" aria-label="${who}: look closer">`
+        // Flowers just come to you, not put anywhere yet: a nudge to choose.
+        const ask = mine && !keptYet(b);
+        html += `<button type="button" class="jar${inAJar(b) ? '' : ' wrapped'}${flowerPop === b.id ? ' pop' : ''}" data-jar="${n}" aria-label="${who}: look closer">`
           + `<span class="art">${jarSvg(b)}</span>`
           + `<span class="who">${who}</span>`
           + (b.secret ? `<span class="secret"><svg width="11" height="11" viewBox="-10 -10 20 20" aria-hidden="true"><path d="${SPARK}"/></svg>${esc(b.secret)}</span>` : '')
           + (b.tag ? `<span class="tag">\u201c${esc(b.tag)}\u201d</span>` : '')
-          + `<span class="stays${bouquetThirsty(b) ? ' thirsty' : ''}">${bouquetStays(b)}</span></button>`;
+          + (ask ? '<span class="ask">Jar or wrapped?</span>'
+            : `<span class="stays${inAJar(b) && bouquetThirsty(b) ? ' thirsty' : ''}">${keptWords(b, mine ? 'your' : `${esc(n)}’s`)}</span>`)
+          + '</button>';
       }
       html += '</div><button type="button" class="book" data-flowers="book">Pressed flowers \u203a</button>';
     }
@@ -464,13 +483,13 @@ const earFlower = (c) => {
 // Opening a jar.
 const vaseDialog = document.getElementById('vase');
 const vaseArt = document.getElementById('vase-art');
-let vaseFor = null, vaseMode = 'look';
+let vaseFor = null, vaseMode = 'look', backWhere = '';
 const renderVase = () => {
   const b = flowerBouquets[vaseFor];
   if (!b) { vaseDialog.close(); return; }
-  const mine = vaseFor === me, droop = bouquetThirsty(b);
+  const mine = vaseFor === me, jar = inAJar(b), droop = jar && bouquetThirsty(b), chosen = keptYet(b);
   document.getElementById('vase-title').textContent = mine ? (b.back ? `A flower from ${b.from}` : `Flowers from ${b.from}`) : `Your flowers for ${vaseFor}`;
-  vaseArt.innerHTML = bouquetSvg({ stems: b.stems, paper: b.paper, ribbon: b.ribbon, jar: true, droop, waterLow: droop });
+  vaseArt.innerHTML = keptSvg(b);
   const chip = document.getElementById('vase-chip');
   chip.hidden = !b.secret && !b.back;
   chip.innerHTML = b.secret ? `<svg width="13" height="13" viewBox="-10 -10 20 20" aria-hidden="true"><path d="${SPARK}"/></svg>${b.secret}` : b.back ? 'One back' : '';
@@ -479,18 +498,22 @@ const renderVase = () => {
   const tag = document.getElementById('vase-tag');
   tag.hidden = !b.tag;
   tag.querySelector('span').textContent = b.tag || '';
-  // The last day they're in the jar (they go at the midnight after it).
-  const fresh = document.getElementById('vase-fresh');
-  fresh.textContent = droop ? (mine ? 'Getting a little thirsty' : `Getting a little thirsty in ${vaseFor}’s jar`)
-    : b.days ? `Watered: they’ll stay until ${nightOf(b)}` : `In the jar until ${nightOf(b)}`;
+  // How they're kept, and the last day they stay (they go at the midnight after it).
+  const fresh = document.getElementById('vase-fresh'), night = nightOf(b);
+  fresh.textContent = !chosen ? (mine ? 'Where would you like to keep them?' : `With ${vaseFor} until ${night}`)
+    : !jar ? (mine ? `In their wrapping until ${night}` : `${vaseFor} kept them wrapped, until ${night}`)
+      : droop ? (mine ? 'Getting a little thirsty' : `Getting a little thirsty in ${vaseFor}’s jar`)
+        : b.days ? `Watered: they’ll stay until ${night}` : mine ? `In the jar until ${night}` : `In ${vaseFor}’s jar until ${night}`;
   fresh.classList.toggle('thirsty', droop);
+  document.getElementById('vase-keep').hidden = !mine || chosen || vaseMode !== 'look';
   const water = document.getElementById('vase-water'), back = document.getElementById('vase-back');
   const wateredToday = b.watered === dayString(new Date());
-  water.hidden = !mine || vaseMode !== 'look';
+  water.hidden = !mine || !jar || vaseMode !== 'look';
+  document.getElementById('vase-unwrap').hidden = jar;
   water.disabled = wateredToday || (b.days || 0) >= 3;
   water.textContent = wateredToday ? 'Watered' : 'Water them';
   back.hidden = !mine || b.back || !!b.sentBack || b.stems.length < 2 || vaseMode !== 'look';
-  document.getElementById('vase-actions').hidden = !mine || vaseMode !== 'look';
+  document.getElementById('vase-actions').hidden = !mine || !chosen || vaseMode !== 'look';
   const pick = document.getElementById('vase-pick');
   pick.hidden = vaseMode !== 'choose';
   if (vaseMode === 'choose') {
@@ -499,7 +522,7 @@ const renderVase = () => {
   }
   const sent = document.getElementById('vase-sent');
   sent.hidden = !(mine && b.sentBack && vaseMode === 'sent');
-  sent.textContent = b.sentBack ? `The ${flowerOf(b.sentBack).name.toLowerCase()} is on its way back to ${b.from}, into their jar` : '';
+  sent.textContent = b.sentBack ? `The ${flowerOf(b.sentBack).name.toLowerCase()} is on its way back to ${b.from}${backWhere}` : '';
   renderFlowerCard();
 };
 const openVase = (name) => {
@@ -519,6 +542,22 @@ document.getElementById('vase-water').addEventListener('click', () => {
   api('water', { day }).then((r) => { b.days = r.days; renderVase(); }).catch(() => {});
 });
 document.getElementById('vase-back').addEventListener('click', () => { vaseMode = 'choose'; renderVase(); });
+// Into a jar, or kept wrapped. Wrapped ones can still go into a jar later.
+const keepFlowers = (how) => {
+  const b = flowerBouquets[me];
+  if (!b || inAJar(b)) return;
+  b.kept = how; b.keptAt = Date.now();
+  if (navigator.vibrate) navigator.vibrate(10);
+  renderVase();
+  // Unwrapped into the jar: it lands with a little pop.
+  if (how === 'jar' && !reduce) vaseArt.firstElementChild?.animate([{ transform: 'scale(.92)' }, { transform: 'scale(1.03)' }, { transform: 'none' }], { duration: 450, easing: 'ease-out' });
+  api('keep', { id: b.id, how }).catch(() => {});
+};
+document.getElementById('vase-keep').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-keep]');
+  if (btn) keepFlowers(btn.dataset.keep);
+});
+document.getElementById('vase-unwrap').addEventListener('click', () => keepFlowers('jar'));
 document.getElementById('vase-pick-cancel').addEventListener('click', () => { vaseMode = 'look'; renderVase(); });
 document.getElementById('vase-pick-list').addEventListener('click', (e) => {
   const btn = e.target.closest('[data-back]');
@@ -531,6 +570,7 @@ document.getElementById('vase-pick-list').addEventListener('click', (e) => {
   // they're still in the jar, or on its own.
   const other = me === 'Jonny' ? 'Ellis' : 'Jonny', theirs = flowerBouquets[other];
   const tuck = Boolean(bouquetFresh(theirs) && theirs.stems.length < JAR_MAX);
+  backWhere = !tuck ? ', in a jar of its own' : inAJar(theirs) ? ', into their jar' : ', tucked into their bouquet';
   flowerBouquets[other] = tuck
     ? { ...theirs, stems: [...theirs.stems, { k, back: 1 }] }
     : { id: noteId(), from: me, at: Date.now(), stems: [{ k }], paper: null, ribbon: b.ribbon, tag: null, secret: null, days: 0, back: true, fresh: true };
@@ -611,6 +651,8 @@ const takeFlowers = (data) => {
     const b = data.bouquets[name], had = flowerBouquets[name];
     // A jar sent from this phone a moment ago stays until the server has it.
     if (!b && had && had.fresh && Date.now() - had.at < 60e3) continue;
+    // A jar-or-wrapped choice made here a moment ago stays until the server has it.
+    if (b && had && had.id === b.id && had.kept && had.kept !== b.kept && !inAJar(b) && Date.now() - (had.keptAt || 0) < 60e3) { b.kept = had.kept; b.keptAt = had.keptAt; }
     flowerBouquets[name] = b;
     // New flowers, or one stem sent back and tucked in with them: either way it pops in.
     const seen = b && `${b.id}:${b.stems.length}`;

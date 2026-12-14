@@ -42,6 +42,9 @@ const secretOf = (stems, found = []) => {
 };
 const read = (raw) => { try { return raw ? JSON.parse(raw) : null; } catch { return null; } };
 // A bouquet goes to the other phone: the jar, the book, a notification.
+// A single stem sent back has no paper: it's always in a jar.
+const inAJar = (b) => b.kept === 'jar' || !b.paper;
+
 const deliver = async (to, bouquet, req, backKind = null) => {
   const kinds = [...new Set(bouquet.stems.map((s) => s.k))];
   const cmds = [['SET', `bouquet:${to}`, JSON.stringify(bouquet), 'EX', KEEP_SECONDS], ['SADD', `pressed:${to}`, ...kinds]];
@@ -80,12 +83,27 @@ export const actions = {
     return reply(res, 200, { ok: true, id, secret: bouquet.secret });
   },
 
+  // Flowers that come to you are yours to keep how you like: in a jar (where they can be watered), or
+  // wrapped just as they came. Wrapped ones can go into a jar later; once in a jar, they're unwrapped.
+  keep: async ({ body, who, res }) => {
+    if (!['jar', 'wrapped'].includes(body.how)) return reply(res, 400, { error: 'keep' });
+    const [raw] = await redis(['GET', `bouquet:${who}`]);
+    const b = read(raw);
+    if (!b || b.id !== body.id) return reply(res, 404, { error: 'gone' });
+    if (!inAJar(b) && b.kept !== body.how) {
+      b.kept = body.how;
+      await redis(['SET', `bouquet:${who}`, JSON.stringify(b), 'EX', KEEP_SECONDS]);
+    }
+    return reply(res, 200, { ok: true, kept: b.kept });
+  },
+
   // Watering the flowers in your jar keeps them another day; once a day, by your phone's calendar.
   water: async ({ body, who, res }) => {
     if (typeof body.day !== 'string' || !DAY.test(body.day)) return reply(res, 400, { error: 'water' });
     const [raw] = await redis(['GET', `bouquet:${who}`]);
     const b = read(raw);
     if (!b) return reply(res, 404, { error: 'gone' });
+    if (!inAJar(b)) return reply(res, 400, { error: 'wrapped' });
     if (b.watered !== body.day) {
       b.watered = body.day;
       b.days = Math.min(3, (b.days || 0) + 1);
@@ -111,7 +129,7 @@ export const actions = {
     const back = inJar
       ? { ...theirs, stems: [...theirs.stems, { k: stem.k, back: 1 }] }
       : { id: crypto.randomBytes(12).toString('base64url'), from: who, at: Date.now(), stems: [{ k: stem.k }],
-        paper: null, ribbon: b.ribbon, tag: null, secret: null, days: 0, back: true };
+        paper: null, ribbon: b.ribbon, tag: null, secret: null, days: 0, back: true, kept: 'jar' };
     await deliver(to, back, req, stem.k);
     return reply(res, 200, { ok: true, bouquet: b, tucked: !!inJar });
   },
