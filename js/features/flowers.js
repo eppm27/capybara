@@ -84,6 +84,8 @@ const flowerSvg = (k, size, cls = '') => `<svg class="${cls}" width="${size}" he
 const LADYBIRD = '<g transform="rotate(30)"><circle cx="0" cy="-6" r="3.2" fill="#3b2a2f"/><ellipse rx="7" ry="6.5" fill="#e8484f"/><line x1="0" y1="-6" x2="0" y2="6.5" stroke="#3b2a2f" stroke-width="1"/><circle cx="-3.5" cy="-1" r="1.4" fill="#3b2a2f"/><circle cx="3.5" cy="-1" r="1.4" fill="#3b2a2f"/><circle cx="-3" cy="3.5" r="1.4" fill="#3b2a2f"/><circle cx="3" cy="3.5" r="1.4" fill="#3b2a2f"/></g>';
 const SPARK = 'M0 -9 L2.6 -2.6 L9 0 L2.6 2.6 L0 9 L-2.6 2.6 L-9 0 L-2.6 -2.6Z';
 
+// The jar's mouth: how high its rim is, and how far either side of the middle a stem can lean out of it.
+const JAR_RIM = 166, JAR_MOUTH = 30;
 // A bouquet as a picture. Wrapped (as it's made): paper behind and in front, a bow where the stems
 // meet. In a jar (once it's arrived): the stems stand in water, drooping a little if they're thirsty.
 // Each flower carries data-i, so a tap on it can say which.
@@ -103,8 +105,18 @@ const bouquetSvg = ({ stems, paper, ribbon, jar = false, droop = false, popLast 
     const reach = len - 27;
     const name = flowerOf(s.k).name.toLowerCase();
     const tap = tappable ? ` role="button" tabindex="0" aria-label="${name}"` : '';
-    out += `<g transform="translate(177 ${tie}) rotate(${lean})"><line x1="0" y1="0" x2="0" y2="${-reach}" stroke="${droop ? '#93b88a' : '#7fb77e'}" stroke-width="4" stroke-linecap="round"/>`
-      + `<g transform="translate(0 ${-reach}) rotate(${nod})" data-i="${i}"${tap}><g class="${popLast && i === stems.length - 1 ? 'bloom-pop' : ''}">`
+    // In a jar, a stem that leans further than the mouth allows (thirsty ones flop) bends over the rim
+    // instead of going through the glass.
+    const a = (lean * Math.PI) / 180, up = tie - JAR_RIM, cross = Math.tan(a) * up;
+    const rimX = Math.max(-JAR_MOUTH, Math.min(JAR_MOUTH, cross));
+    let headX = Math.sin(a) * reach, headY = -Math.cos(a) * reach, bend = '';
+    if (jar && rimX !== cross) {
+      const left = Math.max(0, reach - Math.hypot(rimX, up));
+      headX = rimX + Math.sin(a) * left; headY = -up - Math.cos(a) * left;
+      bend = ` L${rimX.toFixed(1)} ${-up}`;
+    }
+    out += `<g transform="translate(177 ${tie})"><path d="M0 0${bend} L${headX.toFixed(1)} ${headY.toFixed(1)}" fill="none" stroke="${droop ? '#93b88a' : '#7fb77e'}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`
+      + `<g transform="translate(${headX.toFixed(1)} ${headY.toFixed(1)}) rotate(${lean + nod})" data-i="${i}"${tap}><g class="${popLast && i === stems.length - 1 ? 'bloom-pop' : ''}">`
       + `<svg x="-27" y="-27" width="54" height="54" viewBox="-30 -30 60 60">${FLOWER_ART[s.k] || ''}</svg>`
       + (s.b ? `<g transform="translate(9 -17) scale(.8)">${LADYBIRD}</g>` : '')
       + '</g></g></g>';

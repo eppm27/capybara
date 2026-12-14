@@ -86,6 +86,8 @@ pond.addEventListener('pointerdown', (e) => {
   }
   if (near(p, WARDROBE) || near(p, SUITCASE)) return;
   if (party && cakeAt(p, t)) { blowCandles(t); return; }
+  if (presentAt(p, t)) { tapPresent(t); return; }
+  if (festive && treeAt(p)) { shineTree(t); return; }
   if (onLetter(p, t)) return;
   if (near(p, NOTEPAD) || boatAt(p)) return;
   if (near(p, SIGN)) {

@@ -13,11 +13,14 @@ const angleTo = (from, to) => {
 };
 
 // Lily pads floating in the spring, which the capybaras swim round rather than through, and which
-// mandarins bump off: the lucky mandarin's, the letter's, and the cake's on a party day.
+// mandarins bump off: the lucky mandarin's, the letter's, and the cake's on a party day (or the
+// present's on Christmas Day, and the Christmas tree's island).
 const floaters = (t) => {
   const list = [{ x: LUCKY.x, y: LUCKY.y, r: 40 }, { ...letterAt(t), r: 38 }];
   // The cake stands up off its pad, so it keeps a little more room, higher up.
-  if (party) { const c = cakeSpot(t); list.push({ x: c.x, y: c.y - 8, r: 44 }); }
+  if (party || presentHere()) { const c = cakeSpot(t); list.push({ x: c.x, y: c.y - 8, r: 44 }); }
+  // The tree stands tall off its island, so its top keeps some room too.
+  if (festive) list.push({ x: TREE.x, y: TREE.y - 6, r: 50 }, { x: TREE.x, y: TREE.y - 62, r: 38 });
   return list;
 };
 const clearOf = (list, x, y, room) => list.every((f) => Math.hypot(x - f.x, y - f.y) > f.r + room);
@@ -220,18 +223,19 @@ const update = (t, dt) => {
   }
   if (blossoms.some((b) => b.alpha <= 0)) blossoms = blossoms.filter((b) => b.alpha > 0);
   // In the wind, petals (or the season's leaves or snow) blow sideways across the spring, even in summer.
-  const windy = sky.wind > 0 && !weather.kind;
-  const fallKind = weather.kind === 'snow' ? 'snow' : season.falling || (windy ? 'petal' : null);
+  // On Christmas Day, once the present's open, it snows.
+  const windy = sky.wind > 0 && !weather.kind, snowing = weather.kind === 'snow' || xmasSnow();
+  const fallKind = snowing ? 'snow' : season.falling || (windy ? 'petal' : null);
   // Only one frame's worth at a time, so a slow or paused phone doesn't pile them up.
   if (nextFall < t - dt) nextFall = t - dt;
   while (fallKind && t > nextFall && !reduce) {
-    const snow = fallKind === 'snow', real = weather.kind === 'snow';
+    const snow = fallKind === 'snow', real = snowing;
     falling.push({
       kind: fallKind, x: windy ? rand(0, VW * 0.6) : rand(60, VW - 60), y: rand(40, 520), vx: rand(-14, 8) + (windy ? rand(50, 80) * sky.wind : 0), vy: snow ? rand(6, 16) : rand(4, 12),
       age: 0, life: snow ? rand(2.5, 4.5) : rand(3, 4.5), size: snow ? (real ? rand(2.6, 4.6) : rand(1.6, 3.2)) : rand(6, 9),
       rot: rand(0, TAU), vr: rand(-1.4, 1.4), colour: season.colours[Math.floor(rand(0, season.colours.length))],
     });
-    nextFall += (real ? 0.06 / weather.strength : windy && fallKind !== 'snow' ? Math.min(season.every || 0.6, 0.6) : season.every) * rand(0.6, 1.4);
+    nextFall += (real ? 0.06 / (weather.kind === 'snow' ? weather.strength : 0.5) : windy && fallKind !== 'snow' ? Math.min(season.every || 0.6, 0.6) : season.every) * rand(0.6, 1.4);
   }
   for (const f of falling) {
     f.age += dt;
@@ -274,6 +278,7 @@ const update = (t, dt) => {
     goalLight = targetLight();
     checkGoodnight();
     party = celebration();
+    checkChristmas();
     const { days } = timeTogether();
     specialDay = homeNow().getDate() === TOGETHER_DAY.d || (days > 0 && days % 100 === 0);
     nextLightCheck = t + 1;
@@ -470,6 +475,8 @@ const draw = (t) => {
   drawLucky(t);
   drawBoats(t);
   drawCake(t);
+  drawPresent(t);
+  drawTree(t);
   for (const b of blossoms) blossom(b);
   drawDuck(t);
   for (const m of mandarins) if (!m.flying) mandarin(m, t);
@@ -518,6 +525,7 @@ const draw = (t) => {
       ctx.drawImage(flySprite, f.x - 14, f.y - 14, 28, 28);
     }
   }
+  drawTreeGlow(t);
   drawNightFlies(t);
   ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;
@@ -548,6 +556,7 @@ const draw = (t) => {
   drawConfetti(t);
   for (const c of capys) moodBubble(c, t);
   for (const c of capys) travelTicket(c, t);
+  for (const c of capys) farCloud(c, t);
   for (const c of capys) nameTag(c, t);
   signBubble(t);
   drawPicker(t);

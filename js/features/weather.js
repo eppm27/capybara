@@ -158,3 +158,68 @@ const drawFlash = (t) => {
   ctx.fillStyle = `rgba(255,255,255,${Math.max(0, a).toFixed(3)})`;
   ctx.fillRect(0, 0, VW, VH);
 };
+
+// ---------- The weather where the other one is ----------
+// When it's raining (or snowing, or storming) where they are and not here, a little cloud floats over
+// their capybara, raining on just them. Only from a forecast of theirs in the last three hours, and
+// not while their train or flight ticket is floating there. ?far=rain (or drizzle, storm, snow) previews it.
+const farAsked = WEATHER_PREVIEWS[new URLSearchParams(location.search).get('far')];
+const farWeather = (name) => {
+  if (name === me) return null;
+  if (farAsked) return weatherOf(farAsked);
+  const w = paired() ? forecasts[name] : null;
+  if (!w || !w.now || !Number.isFinite(w.now.code) || Date.now() - (w.at || 0) > 3 * 3600e3) return null;
+  const k = weatherOf(w.now.code);
+  // Not when it's the same here (or it's snowing here anyway, on Christmas Day).
+  const here = weather.kind || (typeof xmasSnow === 'function' && xmasSnow() ? 'snow' : null);
+  return k.kind && k.kind !== here && !(k.kind === 'rain' && here === 'storm') ? k : null;
+};
+const ticketUp = (name, t) => {
+  const st = tickets[name];
+  return st && st.key && st.popAt !== -1 && !(st.popAt && t - st.popAt > 0.6);
+};
+const farCloud = (c, t) => {
+  const k = farWeather(c.name);
+  if (!k || ticketUp(c.name, t)) return;
+  // Sized for the screen, like the tickets, and floating just above her back.
+  const u = clamp(pondPerPx * 1.1, 1.25, 2.6);
+  const mid = toView({ x: c.x - Math.cos(c.a) * 20 * c.k, y: c.y - Math.sin(c.a) * 20 * c.k });
+  const reach = Math.hypot(70 * Math.sin(c.a), 36 * Math.cos(c.a)) * c.k;
+  const bob = reduce ? 0 : Math.sin(t * 1.3 + c.phase) * 2;
+  const x = clamp(mid.x, 30 * u, VW - 30 * u), y = Math.max(16 * u, mid.y - reach - 18 * u) + bob, bottom = y + 7 * u;
+  const storm = k.kind === 'storm', snow = k.kind === 'snow';
+  const flash = storm && !reduce && (t % 4.3) < 0.16;
+  ctx.save();
+  // Rain (or snow) falling from it onto their back.
+  const fall = Math.max(10 * u, mid.y - reach * 0.4 - bottom);
+  const n = snow ? 7 : Math.round(5 + 4 * Math.min(1, k.strength));
+  for (let i = 0; i < n; i++) {
+    const p = reduce ? (i * 0.37) % 1 : (t * (snow ? 0.45 : 1.6) + i / n + (i % 3) * 0.13) % 1;
+    const dx = (((i * 7) % n) / (n - 1) - 0.5) * 30 * u + (snow ? Math.sin(t * 2 + i) * 3 * u : -p * 3 * u);
+    const dy = bottom + p * fall;
+    ctx.globalAlpha = Math.min(1, (1 - p) * 2.2) * 0.9;
+    if (snow) { ctx.fillStyle = '#ffffff'; ellipse(ctx, x + dx, dy, 1.8 * u, 1.8 * u); ctx.fill(); }
+    else {
+      ctx.strokeStyle = '#5b9bd5'; ctx.lineWidth = 1.7 * u; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(x + dx, dy); ctx.lineTo(x + dx - 1.4 * u, dy + 6 * u); ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+  // A little lightning bolt now and then in a storm.
+  if (flash) {
+    ctx.fillStyle = '#ffd36e';
+    ctx.beginPath();
+    ctx.moveTo(x + 2 * u, bottom); ctx.lineTo(x - 4 * u, bottom + 9 * u); ctx.lineTo(x, bottom + 9 * u);
+    ctx.lineTo(x - 3 * u, bottom + 17 * u); ctx.lineTo(x + 5 * u, bottom + 6 * u); ctx.lineTo(x + 1 * u, bottom + 6 * u); ctx.closePath(); ctx.fill();
+  }
+  // The cloud: puffs over a flat bottom, greyer in a storm, white for snow.
+  const [top, under] = storm ? (flash ? ['#f4f1ff', '#d6d2ea'] : ['#b9bfd2', '#959db6']) : snow ? ['#ffffff', '#e4e9f3'] : ['#f2f5fb', '#cfd7e6'];
+  ctx.shadowColor = 'rgba(60,40,70,.18)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
+  ctx.fillStyle = under;
+  rrect(ctx, x - 17 * u, y - 4 * u, 34 * u, 11 * u, 5.5 * u); ctx.fill();
+  ctx.shadowColor = 'transparent';
+  for (const [px, py, r] of [[-9, -2, 7], [0, -6, 9], [10, -2, 6.5]]) { ellipse(ctx, x + px * u, y + py * u, r * u, r * u); ctx.fill(); }
+  ctx.fillStyle = top;
+  for (const [px, py, r] of [[-9, -3, 5.6], [0, -7.5, 7.4], [10, -3, 5]]) { ellipse(ctx, x + px * u, y + py * u, r * u, r * u); ctx.fill(); }
+  ctx.restore();
+};

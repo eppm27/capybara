@@ -2,7 +2,7 @@
 // on the day it arrives (longer if it's watered), the flowers in it are pressed into the book of the
 // one it was for.
 import crypto from 'node:crypto';
-import { otherOf, redis, reply, clip, QUEUED_MAX_AGE } from '../_lib/core.js';
+import { PEOPLE, otherOf, redis, reply, clip, QUEUED_MAX_AGE } from '../_lib/core.js';
 import { notify } from '../_lib/push.js';
 import { keepsake } from './keeps.js';
 
@@ -119,6 +119,41 @@ export const actions = {
     await redis(['SET', `seed:${who}`, body.day, 'EX', 60 * 60 * 24 * 3]);
     return reply(res, 200, { ok: true, day: body.day });
   },
+};
+
+// Thirsty flowers: from 6pm on a jar's last night (by Sydney time, as the phones count it), whoever has
+// it is asked once to water it, if watering can still keep it another day. The scheduler's link calls
+// this every couple of minutes; it only looks in the evening.
+const LATE_HOUR = 18, THIRSTY_MS = 6 * 36e5, WATER_MAX = 3;
+const SYDNEY = new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Sydney', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const sydney = (ms) => {
+  const p = Object.fromEntries(SYDNEY.formatToParts(ms).map((x) => [x.type, Number(x.value)]));
+  return { ...p, ahead: Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(ms / 1000) * 1000 };
+};
+// The Sydney midnight that ends the day `ms` falls on.
+const midnightAfter = (ms) => {
+  const p = sydney(ms), wall = Date.UTC(p.year, p.month - 1, p.day + 1);
+  return wall - sydney(wall - p.ahead).ahead;
+};
+// When the flowers go: midnight on the day they came, the next one if they came in the evening, and a
+// day more for each day they've been watered (as js/features/flowers.js counts it).
+const bouquetUntil = (b) => midnightAfter(b.at) + ((b.days || 0) + (sydney(b.at).hour >= LATE_HOUR ? 1 : 0)) * 864e5;
+export const remindThirsty = async (host) => {
+  const now = Date.now();
+  if (sydney(now).hour < LATE_HOUR) return 0;
+  const raws = await redis(...PEOPLE.map((who) => ['GET', `bouquet:${who}`]));
+  let sent = 0;
+  for (const [i, who] of PEOPLE.entries()) {
+    const b = read(raws[i]);
+    if (!b || !Number.isFinite(b.at) || !inAJar(b) || (b.days || 0) >= WATER_MAX) continue;
+    const until = bouquetUntil(b);
+    if (now >= until || until - now > THIRSTY_MS) continue;
+    const [first] = await redis(['SET', `thirsty:${who}:${b.id}:${until}`, '1', 'EX', 60 * 60 * 24, 'NX']);
+    if (first !== 'OK') continue;
+    await notify(who, { kind: 'thirsty', from: b.from, at: now }, 'thirsty', host);
+    sent += 1;
+  }
+  return sent;
 };
 
 // Both jars (each phone shows both on the rocks), your pressed flowers, the secret bouquets either of

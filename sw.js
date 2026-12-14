@@ -12,7 +12,7 @@ const SHELL = [
   'js/spring/motion.js', 'js/spring/screen.js', 'js/app/boxes.js', 'js/features/letter.js', 'js/app/api.js', 'js/app/outbox.js',
   'js/features/moods.js', 'js/features/goodnight.js', 'js/app/sync.js', 'js/features/hearts.js',
   'js/features/lucky.js', 'js/features/notes.js', 'js/features/flowers.js', 'js/features/hello.js', 'js/features/wardrobe.js',
-  'js/features/dinner.js', 'js/features/recipes.js', 'js/features/party.js', 'js/features/weather.js', 'js/cards/weather.js',
+  'js/features/dinner.js', 'js/features/recipes.js', 'js/features/party.js', 'js/features/christmas.js', 'js/features/weather.js', 'js/cards/weather.js',
   'js/cards/trips.js', 'js/cards/onway.js', 'js/cards/flights.js', 'js/cards/keeps.js', 'js/cards/start.js', 'js/app/pairing.js',
   'js/spring/touch.js', 'js/spring/start.js',
 ];
@@ -132,10 +132,20 @@ const KINDS = {
       late: `now lands ${flightClock(m.at)}${m.late ? ` (${m.late} min late)` : ''}`,
     }[m.event]].filter(Boolean).join(' · ') || undefined,
   },
+  present: {
+    keep: (d) => ({ from: named(d.from), at: d.at }),
+    title: (m) => `${someone(m)} unwrapped the Christmas present 🎁`,
+  },
   // Just who: the flowers, their tag and any secret bouquet are a surprise for when the jar's opened.
   flowers: {
     keep: (d) => ({ from: named(d.from), secret: short(d.secret, 30), tag: short(d.tag, 60), at: d.at }),
     title: (m) => `${someone(m)} picked you flowers 💐`,
+  },
+  // Your flowers' last evening: watering them keeps them another day.
+  thirsty: {
+    keep: (d) => ({ from: named(d.from), at: d.at }),
+    title: (m) => `Your flowers${m.from ? ` from ${m.from}` : ''} are thirsty 💧`,
+    body: () => 'Give them some water so they last another day',
   },
   gacha: {
     keep: (d) => ({ from: named(d.from), recipe: short(d.recipe, 30), name: short(d.name, 40), at: d.at }),

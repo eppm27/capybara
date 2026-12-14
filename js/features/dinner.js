@@ -595,9 +595,15 @@ const renderDinner = () => {
     : pick.by === me ? 'You picked' : `${esc(pick.by)} picked`;
   const open = dinnerOpenTill > Date.now(), shown = r || d, sure = dinnerSure > Date.now();
   const line = dinnerNote ? `<b>${esc(dinnerNote)}</b>`
-    : r ? `<b>${esc(r.name)}</b> · ${by}`
-    : d ? `Made <b>${esc(d.name)}</b> today<i class="love" aria-hidden="true"></i>`
+    : r ? by
+    : d ? `Made today<i class="love" aria-hidden="true"></i>`
     : 'What are we having?';
+  // The dish on its plate shows folded too (tap it to open); open, the shopping list comes under it.
+  const plate = (dish, words) => {
+    const inner = `<canvas class="dishpic" data-dish="${esc(dish.key)}" aria-hidden="true"></canvas><span class="words"><b>${esc(dish.name)}</b><span>${esc(words)}</span></span>`;
+    return open ? `<div class="sill plate">${inner}</div>` : `<button type="button" class="sill plate" data-dinner-fold>${inner}</button>`;
+  };
+  const madeN = d ? (gacha.made[d.key] && gacha.made[d.key].n) || 0 : 0;
   let html = '';
   if (paired()) {
     html = `<article class="card brief dinner${open ? ' open' : ''}"><button type="button" class="strip" data-dinner-fold aria-expanded="${open}">`
@@ -605,15 +611,18 @@ const renderDinner = () => {
       + (!shown && !open ? MINI_MACHINE : '')
       + `<span class="side chev" aria-hidden="true"><span class="turn ${open ? 'up' : 'down'}">›</span></span></button>`;
     if (open && r) {
-      html += `<div class="sill plate"><canvas class="dishpic" data-dish="${esc(r.key)}" aria-hidden="true"></canvas><span class="words"><b>${esc(r.name)}</b><span>${esc(dishFacts(r))}</span></span></div>`
+      html += plate(r, dishFacts(r))
         + `<ul class="shop" style="--cap:${capsuleColour(r)}">`
         + r.need.map((text, i) => `<li><button type="button" data-tick="${i}" aria-pressed="${gacha.got.includes(i)}"><i></i><span>${esc(text)}</span></button></li>`).join('')
         + '</ul><div class="more"><button type="button" class="book" data-dinner="recipe">Recipe ›</button>'
         + `<button type="button" class="book made${sure ? ' sure' : ''}" data-dinner="made">${sure ? 'Tap again to say you made it' : 'We made it!'}</button></div>`;
     } else if (open && d) {
-      const n = (gacha.made[d.key] && gacha.made[d.key].n) || 0;
-      html += `<div class="sill plate"><canvas class="dishpic" data-dish="${esc(d.key)}" aria-hidden="true"></canvas><span class="words"><b>${esc(d.name)}</b><span>${n > 1 ? `Made together ${n} times` : 'Your first time making it'}</span></span></div>`
+      html += plate(d, madeN > 1 ? `Made together ${madeN} times` : 'Your first time making it')
         + '<div class="more"><button type="button" class="book" data-dinner="made-recipe">Recipe ›</button><button type="button" class="book" data-dinner="spin">Turn the knob ›</button></div>';
+    } else if (r) {
+      html += plate(r, dishFacts(r));
+    } else if (d) {
+      html += plate(d, madeN > 1 ? `Made together ${madeN} times` : 'Your first time making it');
     } else if (open) {
       html += `<button type="button" class="sill machine" data-dinner="spin">${MINI_MACHINE}<span class="words"><b>Nothing picked yet</b><span>Turn the knob and see what comes out</span></span></button>`
         + '<div class="more"><button type="button" class="book" data-dinner="spin">Turn the knob ›</button><button type="button" class="book" data-dinner="add">Add a recipe ›</button></div>';

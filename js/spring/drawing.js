@@ -457,12 +457,12 @@ const capyHead = (c, t) => {
     ctx.restore();
   }
   // Something on their head, seen from above like the rest of them, so it turns with the head. On a
-  // birthday or the anniversary it's a party hat instead. It all comes off for the gym, where the
-  // dumbbell goes overhead.
+  // birthday or the anniversary it's a party hat instead, and at Christmas a bare head gets a
+  // Christmas hat. It all comes off for the gym, where the dumbbell goes overhead.
   // Up in the air: flying goggles, whatever else is on.
   const face = airborne(c.name) ? 'goggles' : worn.face;
   if (face) wornOnFace(face, c.tag);
-  const wear = activity === 'gym' && c.snug ? null : party ? 'party' : worn.head;
+  const wear = activity === 'gym' && c.snug ? null : party ? 'party' : worn.head || (festive ? 'santa' : null);
   if (wear) {
     // Which way is up the screen, in the head's own frame, for the tall hats to lean.
     hatUp = { x: -Math.sin(c.a), y: -Math.cos(c.a) };
