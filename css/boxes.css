@@ -17,6 +17,9 @@
   .box[open]{animation:sheet-up .32s cubic-bezier(.2,.9,.3,1)}
   /* With the keyboard up it covers the home bar, so no room is kept for it. */
   .typing .box{padding-bottom:var(--box-end,16px)}
+  /* And the page behind takes the box's colour, for the strip round the iPhone's own bar above the
+     keyboard (see tintKeyboard in js/spring/screen.js). */
+  .typing body{background:var(--card)}
 }
 @keyframes sheet-up{from{transform:translateY(100%)}}
 @media (prefers-reduced-motion:reduce){.box[open]{animation:none}}

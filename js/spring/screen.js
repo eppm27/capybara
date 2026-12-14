@@ -64,10 +64,20 @@ const typingInBox = () => { const a = document.activeElement; return !!a?.closes
 // it). On an upright phone, where boxes are sheets at the bottom (css/boxes.css), it sits right on top
 // of the keyboard; anywhere else, in the middle of that room.
 const boxSheets = window.matchMedia('(orientation:portrait) and (max-width:600px)');
+// An iPhone puts a bar of its own above the keyboard (the arrows and the tick), which a web app can't
+// take away, on a strip in the app's colour. While typing in a box that strip takes the box's colour,
+// so the box seems to run on down to the keyboard.
+const themeMetas = [...document.querySelectorAll('meta[name="theme-color"]')];
+themeMetas.forEach((m) => { m.dataset.usual = m.content; });
+const tintKeyboard = (box) => {
+  const colour = box ? getComputedStyle(box).backgroundColor : '';
+  themeMetas.forEach((m) => { const want = colour || m.dataset.usual; if (m.content !== want) m.content = want; });
+};
 const aboveKeyboard = () => {
   const vv = window.visualViewport, typing = vv && typingInBox();
   // While typing the keyboard covers the home bar, so a sheet keeps no room for it.
   document.documentElement.classList.toggle('typing', !!typing);
+  tintKeyboard(typing ? document.activeElement.closest('dialog.box') : null);
   for (const d of document.querySelectorAll('dialog')) {
     if (!typing || !d.contains(document.activeElement)) {
       if (d.style.top) Object.assign(d.style, { top: '', bottom: '', margin: '', maxHeight: '' });
