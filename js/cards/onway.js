@@ -10,7 +10,7 @@ const sameTrip = (w, j, from = trip.from, to = trip.to) => w && w.from === from 
 // hearts rest (tap yours again, or Cancel under the trains, to pick another).
 const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C6.6 16.6 3 13.3 3 9.4 3 6.9 5 5 7.4 5c1.9 0 3.4 1.1 4.6 2.8C13.2 6.1 14.7 5 16.6 5 19 5 21 6.9 21 9.4c0 3.9-3.6 7.2-9 11.1z"/></svg>';
 let omwPopped = 0;
-const onATrip = () => { const w = onways[me]; if (!w || !STATION_NAMES[w.from]) return false; const live = liveWay(w); return !live.cancelled && live.arrives > Date.now(); };
+const onATrip = () => { const w = onways[me]; if (!w || !w.from) return false; const live = liveWay(w); return !live.cancelled && live.arrives > Date.now(); };
 const omwButton = (j) => {
   if (!paired() || j.cancelled || j.arrives < Date.now()) return '';
   const on = sameTrip(onways[me], j), resting = !on && onATrip();
@@ -38,17 +38,17 @@ const wayCard = (name, w, mine) => {
   return `<article class="card brief onway">
       <button type="button" class="strip" data-way="${esc(name)}" aria-expanded="${open}">
         <i class="dot" style="background:${colour}"></i><span class="title">${mine ? 'You' : esc(name)}</span>${badges}
-        <span class="detail">${esc(STATION_NAMES[w.to])} ${clock(live.arrives)}</span><span class="side">${left}</span>
+        <span class="detail">${esc(stopName(w.to, w.toName))} ${clock(live.arrives)}</span><span class="side">${left}</span>
       </button>
       <div class="bar"><i style="width:${done.toFixed(1)}%;background:${colour}"></i></div>
-      ${open ? `<p class="sub">from ${esc(STATION_NAMES[w.from])} · ${went}${live.late ? ` · <span class="late">${live.late} min late</span>` : ''}${mine ? '<button type="button" class="more" data-omw-cancel>Cancel</button>' : ''}</p>` : ''}
+      ${open ? `<p class="sub">from ${esc(stopName(w.from, w.fromName))} · ${went}${live.late ? ` · <span class="late">${live.late} min late</span>` : ''}${mine ? '<button type="button" class="more" data-omw-cancel>Cancel</button>' : ''}</p>` : ''}
     </article>`;
 };
 
 const renderOnway = () => {
   if (!onwayBox) return;
   const other = me === 'Jonny' ? 'Ellis' : me === 'Ellis' ? 'Jonny' : null;
-  const showing = (w) => w && STATION_NAMES[w.from] && STATION_NAMES[w.to] && liveWay(w).arrives + ONWAY_AFTER > Date.now();
+  const showing = (w) => w && (stopName(w.from, w.fromName)) && (stopName(w.to, w.toName)) && liveWay(w).arrives + ONWAY_AFTER > Date.now();
   renderFlights();
   renderDinner();
   const html = !paired() ? '' : [

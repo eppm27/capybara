@@ -319,5 +319,45 @@ await check('two hearts that cross hold paws, once', async () => {
   assert.equal(Number(counts[counts.indexOf('paws') + 1]), 1);
 });
 
+console.log('Our stops');
+await check('the six to start with come in the inbox', async () => {
+  const r = await call({ action: 'inbox', token: J });
+  assert.deepEqual(r.stops.map((x) => x.key), ['townhall', 'central', 'redfern', 'burwood', 'rhodes', 'sefton']);
+});
+await check('adding one, once; eight at most', async () => {
+  const r = await call({ action: 'addStop', token: E, id: '10101206', name: 'Strathfield' });
+  assert.equal(r.status, 200);
+  assert.equal(r.stops.at(-1).name, 'Strathfield');
+  assert.equal(r.stops.at(-1).id, undefined, 'the stop id stays on the server');
+  assert.equal((await call({ action: 'addStop', token: J, id: '10101206', name: 'Strathfield' })).stops.length, 7);
+  assert.equal((await call({ action: 'addStop', token: J, id: '200060', name: 'central' })).stops.length, 7, 'same name');
+  assert.equal((await call({ action: 'addStop', token: J, id: '10101214', name: 'Newtown' })).stops.length, 8);
+  const full = await call({ action: 'addStop', token: J, id: '10101209', name: 'Ashfield' });
+  assert.equal(full.status, 409);
+  assert.equal(full.error, 'full');
+  assert.equal((await call({ action: 'addStop', token: J, id: 'a b<c>', name: 'Odd' })).status, 400);
+  assert.equal((await call({ action: 'inbox', token: J })).stops.length, 8, 'the other phone sees it');
+});
+await check('on my way to an added stop carries its name', async () => {
+  const [strath] = (await call({ action: 'inbox', token: E })).stops.filter((x) => x.name === 'Strathfield');
+  const leaves = Date.now() + 5 * 60e3;
+  const r = await call({ action: 'onway', token: E, trip: { from: 'central', to: strath.key, leaves, arrives: leaves + 20 * 60e3, lines: [{ line: 'T9', mode: 'train' }] } });
+  assert.equal(r.status, 200);
+  assert.equal(r.onway.toName, 'Strathfield');
+  await call({ action: 'onway', token: E, trip: null });
+});
+await check('taking them off; two always stay', async () => {
+  let r = await call({ action: 'dropStop', token: E, key: 'townhall' });
+  assert.equal(r.status, 200);
+  assert.ok(!r.stops.some((x) => x.key === 'townhall'));
+  const leaves = Date.now() + 5 * 60e3;
+  assert.equal((await call({ action: 'onway', token: E, trip: { from: 'townhall', to: 'rhodes', leaves, arrives: leaves + 20 * 60e3, lines: [] } })).status, 400, 'not to a stop taken off');
+  for (const key of r.stops.slice(2).map((x) => x.key)) r = await call({ action: 'dropStop', token: E, key });
+  assert.equal(r.stops.length, 2);
+  const few = await call({ action: 'dropStop', token: E, key: r.stops[0].key });
+  assert.equal(few.status, 409);
+  assert.equal(few.error, 'few');
+});
+
 console.log(failed ? `\n${failed} broke, ${passed} fine` : `\nAll ${passed} fine`);
 process.exit(failed ? 1 : 0);

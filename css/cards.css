@@ -94,6 +94,7 @@
 .trips .pick > div{display:flex;flex-wrap:wrap;gap:5px}
 .trips .chip{min-height:30px;padding:0 10px;background:transparent;color:var(--ink);font-size:12px;box-shadow:inset 0 0 0 1.5px var(--line)}
 .trips .chip[aria-pressed=true]{background:var(--pink);color:var(--pink-ink);box-shadow:none}
+.trips .chip.edit{color:var(--soft);box-shadow:none;border:1.5px dashed var(--line)}
 .trips ul{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px}
 /* The trips: the same height whichever way you're going (so tapping through stations doesn't make the
    card jump about), the rest scrolling inside it, with a fade while there are more above or below. */

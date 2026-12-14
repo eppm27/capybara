@@ -21,6 +21,8 @@ const floaters = (t) => {
   if (party || presentHere()) { const c = cakeSpot(t); list.push({ x: c.x, y: c.y - 8, r: 44 }); }
   // The tree stands tall off its island, so its top keeps some room too.
   if (festive) list.push({ x: TREE.x, y: TREE.y - 6, r: 50 }, { x: TREE.x, y: TREE.y - 62, r: 38 });
+  // A festival's island (the same spot): the mandarin tree stands tall, the water bowl doesn't.
+  if (feast) list.push({ x: ISLAND.x, y: ISLAND.y - 6, r: 50 }, ...(feast === 'lunar' ? [{ x: ISLAND.x, y: ISLAND.y - 62, r: 42 }] : []));
   // New Year's lantern, and the scroll on the cake's pad.
   if (lanternHere()) list.push({ x: LANTERN.x, y: LANTERN.y - 20, r: 48 });
   if (yearScrollHere()) { const c = cakeSpot(t); list.push({ x: c.x, y: c.y - 6, r: 42 }); }
@@ -271,6 +273,7 @@ const update = (t, dt) => {
   updateWeather(t, dt);
   updateParty(t, dt);
   updateNewYear(t, dt);
+  updateFestivals(t);
   hearts = hearts.filter((h) => h.age < 1.8);
   for (const z of zs) { z.age += dt; z.y -= dt * 40; z.x += (z.side * 22 + Math.sin(z.age * 3) * 10) * dt; }
   zs = zs.filter((z) => z.age < 2.4);
@@ -286,6 +289,7 @@ const update = (t, dt) => {
     party = celebration();
     checkChristmas();
     checkNewYear(t);
+    checkFestivals(t);
     const { days } = timeTogether();
     specialDay = homeNow().getDate() === TOGETHER_DAY.d || (days > 0 && days % 100 === 0);
     nextLightCheck = t + 1;
@@ -484,6 +488,7 @@ const draw = (t) => {
   drawCake(t);
   drawPresent(t);
   drawTree(t);
+  drawFestival(t);
   drawYearScroll(t);
   drawLantern(t);
   for (const b of blossoms) blossom(b);
@@ -535,6 +540,7 @@ const draw = (t) => {
     }
   }
   drawTreeGlow(t);
+  drawFestivalGlow(t);
   drawLanternGlow(t);
   drawFireworks();
   drawNightFlies(t);
@@ -562,6 +568,7 @@ const draw = (t) => {
   holdHeart(t);
   for (const z of zs) sleepyZ(z);
   drawPaws(t);
+  drawFestivalTop(t);
   for (const sp of sparkles) sparkle(sp);
   for (const f of falling) fallingThing(f);
   drawRain(t);

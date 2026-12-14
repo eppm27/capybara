@@ -391,7 +391,8 @@ const capyHead = (c, t) => {
   const breath = activity === 'nap' ? Math.sin(t * 1.4 + c.phase) * 0.025 * (c.rest || 0) : 0;
   ctx.scale((1 + boing) * (1 + lift * 0.05 + breath), (1 - boing) * (1 + lift * 0.05 + breath));
   const worn = outfitOf(c.name), fur = furOf(c);
-  wornAtNeck(worn.neck, c.tag);
+  // At Songkran a bare neck wears a garland of flowers.
+  wornAtNeck(worn.neck || (feast === 'songkran' ? 'lei' : null), c.tag);
   for (const s of [-1, 1]) {
     ctx.fillStyle = fur.ear; ellipse(ctx, -12, s * 20, 6.5, 4.8); ctx.fill();
     ctx.fillStyle = '#f2a7b6'; ellipse(ctx, -12, s * 20, 3.4, 2.5); ctx.fill();
@@ -546,7 +547,7 @@ const planePath = (g, r) => {
 const travelTicket = (c, t) => {
   const w = onways[c.name], st = tickets[c.name] || (tickets[c.name] = {});
   const air = airTicket(c.name);
-  if (!air && (!w || !STATION_NAMES[w.from])) { st.key = null; return; }
+  if (!air && (!w || !w.from)) { st.key = null; return; }
   const live = air ? null : liveWay(w);
   if (live?.cancelled) return;
   const key = air ? air.key : `${w.from}:${w.to}:${w.leaves}`, m = air ? (air.done ? 0 : 1) : minsUntil(live.arrives);

@@ -1,13 +1,38 @@
 // Trains and buses between your places: pick where from and where to (each phone remembers its
 // own), and the next few trips show with live times, from Transport for NSW through the server.
-const STATION_NAMES = { townhall: 'Town Hall', central: 'Central', redfern: 'Redfern', burwood: 'Burwood', rhodes: 'Rhodes', sefton: 'Sefton' };
-// Two sides, one station picked from each: the city side and the home side.
-const CITY_SIDE = ['townhall', 'central', 'redfern', 'burwood'], HOME_SIDE = ['rhodes', 'sefton'];
+// The stops to pick from are yours, the same on both phones: "Edit stops" adds or takes them off.
+const DEFAULT_STOPS = [['townhall', 'Town Hall'], ['central', 'Central'], ['redfern', 'Redfern'], ['burwood', 'Burwood'], ['rhodes', 'Rhodes'], ['sefton', 'Sefton']]
+  .map(([key, name]) => ({ key, name }));
+const STOPS_MOST = 8;
+const goodStops = (list) => Array.isArray(list) && list.length >= 2 && list.every((s) => s && typeof s.key === 'string' && typeof s.name === 'string');
+let stops = (() => { try { const l = JSON.parse(saved.get('stops') || 'null'); return goodStops(l) ? l : DEFAULT_STOPS; } catch { return DEFAULT_STOPS; } })();
+const hasStop = (k) => stops.some((s) => s.key === k);
+const stopName = (k, fallback = '') => stops.find((s) => s.key === k)?.name || fallback;
 // The lines' own colours, so a T1 looks like a T1.
 const LINE_COLOURS = { T1: '#f99d1c', T2: '#0098cd', T3: '#f37021', T4: '#005aa3', T5: '#c4258f', T6: '#7c3e21', T7: '#6f818e', T8: '#00954c', T9: '#d11f2f', M1: '#168388' };
 let trip = (() => { try { return JSON.parse(saved.get('trip') || 'null'); } catch { return null; } })();
-const sidesOk = (t) => t && (t.back ? HOME_SIDE.includes(t.from) && CITY_SIDE.includes(t.to) : CITY_SIDE.includes(t.from) && HOME_SIDE.includes(t.to));
-if (!sidesOk(trip)) trip = { from: 'central', to: 'rhodes', back: false };
+const tripOk = (t) => t && hasStop(t.from) && hasStop(t.to) && t.from !== t.to;
+// A stop that's been taken off is swapped for another (Central to Rhodes, if they're both still there).
+const mendTrip = () => {
+  if (tripOk(trip)) return false;
+  const keep = trip && hasStop(trip.from) ? trip.from : trip && hasStop(trip.to) ? null : hasStop('central') ? 'central' : stops[0].key;
+  const from = keep || (trip && hasStop(trip.to) ? stops.find((s) => s.key !== trip.to).key : stops[0].key);
+  const to = trip && hasStop(trip.to) && trip.to !== from ? trip.to : hasStop('rhodes') && from !== 'rhodes' ? 'rhodes' : stops.find((s) => s.key !== from).key;
+  trip = { from, to };
+  return true;
+};
+if (mendTrip()) saved.set('trip', JSON.stringify(trip));
+// The stops, as the server has them (it sends them with the inbox).
+const takeStops = (list) => {
+  if (!goodStops(list)) return;
+  const was = JSON.stringify(stops);
+  stops = list.map(({ key, name }) => ({ key, name }));
+  if (JSON.stringify(stops) === was) return;
+  saved.set('stops', JSON.stringify(stops));
+  if (mendTrip()) { saved.set('trip', JSON.stringify(trip)); loadTrips(); }
+  renderTrips();
+  if (stopsDialog.open) renderStops();
+};
 // Trips kept one pair at a time by the version before are tidied away.
 try { for (const k of Object.keys(localStorage)) if (/^spring\.trips\.\w+:\w+$/.test(k)) localStorage.removeItem(k); } catch {}
 // Trains for every pair of stations, both ways, come in one go and are kept on the phone, so
@@ -16,7 +41,7 @@ try { for (const k of Object.keys(localStorage)) if (/^spring\.trips\.\w+:\w+$/.
 const TRIPS_STALE = 3 * 60e3;
 const tripKey = () => `${trip.from}:${trip.to}`;
 let allTrips = (() => { try { return JSON.parse(saved.get('trips.all') || 'null'); } catch { return null; } })();
-let tripsWhy = '', tripsAsked = 0, tripsBusy = false;
+let tripsWhy = '', tripsAsked = 0, tripsAskedFor = '', tripsBusy = false;
 // Folded to one row each time the app opens; tapped open for the stations and the next few trips.
 let tripsOpen = false, legsOpen = null, tripsShown = '';
 const routeTrips = () => (allTrips && allTrips.routes[tripKey()]) || null;
@@ -32,10 +57,10 @@ const lineBadge = (r) => {
   const bg = LINE_COLOURS[name] || (r.mode === 'bus' ? '#00b5ef' : r.mode === 'metro' ? '#168388' : '#8b7fa8');
   return `<b class="line" style="background:${bg}">${esc(name)}</b>`;
 };
-const chips = (list, chosen, side) => list.map((k) => `<button type="button" class="chip" data-${side}="${k}" aria-pressed="${k === chosen}">${STATION_NAMES[k]}</button>`).join('');
+const chips = (list, chosen, side) => list.map((s) => `<button type="button" class="chip" data-${side}="${esc(s.key)}" aria-pressed="${s.key === chosen}">${esc(s.name)}</button>`).join('');
 const renderTrips = () => {
   if (!tripsBox) return;
-  const froms = trip.back ? HOME_SIDE : CITY_SIDE, tos = trip.back ? CITY_SIDE : HOME_SIDE;
+  const froms = stops, tos = stops.filter((s) => s.key !== trip.from);
   let list = '', quiet = '';
   const soon = upcoming();
   if (!paired()) quiet = 'Join the spring to see trips';
@@ -87,12 +112,12 @@ const renderTrips = () => {
     ? `${next.rides.map(lineBadge).join('')}<span>${clock(next.leaves)} · <span class="in${minsUntil(next.leaves) <= 3 && !next.cancelled ? ' hurry' : ''}">${leavingIn(next.leaves)}</span>${next.cancelled ? ' · <span class="late">Cancelled</span>' : next.late ? ` · <span class="late">${next.late} min late</span>` : ''}</span>`
     : `<span>${quiet}</span>`;
   const head = `<button type="button" class="fold" data-fold aria-expanded="${tripsOpen}">
-      <span class="route">${esc(STATION_NAMES[trip.from])} → ${esc(STATION_NAMES[trip.to])}</span>
+      <span class="route">${esc(stopName(trip.from))} → ${esc(stopName(trip.to))}</span>
       ${tripsOpen ? '' : `<span class="next">${nextLine}</span>`}<span class="chev" aria-hidden="true"><span class="turn ${tripsOpen ? 'up' : 'down'}">›</span></span></button>`;
   tripsBox.classList.toggle('open', tripsOpen);
   const html = tripsOpen ? `<div class="top">${head}<button type="button" class="swap" data-swap aria-label="Switch direction" title="Switch direction">⇄</button></div>
       <div class="pick"><span>From</span><div>${chips(froms, trip.from, 'from')}</div></div>
-      <div class="pick"><span>To</span><div>${chips(tos, trip.to, 'to')}</div></div>${list}${updated}` : head;
+      <div class="pick"><span>To</span><div>${chips(tos, trip.to, 'to')}<button type="button" class="chip edit" data-stops>Edit stops</button></div></div>${list}${updated}` : head;
   // Only rebuilt when something on it has changed, so a finger or a screen reader keeps its place
   // (and the list stays scrolled where it was).
   // It opens at "now" (the trips gone by are a scroll up), and stays at now as trains leave,
@@ -130,10 +155,13 @@ if (tripsBox && 'ResizeObserver' in window) new ResizeObserver(() => sizeTripLis
 const TRIPS_LIVE = 60e3;
 const loadTrips = async () => {
   const age = allTrips ? Date.now() - allTrips.at : Infinity;
-  const stale = tripsOpen ? age > TRIPS_LIVE - 10e3 : age > TRIPS_STALE || (upcoming().length < 3 && age > 60e3);
-  // Not more than every 20 seconds, even when something goes wrong.
-  if (!tripsBox || !paired() || document.visibilityState !== 'visible' || !stale || tripsBusy || Date.now() - tripsAsked < 20e3) { renderTrips(); return; }
-  tripsAsked = Date.now(); tripsBusy = true;
+  // A route that isn't here yet (just picked, or nobody's looked at it lately) is asked for at once.
+  const missing = !routeTrips(), route = tripKey();
+  const stale = missing || (tripsOpen ? age > TRIPS_LIVE - 10e3 : age > TRIPS_STALE || (upcoming().length < 3 && age > 60e3));
+  // Not more than every 20 seconds, even when something goes wrong (a new route aside).
+  const tooSoon = Date.now() - tripsAsked < 20e3 && !(missing && tripsAskedFor !== route);
+  if (!tripsBox || !paired() || document.visibilityState !== 'visible' || !stale || tripsBusy || tooSoon) { renderTrips(); return; }
+  tripsAsked = Date.now(); tripsAskedFor = route; tripsBusy = true;
   const keep = (data) => {
     allTrips = { routes: data.routes || {}, got: data.got || {}, at: data.at || Date.now() };
     saved.set('trips.all', JSON.stringify(allTrips));
@@ -142,15 +170,17 @@ const loadTrips = async () => {
   try {
     // The trips the server saved last come straight back; if they're old (the scheduler missed a
     // turn), they show while a refresh is asked for behind them.
-    keep(await api('trips'));
+    keep(await api('trips', { route }));
     if (Date.now() - allTrips.at > (tripsOpen ? TRIPS_LIVE : 150e3)) {
       renderTrips();
-      keep(await api('refresh'));
+      keep(await api('refresh', { route }));
     }
   } catch (e) {
     tripsWhy = e.why || e.reason || 'transport';
   } finally { tripsBusy = false; }
   renderTrips();
+  // Another route was picked while these were on their way: ask for that one now.
+  if (tripKey() !== route && !routeTrips()) loadTrips();
 };
 const chooseTrip = (next) => {
   trip = next;
@@ -163,9 +193,81 @@ tripsBox?.addEventListener('click', (e) => {
   if (b.dataset.fold !== undefined) { tripsOpen = !tripsOpen; legsOpen = null; renderTrips(); if (tripsOpen) loadTrips(); return; }
   if (b.dataset.legs) { legsOpen = legsOpen === Number(b.dataset.legs) ? null : Number(b.dataset.legs); renderTrips(); return; }
   if (b.dataset.omw) { const j = (routeTrips() || []).find((x) => x.leaves === Number(b.dataset.omw)); if (j) goOnWay(j); return; }
+  if (b.dataset.stops !== undefined) { openStops(); return; }
   if (b.dataset.swap !== undefined) {
     // Going back the way you came: where you were going is where you're leaving from now.
-    chooseTrip({ from: trip.to, to: trip.from, back: !trip.back });
-  } else if (b.dataset.from) chooseTrip({ ...trip, from: b.dataset.from });
-  else if (b.dataset.to) chooseTrip({ ...trip, to: b.dataset.to });
+    chooseTrip({ from: trip.to, to: trip.from });
+  } else if (b.dataset.from) {
+    // Leaving from where you were going to: it's the other way round.
+    const from = b.dataset.from;
+    chooseTrip({ from, to: from === trip.to ? trip.from : trip.to });
+  } else if (b.dataset.to) chooseTrip({ ...trip, to: b.dataset.to });
+});
+
+// ---------- Your stops ----------
+// A box with the stops you have (tap × to take one off) and a search to add another: stations and the
+// Metro first, then bus stops. Both phones share them.
+const stopsDialog = document.getElementById('stops');
+const stopsHave = document.getElementById('stops-have');
+const stopsInput = document.getElementById('stops-name');
+const stopsList = document.getElementById('stops-list');
+const stopsNote = document.getElementById('stops-note');
+let stopsFound = [], stopsAsk = 0, stopsBusy = false;
+const KIND_WORDS = { train: 'Station', metro: 'Metro', bus: 'Bus stop' };
+const renderStops = () => {
+  const few = stops.length <= 2, full = stops.length >= STOPS_MOST;
+  stopsHave.innerHTML = stops.map((s) => `<li><span>${esc(s.name)}</span><button type="button" data-drop="${esc(s.key)}" aria-label="Take ${esc(s.name)} off" title="Take off"${few || stopsBusy ? ' disabled' : ''}>×</button></li>`).join('');
+  stopsInput.disabled = full;
+  stopsInput.placeholder = full ? `That’s ${STOPS_MOST}, the most there’s room for` : 'Add a station or stop';
+  const have = (r) => stops.some((s) => s.name.toLowerCase() === r.name.toLowerCase());
+  stopsList.innerHTML = full ? '' : stopsFound.map((r, i) => `<button type="button" data-add="${i}"${have(r) || stopsBusy ? ' disabled' : ''}><b>${esc(r.name)}</b><span>${have(r) ? 'Already there' : esc([KIND_WORDS[r.kind], r.where].filter(Boolean).join(' · '))}</span></button>`).join('');
+};
+const openStops = () => {
+  stopsInput.value = ''; stopsFound = []; stopsNote.textContent = '';
+  renderStops();
+  openPanel(stopsDialog);
+};
+const findStop = async () => {
+  const q = stopsInput.value.trim(), ask = ++stopsAsk;
+  if (q.length < 2) { stopsFound = []; stopsNote.textContent = ''; renderStops(); return; }
+  try {
+    const { found } = await api('findStop', { q });
+    if (ask !== stopsAsk) return;
+    stopsFound = Array.isArray(found) ? found : [];
+    stopsNote.textContent = stopsFound.length ? '' : 'No station or stop by that name';
+  } catch (e) {
+    if (ask !== stopsAsk) return;
+    stopsFound = [];
+    stopsNote.textContent = e.reason === 'offline' ? 'No signal right now' : 'Couldn’t look just now';
+  }
+  renderStops();
+};
+let stopsWait = 0;
+stopsInput.addEventListener('input', () => { clearTimeout(stopsWait); stopsWait = setTimeout(findStop, 350); });
+document.getElementById('stops-form').addEventListener('submit', (e) => { e.preventDefault(); clearTimeout(stopsWait); findStop(); });
+// Adding or taking off: the server has the list, and sends it back.
+const changeStops = async (action, args, said) => {
+  stopsBusy = true; renderStops();
+  try {
+    const data = await api(action, args);
+    takeStops(data.stops);
+    stopsNote.textContent = said;
+    return data;
+  } catch (e) {
+    if (e.data?.stops) takeStops(e.data.stops);
+    stopsNote.textContent = e.reason === 'offline' ? 'No signal right now. Try again in a bit'
+      : e.data?.error === 'full' ? `That’s ${STOPS_MOST} already: take one off first` : e.data?.error === 'few' ? 'Two need to stay' : 'That didn’t work. Try again';
+    return null;
+  } finally { stopsBusy = false; renderStops(); }
+};
+stopsDialog.addEventListener('click', async (e) => {
+  if (e.target === stopsDialog || e.target.closest('#stops-done')) { stopsDialog.close(); return; }
+  const drop = e.target.closest('[data-drop]');
+  if (drop && !drop.disabled) { const name = stopName(drop.dataset.drop); await changeStops('dropStop', { key: drop.dataset.drop }, `Took ${name} off`); return; }
+  const add = e.target.closest('[data-add]');
+  const r = add && !add.disabled && stopsFound[Number(add.dataset.add)];
+  if (r) {
+    const data = await changeStops('addStop', { id: r.id, name: r.name }, `Added ${r.name}`);
+    if (data) { stopsInput.value = ''; stopsFound = []; renderStops(); }
+  }
 });

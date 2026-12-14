@@ -90,6 +90,7 @@ pond.addEventListener('pointerdown', (e) => {
   if (party && cakeAt(p, t)) { blowCandles(t); return; }
   if (presentAt(p, t)) { tapPresent(t); return; }
   if (festive && treeAt(p)) { shineTree(t); return; }
+  if (festivalAt(p)) { tapFestival(t); return; }
   if (lanternAt(p) || yearScrollAt(p, t)) return;
   if (onLetter(p, t)) return;
   if (near(p, NOTEPAD) || boatAt(p)) return;

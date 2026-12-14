@@ -276,6 +276,17 @@
   </form>
 </dialog>
 
+<dialog id="stops" class="box" aria-labelledby="stops-title" tabindex="-1">
+  <form id="stops-form" novalidate>
+    <h2 id="stops-title">Our stops</h2>
+    <ul class="have" id="stops-have"></ul>
+    <input id="stops-name" type="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Add a station or stop" aria-label="Add a station or stop" enterkeyhint="search">
+    <div class="list" id="stops-list"></div>
+    <p class="note" id="stops-note" role="status"></p>
+    <div class="row"><button type="button" class="go" id="stops-done">Done</button></div>
+  </form>
+</dialog>
+
 <dialog id="vase" class="box" aria-labelledby="vase-title" tabindex="-1">
   <h2 id="vase-title">Flowers</h2>
   <div class="stage">
@@ -357,6 +368,7 @@
     'js/features/party.js',
     'js/features/christmas.js',
     'js/features/newyear.js',
+    'js/features/festivals.js',
     'js/features/weather.js',
     'js/cards/weather.js',
     'js/cards/trips.js',

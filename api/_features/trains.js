@@ -3,19 +3,31 @@
 import { env, otherOf, redis, reply, wait } from '../_lib/core.js';
 import { notify } from '../_lib/push.js';
 
-// The key is the free one from opendata.transport.nsw.gov.au, kept in Vercel as TFNSW_API_KEY. Only
-// these stations can be asked about; each one's stop id is looked up by name once and kept.
+// The key is the free one from opendata.transport.nsw.gov.au, kept in Vercel as TFNSW_API_KEY.
 const TFNSW = env.TFNSW_URL || 'https://api.transport.nsw.gov.au/v1/tp';
-const STATIONS = {
-  townhall: 'Town Hall Station', central: 'Central Station', redfern: 'Redfern Station',
-  burwood: 'Burwood Station', rhodes: 'Rhodes Station', sefton: 'Sefton Station',
+// Your stops: the ones the trains card picks between, the same on both phones. Either of you can add
+// one (found by name in the trip planner, so it's kept with its stop id) or take one off. The first
+// six have no id kept with them: theirs is looked up by name once and kept.
+const STOPS_KEY = 'stops:list', STOPS_MOST = 8, STOPS_LEAST = 2;
+const DEFAULT_STOPS = [['townhall', 'Town Hall'], ['central', 'Central'], ['redfern', 'Redfern'], ['burwood', 'Burwood'], ['rhodes', 'Rhodes'], ['sefton', 'Sefton']]
+  .map(([key, name]) => ({ key, name }));
+const stopsOf = (raw) => {
+  try { const list = JSON.parse(raw); if (Array.isArray(list) && list.length >= STOPS_LEAST) return list; } catch {}
+  return DEFAULT_STOPS;
+};
+const readStops = async () => stopsOf((await redis(['GET', STOPS_KEY]))[0]);
+// What the phones see of them (the stop ids stay here).
+const shownStops = (stops) => stops.map(({ key, name }) => ({ key, name }));
+const routeOf = (route, stops) => {
+  const [from, to] = typeof route === 'string' ? route.split(':') : [];
+  return from && to && from !== to && stops.some((s) => s.key === from) && stops.some((s) => s.key === to) ? `${from}:${to}` : null;
 };
 const TRIPS_SECONDS = 60;
 // "On my way": the trip one of you is taking, shown to the other until a little after it gets in.
 const ONWAY_AFTER_MS = 20 * 60e3;
-const stationName = (k) => STATIONS[k].replace(/ Station$/, '');
-const onwayFrom = (t) => {
-  if (!t || typeof t !== 'object' || !STATIONS[t.from] || !STATIONS[t.to] || t.from === t.to) return null;
+const onwayFrom = (t, stops) => {
+  const stop = (k) => stops.find((s) => s.key === k);
+  if (!t || typeof t !== 'object' || !stop(t.from) || !stop(t.to) || t.from === t.to) return null;
   const leaves = Number(t.leaves), arrives = Number(t.arrives), now = Date.now();
   if (!Number.isFinite(leaves) || !Number.isFinite(arrives) || arrives <= leaves || arrives - leaves > 3 * 3600e3) return null;
   if (leaves < now - 2 * 3600e3 || leaves > now + 3 * 3600e3 || arrives < now - ONWAY_AFTER_MS) return null;
@@ -23,12 +35,22 @@ const onwayFrom = (t) => {
     line: typeof l?.line === 'string' ? l.line.slice(0, 12) : '',
     mode: ['train', 'metro', 'bus'].includes(l?.mode) ? l.mode : 'train',
   }));
-  return { from: t.from, to: t.to, leaves: Math.round(leaves), arrives: Math.round(arrives), lines };
+  // The names go with it, so it still reads right if one of the stops is taken off on the way.
+  return { from: t.from, to: t.to, fromName: stop(t.from).name, toName: stop(t.to).name, leaves: Math.round(leaves), arrives: Math.round(arrives), lines };
 };
 
-// Every pair of a city station and a home station, both ways, all asked for together.
-const CITY_SIDE = ['townhall', 'central', 'redfern', 'burwood'], HOME_SIDE = ['rhodes', 'sefton'];
-const ROUTES = CITY_SIDE.flatMap((c) => HOME_SIDE.flatMap((h) => [[c, h], [h, c]]));
+// The routes kept fresh are the ones either of you has looked at in the last few days (the newest
+// ten), rather than every pair of stops: with eight stops that would be fifty-six.
+const WANT_KEY = 'trips:want', WANT_DAYS = 3, WANT_MOST = 10;
+const wanted = (raw, stops) => {
+  const list = [];
+  for (let i = 0; i + 1 < (raw || []).length; i += 2) {
+    const route = routeOf(raw[i], stops), at = Number(raw[i + 1]);
+    if (route && at > Date.now() - WANT_DAYS * 864e5) list.push([route, at]);
+  }
+  const routes = list.sort((a, b) => b[1] - a[1]).slice(0, WANT_MOST).map(([r]) => r);
+  return routes.length ? routes : [routeOf('central:rhodes', stops), routeOf('rhodes:central', stops)].filter(Boolean);
+};
 // Trains, the Metro and buses; no coaches, ferries, light rail, school buses or On Demand buses.
 const RAIL = { 1: 'train', 2: 'metro', 5: 'bus' };
 const NOT_RAIL = { excludedMeans: 'checkbox', exclMOT_4: '1', exclMOT_7: '1', exclMOT_9: '1', exclMOT_10: '1', exclMOT_11: '1' };
@@ -49,15 +71,34 @@ const tfnsw = async (route, params, again = true) => {
   if (!res.ok) throw Object.assign(new Error(`transport answered ${res.status}`), { why: [401, 403].includes(res.status) ? 'key' : res.status === 429 ? 'busy' : String(res.status) });
   try { return await res.json(); } catch { throw Object.assign(new Error('transport sent something unreadable'), { why: 'odd' }); }
 };
-const stopId = async (station) => {
-  const [kept] = await redis(['GET', `stop:${station}`]);
+const stopId = async (stop) => {
+  if (stop.id) return stop.id;
+  const [kept] = await redis(['GET', `stop:${stop.key}`]);
   if (kept) return kept;
-  const found = await tfnsw('stop_finder', { type_sf: 'stop', name_sf: STATIONS[station], TfNSWSF: 'true' });
+  const found = await tfnsw('stop_finder', { type_sf: 'stop', name_sf: `${stop.name} Station`, TfNSWSF: 'true' });
   const stops = (found.locations || []).filter((l) => l.type === 'stop' && l.id);
   const best = stops.find((l) => l.isBest) || stops.sort((a, b) => (b.matchQuality || 0) - (a.matchQuality || 0))[0];
-  if (!best) throw Object.assign(new Error(`no stop for ${station}`), { why: 'stops' });
-  await redis(['SET', `stop:${station}`, String(best.id), 'EX', 60 * 60 * 24 * 30]);
+  if (!best) throw Object.assign(new Error(`no stop for ${stop.key}`), { why: 'stops' });
+  await redis(['SET', `stop:${stop.key}`, String(best.id), 'EX', 60 * 60 * 24 * 30]);
   return String(best.id);
+};
+// A stop found by name, for adding: stations and Metro stops first (the one the planner thinks you
+// mean before all), then bus stops. Only ones with trains, the Metro or buses.
+const modesOf = (l) => (Array.isArray(l.modes) ? l.modes : Array.isArray(l.productClasses) ? l.productClasses : []).map(Number);
+const findStops = async (q) => {
+  const found = await tfnsw('stop_finder', { type_sf: 'stop', name_sf: q, TfNSWSF: 'true' });
+  const seen = new Set();
+  return (found.locations || [])
+    .filter((l) => l.type === 'stop' && l.id && modesOf(l).some((m) => RAIL[m]) && !seen.has(String(l.id)) && seen.add(String(l.id)))
+    .map((l) => {
+      const modes = modesOf(l), kind = modes.includes(1) ? 'train' : modes.includes(2) ? 'metro' : 'bus';
+      const name = String(l.disassembledName || l.name || '').split(',')[0].replace(/ (Station|Light Rail)$/, '').trim().slice(0, 30);
+      return { id: String(l.id).slice(0, 40), name, where: String(l.parent?.name || '').slice(0, 40), kind, best: Boolean(l.isBest), q: Number(l.matchQuality) || 0 };
+    })
+    .filter((s) => s.name)
+    .sort((a, b) => b.best - a.best || (b.kind !== 'bus') - (a.kind !== 'bus') || b.q - a.q)
+    .slice(0, 6)
+    .map(({ best, q, ...s }) => s);
 };
 // The trip planner takes the date and time in Sydney.
 export const sydneyNow = (at = Date.now()) => {
@@ -171,12 +212,18 @@ const journeyOf = (j) => {
 // last minute or a refresh is already running, so calling it more often costs nothing.
 const TRIPS_KEEP = 60 * 60 * 12;
 export const refreshTrips = async () => {
-  const [kept] = await redis(['GET', 'trips:all']);
+  const [kept, want, stopsRaw] = await redis(['GET', 'trips:all'], ['HGETALL', WANT_KEY], ['GET', STOPS_KEY]);
   const before = kept ? JSON.parse(kept) : { routes: {}, at: 0 };
+  const stops = stopsOf(stopsRaw), ROUTES = wanted(want, stops).map((r) => r.split(':'));
   if (Date.now() - before.at < TRIPS_SECONDS * 1000) return before;
   const [locked] = await redis(['SET', 'trips:busy', '1', 'NX', 'EX', 50]);
   if (locked !== 'OK') return before;
-  const routes = { ...before.routes }, got = { ...before.got };
+  // Only the routes still wanted are kept.
+  const routes = {}, got = {};
+  for (const [from, to] of ROUTES) {
+    const k = `${from}:${to}`;
+    if (before.routes?.[k]) { routes[k] = before.routes[k]; got[k] = before.got?.[k] || before.at; }
+  }
   let why = null, fresh = 0;
   // Nothing new is started after 15 seconds, counted from here, so even a last ask that's turned away
   // and tried again (up to 8 seconds, a second's wait, then 8 more) ends inside the server's 30.
@@ -184,10 +231,10 @@ export const refreshTrips = async () => {
   try {
     // The stations are looked up one after another (only the first time; they're kept after).
     const ids = {};
-    for (const k of Object.keys(STATIONS)) {
+    for (const s of stops.filter((x) => ROUTES.some((r) => r.includes(x.key)))) {
       if (late()) throw Object.assign(new Error('out of time finding stops'), { why: 'slow' });
-      const known = (await redis(['GET', `stop:${k}`]))[0];
-      ids[k] = known || await stopId(k);
+      const known = s.id || (await redis(['GET', `stop:${s.key}`]))[0];
+      ids[s.key] = known || await stopId(s);
       if (!known) await wait(250);
     }
     // Two routes at a time (each one asked twice), so as to stay inside the trip planner's limit of five
@@ -211,9 +258,37 @@ export const refreshTrips = async () => {
   }
   // Nothing came back: keep what was there, so it isn't asked again at once and the phones still see it.
   if (!fresh) return { ...before, why };
+  // A route fetched on its own while this was running (see tripsFor) is kept too.
+  const [now] = await redis(['GET', 'trips:all']);
+  const meanwhile = now ? JSON.parse(now) : null;
+  for (const [k, list] of Object.entries(meanwhile?.routes || {})) {
+    if (!routes[k] && ROUTES.some(([a, b]) => `${a}:${b}` === k)) { routes[k] = list; got[k] = meanwhile.got?.[k] || meanwhile.at; }
+  }
   const after = { routes, got, at: Date.now() };
   await redis(['SET', 'trips:all', JSON.stringify(after), 'EX', TRIPS_KEEP]);
   return after;
+};
+// A route nobody's looked at lately is fetched on its own the first time it's picked, so it shows in
+// a moment rather than at the next refresh.
+const tripsFor = async (route, saved, stops) => {
+  if (saved.routes?.[route]) return saved;
+  const [first] = await redis(['SET', `trips:one:${route}`, '1', 'NX', 'EX', 20]);
+  if (first !== 'OK') return saved;
+  try {
+    const [from, to] = route.split(':').map((k) => stops.find((s) => s.key === k));
+    const ids = [await stopId(from), await stopId(to)];
+    const list = await tripsBetween(ids[0], ids[1]);
+    const [now] = await redis(['GET', 'trips:all']);
+    const latest = now ? JSON.parse(now) : { routes: {}, got: {}, at: Date.now() };
+    const after = { ...latest, routes: { ...latest.routes, [route]: list }, got: { ...latest.got, [route]: Date.now() } };
+    await redis(['SET', 'trips:all', JSON.stringify(after), 'EX', TRIPS_KEEP]);
+    return after;
+  } catch (e) {
+    console.error('trips, one route', route, e.message);
+    return { ...saved, why: saved.why || e.why || 'odd' };
+  } finally {
+    await redis(['DEL', `trips:one:${route}`]);
+  }
 };
 
 // The trips for the phone, with when each route was last fetched. Nothing yet, and nothing wrong,
@@ -222,20 +297,65 @@ const tripsReply = (res, saved) => {
   if (!Object.keys(saved.routes || {}).length) return reply(res, 502, { error: 'transport', why: saved.why || 'updating' });
   return reply(res, 200, { routes: saved.routes, got: saved.got || {}, at: saved.at });
 };
+// The route the phone is showing, noted as wanted (so it's kept fresh from now on).
+const markWanted = async (body) => {
+  const stops = await readStops();
+  const route = routeOf(body.route, stops);
+  if (route) await redis(['HSET', WANT_KEY, route, Date.now()], ['EXPIRE', WANT_KEY, 30 * 864e2]);
+  return { route, stops };
+};
+const STOP_ID = /^[A-Za-z0-9:._-]{1,40}$/;
 
 export const actions = {
   // The next few trains or buses from one of your stations to another.
   trips: async ({ body, who, req, res }) => {
     if (!env.TFNSW_API_KEY) return reply(res, 503, { error: 'no-key' });
+    const { route, stops } = await markWanted(body);
     // Whatever was saved last, straight away; the phone asks for a refresh itself if it's old.
     const [kept] = await redis(['GET', 'trips:all']);
-    const saved = kept ? JSON.parse(kept) : await refreshTrips();
+    let saved = kept ? JSON.parse(kept) : await refreshTrips();
+    if (route) saved = await tripsFor(route, saved, stops);
     return tripsReply(res, saved);
   },
 
   refresh: async ({ body, who, req, res }) => {
     if (!env.TFNSW_API_KEY) return reply(res, 503, { error: 'no-key' });
-    return tripsReply(res, await refreshTrips());
+    const { route, stops } = await markWanted(body);
+    let saved = await refreshTrips();
+    if (route) saved = await tripsFor(route, saved, stops);
+    return tripsReply(res, saved);
+  },
+
+  // Looking for a stop to add, by name.
+  findStop: async ({ body, res }) => {
+    if (!env.TFNSW_API_KEY) return reply(res, 503, { error: 'no-key' });
+    const q = typeof body.q === 'string' ? body.q.trim() : '';
+    if (q.length < 2 || q.length > 60) return reply(res, 400, { error: 'q' });
+    try { return reply(res, 200, { found: await findStops(q) }); }
+    catch (e) { console.error('find stop', e.message); return reply(res, 502, { error: 'transport', why: e.why || 'odd' }); }
+  },
+
+  // Adding one of the stops found. Eight at most; the same stop isn't added twice.
+  addStop: async ({ body, res }) => {
+    const id = typeof body.id === 'string' ? body.id : '', name = typeof body.name === 'string' ? body.name.trim().slice(0, 30) : '';
+    if (!STOP_ID.test(id) || !name) return reply(res, 400, { error: 'stop' });
+    const stops = await readStops();
+    const key = `s${id.replace(/[^A-Za-z0-9]/g, '').slice(0, 24)}`;
+    if (stops.some((s) => s.key === key || s.id === id || s.name.toLowerCase() === name.toLowerCase())) return reply(res, 200, { ok: true, stops: shownStops(stops) });
+    if (stops.length >= STOPS_MOST) return reply(res, 409, { error: 'full', stops: shownStops(stops) });
+    const after = [...stops, { key, name, id }];
+    await redis(['SET', STOPS_KEY, JSON.stringify(after)]);
+    return reply(res, 200, { ok: true, key, stops: shownStops(after) });
+  },
+
+  // Taking one off. Two are always left, to go from one to the other.
+  dropStop: async ({ body, res }) => {
+    const stops = await readStops();
+    if (!stops.some((s) => s.key === body.key)) return reply(res, 200, { ok: true, stops: shownStops(stops) });
+    if (stops.length <= STOPS_LEAST) return reply(res, 409, { error: 'few', stops: shownStops(stops) });
+    const after = stops.filter((s) => s.key !== body.key);
+    await redis(['SET', STOPS_KEY, JSON.stringify(after)]);
+    return reply(res, 200, { ok: true, stops: shownStops(after) });
   },
 
   // On my way: the trip you're taking, which the other one sees (with a notification), until a
@@ -247,18 +367,21 @@ export const actions = {
       await redis(['DEL', `onway:${who}`], ['INCR', `news:${to}`]);
       return reply(res, 200, { ok: true, onway: null });
     }
-    const way = onwayFrom(body.trip);
+    const way = onwayFrom(body.trip, await readStops());
     if (!way) return reply(res, 400, { error: 'onway' });
     const onway = { ...way, at: Date.now() };
     const keep = Math.max(60, Math.ceil((onway.arrives + ONWAY_AFTER_MS - Date.now()) / 1000));
     await redis(['SET', `onway:${who}`, JSON.stringify(onway), 'EX', keep]);
     const line = onway.lines.map((l) => l.line || (l.mode === 'bus' ? 'Bus' : '')).filter(Boolean).join(' → ');
-    await notify(to, { kind: 'onway', from: who, to: stationName(onway.to), line, arrives: onway.arrives }, 'onway', req.headers.host);
+    await notify(to, { kind: 'onway', from: who, to: onway.toName, line, arrives: onway.arrives }, 'onway', req.headers.host);
     return reply(res, 200, { ok: true, onway });
   },
 };
 
 export const inbox = {
-  reads: () => [['GET', 'onway:Jonny'], ['GET', 'onway:Ellis']],
-  shape: ([jonny, ellis]) => ({ onways: { Jonny: jonny ? JSON.parse(jonny) : null, Ellis: ellis ? JSON.parse(ellis) : null } }),
+  reads: () => [['GET', 'onway:Jonny'], ['GET', 'onway:Ellis'], ['GET', STOPS_KEY]],
+  shape: ([jonny, ellis, stops]) => ({
+    onways: { Jonny: jonny ? JSON.parse(jonny) : null, Ellis: ellis ? JSON.parse(ellis) : null },
+    stops: shownStops(stopsOf(stops)),
+  }),
 };
