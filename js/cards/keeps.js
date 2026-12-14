@@ -20,7 +20,7 @@ const renderKeepsCard = () => {
   const memo = paired() && keepsMemo && keepsMemo.day === today && keepsMemo.keep ? keepsMemo : null;
   const line = memo && memoryLine(memo.keep);
   const html = line
-    ? `<article class="card brief keepsakes"><button type="button" class="strip" aria-label="A ${memo.ago} ago today: open the keepsakes">`
+    ? `<article class="card brief keepsakes"><button type="button" class="strip">`
       + `<i class="dot"></i><span class="title">A ${memo.ago} ago</span><span class="detail">${line}</span><span class="side chev" aria-hidden="true">›</span></button></article>`
     : '';
   if (html !== keepsShown) { keepsShown = html; keepsCard.innerHTML = html; keepsCard.hidden = !html; }

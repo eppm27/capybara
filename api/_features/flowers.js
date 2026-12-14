@@ -1,6 +1,6 @@
 // Flowers: a bouquet picked from the day's meadow, wrapped and sent. It waits in a jar on the rocks
 // on the day it arrives (longer if it's watered), the flowers in it are pressed into the book of the
-// one it was for, and one stem can be sent back.
+// one it was for.
 import crypto from 'node:crypto';
 import { otherOf, redis, reply, clip, QUEUED_MAX_AGE } from '../_lib/core.js';
 import { notify } from '../_lib/push.js';
@@ -21,8 +21,6 @@ const SECRETS = [
   ['Daydream', { cosmos: 1, lavender: 1, babys: 1 }],
 ];
 const STEMS_MAX = 9;
-// A jar holds a few more: stems sent back are tucked in with the flowers already there.
-const JAR_MAX = 12;
 const TAG_MAX = 60;
 // A bouquet is kept a few days at most: it's only in the jar on the day it came (and the next, if it
 // came in the evening), and a day more for each day it's watered.
@@ -43,19 +41,18 @@ const secretOf = (stems, found = []) => {
 };
 const read = (raw) => { try { return raw ? JSON.parse(raw) : null; } catch { return null; } };
 // A bouquet goes to the other phone: the jar, the book, a notification.
-// A single stem sent back has no paper: it's always in a jar.
+// One with no paper (a stem sent back, from before) is always in a jar.
 const inAJar = (b) => b.kept === 'jar' || !b.paper;
 
-const deliver = async (to, bouquet, req, backKind = null) => {
+const deliver = async (to, bouquet, req) => {
   const kinds = [...new Set(bouquet.stems.map((s) => s.k))];
   const cmds = [['SET', `bouquet:${to}`, JSON.stringify(bouquet), 'EX', KEEP_SECONDS], ['SADD', `pressed:${to}`, ...kinds]];
   if (bouquet.secret) cmds.push(['SADD', 'flowers:secrets', bouquet.secret]);
-  // Into the keepsakes, as it came: a stem sent back on its own, or the bouquet.
+  // Into the keepsakes, as it came.
   const { stems, paper, ribbon, tag, secret } = bouquet;
-  cmds.push(...keepsake({ kind: 'flowers', from: otherOf(to), to, stems: backKind ? [{ k: backKind }] : stems, paper: backKind ? null : paper, ribbon, tag: backKind ? null : tag, secret: backKind ? null : secret }));
+  cmds.push(...keepsake({ kind: 'flowers', from: otherOf(to), to, stems, paper, ribbon, tag, secret }));
   await redis(...cmds);
-  await notify(to, backKind ? { kind: 'flowerback', id: bouquet.id, from: otherOf(to), at: Date.now(), k: backKind }
-    : { kind: 'flowers', id: bouquet.id, from: bouquet.from, at: bouquet.at, secret: bouquet.secret, tag: bouquet.tag }, 'flowers', req.headers.host);
+  await notify(to, { kind: 'flowers', id: bouquet.id, from: bouquet.from, at: bouquet.at, secret: bouquet.secret, tag: bouquet.tag }, 'flowers', req.headers.host);
 };
 
 export const actions = {
@@ -114,28 +111,6 @@ export const actions = {
       await redis(['SET', `bouquet:${who}`, JSON.stringify(b), 'EX', KEEP_SECONDS]);
     }
     return reply(res, 200, { ok: true, days: b.days, watered: b.watered });
-  },
-
-  // One stem out of your jar, sent back. If their jar still has flowers in it (ones you gave them), it's
-  // tucked in with those; otherwise it stands in their jar on its own.
-  oneback: async ({ body, who, req, res }) => {
-    const to = otherOf(who);
-    const [raw, theirsRaw] = await redis(['GET', `bouquet:${who}`], ['GET', `bouquet:${to}`]);
-    const b = read(raw), theirs = read(theirsRaw);
-    const i = b ? b.stems.findIndex((s) => s.k === body.k) : -1;
-    if (!b || b.back || b.sentBack || i < 0 || b.stems.length < 2) return reply(res, 400, { error: 'oneback' });
-    const [stem] = b.stems.splice(i, 1);
-    b.sentBack = stem.k;
-    await redis(['SET', `bouquet:${who}`, JSON.stringify(b), 'EX', KEEP_SECONDS]);
-    // Still in their jar: the phone says (it counts to midnight in its own time), as long as the jar
-    // here is no older than it could be.
-    const inJar = body.tuck === true && theirs && theirs.stems.length < JAR_MAX && Date.now() - theirs.at < ((theirs.days || 0) + 2) * 26 * 60 * 60 * 1000;
-    const back = inJar
-      ? { ...theirs, stems: [...theirs.stems, { k: stem.k, back: 1 }] }
-      : { id: crypto.randomBytes(12).toString('base64url'), from: who, at: Date.now(), stems: [{ k: stem.k }],
-        paper: null, ribbon: b.ribbon, tag: null, secret: null, days: 0, back: true, kept: 'jar' };
-    await deliver(to, back, req, stem.k);
-    return reply(res, 200, { ok: true, bouquet: b, tucked: !!inJar });
   },
 
   // The bee left a seed: something rare grows in your meadow on the day given (tomorrow, for you).

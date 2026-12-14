@@ -17,7 +17,7 @@ dressing up, good night, special days. Nothing else goes on it.
 **Cards.** Every tool card uses the one-line card (`card brief` in `css/cards.css`): a coloured dot,
 a title, one line of detail, then a time, a button or a ›. Tapping it opens the rest, either under
 it or in a box. New cards go in order of how soon they matter: right now (someone on the way, a
-flight in the air), then today (weather, dinner), then tools you open when you need them (trains).
+flight in the air), then the weather with the trains right under it, then flowers, then dinner and the rest.
 
 **Boxes.** Every dialog is a `<dialog class="box">` opened with `openPanel` (`js/app/boxes.js`). They
 share one look (`css/boxes.css`); each sets only `--box-w`, `--box-pad` and `--box-end`. On an

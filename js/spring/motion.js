@@ -32,8 +32,9 @@ const update = (t, dt) => {
   for (const c of capys) {
     if (activity || (c.goal && (c.goal.leaving || c.goal.flying || !mandarins.includes(c.goal)))) c.goal = null;
   }
-  // They settle together while busy in a corner, and cuddle whenever the spring has been quiet for a while.
-  if (activity || (!capys.some((c) => c.goal) && t - lastTouch > CUDDLE_AFTER)) {
+  // They settle together while busy in a corner, and cuddle whenever the spring has been quiet for a
+  // while, or there's a storm.
+  if (activity || (!capys.some((c) => c.goal) && (t - lastTouch > CUDDLE_AFTER || weather.kind === 'storm'))) {
     if (!pair) pair = makePair();
   } else {
     pair = null;

@@ -137,6 +137,10 @@ addEventListener('scroll', settle, { passive: true });
 addEventListener('focusin', () => requestAnimationFrame(aboveKeyboard));
 addEventListener('focusout', () => setTimeout(settle, 60));
 for (const d of document.querySelectorAll('dialog')) d.addEventListener('close', () => setTimeout(aboveKeyboard));
+// A box that grows while typing in it (towns found as you type, say) is placed again, so what's new
+// stays above the keyboard instead of going down behind it.
+const boxGrows = new ResizeObserver(() => { if (typingInBox()) aboveKeyboard(); });
+for (const d of document.querySelectorAll('dialog.box')) boxGrows.observe(d);
 ro.observe(pond);
 // The name tags use Fredoka; redraw once it has loaded.
 document.fonts.ready.then(() => { if (reduce) draw(now()); });

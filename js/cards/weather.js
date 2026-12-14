@@ -344,7 +344,11 @@ const findTown = async () => {
       .filter((r) => Number.isFinite(r.latitude) && Number.isFinite(r.longitude) && !seen.has(r.id) && seen.add(r.id))
       .slice(0, 6);
     townNote.textContent = townFound.length ? '' : 'Nowhere by that name';
-    townList.innerHTML = townFound.map((r, i) => `<button type="button" data-town="${i}"><b>${esc(r.name)}</b><span>${esc([r.admin1, r.country].filter(Boolean).join(', '))}</span></button>`).join('');
+    // Two places with the same name in the same state (there are two Newtowns in Victoria) also say
+    // which council area they're in, so they can be told apart.
+    const where = (r) => `${r.name}|${r.admin1}|${r.country}`;
+    const twins = (r) => townFound.filter((x) => where(x) === where(r)).length > 1;
+    townList.innerHTML = townFound.map((r, i) => `<button type="button" data-town="${i}"><b>${esc(r.name)}</b><span>${esc([twins(r) && r.admin2, r.admin1, r.country].filter(Boolean).join(', '))}</span></button>`).join('');
   } catch {
     if (ask === townAsk) townNote.textContent = 'Couldn’t look just now';
   }

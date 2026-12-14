@@ -113,7 +113,7 @@ const tempAsked = new URLSearchParams(location.search).get('temp');
 let airTemp = tempAsked !== null && Number.isFinite(Number(tempAsked)) ? Number(tempAsked) : null;
 const GLOOM = { tint: [0.78, 0.83, 0.92], sun: 0.35, veil: [105, 118, 145, 0.24] };
 const weathered = (l) => (weather.kind
-  ? mixLight(l, { ...GLOOM, glow: l.glow, flies: 0 }, (weather.kind === 'snow' ? 0.25 : 0.5) * weather.strength)
+  ? mixLight(l, { ...GLOOM, glow: l.glow, flies: 0 }, weather.kind === 'storm' ? 0.75 : (weather.kind === 'snow' ? 0.25 : 0.5) * weather.strength)
   : l);
 const targetLight = () => weathered(preview || clockLight());
 let light = targetLight(), goalLight = light, nextLightCheck = 0;

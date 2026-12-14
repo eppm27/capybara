@@ -48,8 +48,7 @@ const RIBBONS = { pink: ['Pink', '#f28bb0'], lavender: ['Lavender', '#a68ee6'], 
 const STEMS_MAX = 9;
 // Where each stem goes, in the order they're picked: [lean in degrees, stem length with the flower].
 const STEM_SLOTS = [[0, 152], [-14, 140], [14, 140], [-6, 124], [7, 122], [-25, 128], [25, 128], [-2, 168], [3, 114]];
-// A jar has room for a few more than a bouquet: stems sent back are tucked in at the edges.
-const JAR_MAX = 12;
+// A jar from before had room for a few more than a bouquet (stems sent back, tucked in at the edges).
 STEM_SLOTS.push([-19, 108], [20, 106], [-10, 100]);
 
 // Each flower, drawn flat and pastel like the rest of the spring, in a 60 by 60 box round (0, 0).
@@ -132,10 +131,13 @@ const bouquetSvg = ({ stems, paper, ribbon, jar = false, droop = false, popLast 
   return `${out}</svg>`;
 };
 // What a bouquet says: what each kind of flower in it means, in the order they were picked.
-const bouquetSays = (stems) => {
+// What a bouquet says, flower by flower. While picking it's one line (the first three, then …); in the
+// jar it's all of it, as the one it's for should read every word.
+const bouquetSays = (stems, all = false) => {
   const said = [];
   for (const s of stems) { const w = flowerOf(s.k).says; if (!said.includes(w)) said.push(w); }
-  return said.length ? `It says: ${said.slice(0, 3).join(' · ')}${said.length > 3 ? ' …' : ''}` : 'Each flower says something';
+  const shown = all ? said : said.slice(0, 3);
+  return said.length ? `It says: ${shown.join(' · ')}${said.length > shown.length ? ' …' : ''}` : 'Each flower says something';
 };
 
 // ---------- The day's meadow ----------
@@ -364,7 +366,7 @@ bloomSend.addEventListener('click', () => {
 // A line to pick some for the other one; under it, while there are flowers in a jar, the jars
 // themselves, big: the ones you were given, and the ones you gave. Each stays the day the flowers came
 // (until midnight on the phone looking), and a day more for each day they're watered. Late on their
-// last day they get a little thirsty. Tap a jar to look closer, water it or send one back.
+// last day they get a little thirsty. Tap a jar to look closer or water it.
 const flowerCard = document.getElementById('flowers');
 // Flowers that come in the evening (from 6pm, on the phone looking) stay through the next day too, so
 // ones sent late at night aren't gone within the hour.
@@ -416,7 +418,7 @@ const sayFlowers = (text, ms) => {
   setTimeout(() => { if (flowerNoteAt === at) { flowerNote = ''; renderFlowerCard(); } }, ms);
 };
 // One line, tapped open to show the flowers: the ones you were given big, the ones you gave smaller
-// beside them, and under them the way to the keepsakes (and the pressed flowers in them). It stays open or shut as
+// beside them, and under them the way to pick some and to the keepsakes (and the pressed flowers in them). It stays open or shut as
 // you left it, and opens by itself when new flowers arrive.
 let flowersOpen = saved.get('flowers.open') !== '0';
 const setFlowersOpen = (open) => { flowersOpen = open; saved.set('flowers.open', open ? '1' : '0'); renderFlowerCard(); };
@@ -434,10 +436,15 @@ const renderFlowerCard = () => {
       : gave ? `Yours for ${esc(other)} · ${keptHow(gave)}`
       : `Pick some for ${other}`;
     const pop = flowerPop && [got?.id, gave?.id].includes(flowerPop) ? ' pop' : '';
+    const turn = `<span class="turn ${open ? 'up' : 'down'}" aria-hidden="true">›</span>`;
+    // Folded on a day with nothing in the jar, the line says "Pick some for…", so tapping it does; the ›
+    // beside it still folds the card open (for the keepsakes). Otherwise the whole line folds it.
+    const quick = !any && !open && !flowerNote;
     html = `<article class="card brief flowerbox${open ? ' open' : ''}${pop}"><div class="row">`
-      + `<button type="button" class="strip" data-fold aria-expanded="${open}" aria-label="Flowers: ${open ? 'fold away' : any ? 'see them' : 'more'}">`
-      + `${FLOWER_ICON}<span class="title">Flowers</span><span class="detail">${line}</span><span class="side chev" aria-hidden="true"><span class="turn ${open ? 'up' : 'down'}">›</span></span></button>`
-      + `<button type="button" class="go" data-flowers="pick" aria-label="Pick some for ${other}">Pick</button>`
+      + `<button type="button" class="strip" ${quick ? 'data-flowers="pick"' : `data-fold aria-expanded="${open}"`}>`
+      + `${FLOWER_ICON}<span class="title">Flowers</span><span class="detail">${line}</span>`
+      + (quick ? '</button>' : `<span class="side chev">${turn}</span></button>`)
+      + (quick ? `<button type="button" class="side chev fold" data-fold aria-expanded="false" aria-label="More">${turn}</button>` : '')
       + '</div>';
     if (open && any) {
       html += '<div class="sill">';
@@ -457,10 +464,11 @@ const renderFlowerCard = () => {
       html += '</div>';
     } else if (open) {
       // Nothing picked yet today: the empty jar waiting on the sill, so the open card isn't bare.
-      html += `<div class="sill empty"><span class="art">${EMPTY_JAR}</span><span class="words"><b>The jar's empty today</b>`
-        + `<span>Flowers either of you pick sit here till midnight</span></span></div>`;
+      html += `<button type="button" class="sill empty" data-flowers="pick" aria-label="The jar's empty today. Pick some for ${other}"><span class="art">${EMPTY_JAR}</span><span class="words"><b>The jar's empty today</b>`
+        + `<span>Flowers either of you pick sit here till midnight</span></span></button>`;
     }
-    if (open) html += '<div class="more"><button type="button" class="book" data-flowers="keeps">Keepsakes ›</button></div>';
+    // Under it, quietly: picking some, and the keepsakes.
+    if (open) html += `<div class="more"><button type="button" class="book" data-flowers="pick">Pick some for ${other} ›</button><button type="button" class="book" data-flowers="keeps">Keepsakes ›</button></div>`;
     html += '</article>';
   }
   if (html === flowerShown) return;
@@ -511,8 +519,7 @@ const earFlower = (c) => {
 // Opening a jar.
 const vaseDialog = document.getElementById('vase');
 const vaseArt = document.getElementById('vase-art');
-// vaseSaid: why the last thing tried in the vase didn't go, shown until something else is done.
-let vaseFor = null, vaseMode = 'look', vaseSaid = '';
+let vaseFor = null;
 const renderVase = () => {
   const b = flowerBouquets[vaseFor];
   if (!b) { vaseDialog.close(); return; }
@@ -520,10 +527,10 @@ const renderVase = () => {
   document.getElementById('vase-title').textContent = mine ? `From ${b.from}` : `For ${vaseFor}`;
   vaseArt.innerHTML = keptSvg(b);
   const chip = document.getElementById('vase-chip');
-  chip.hidden = !b.secret && !b.back;
-  chip.innerHTML = b.secret ? `<svg width="13" height="13" viewBox="-10 -10 20 20" aria-hidden="true"><path d="${SPARK}"/></svg>${b.secret}` : b.back ? 'Sent back' : '';
+  chip.hidden = !b.secret;
+  chip.innerHTML = b.secret ? `<svg width="13" height="13" viewBox="-10 -10 20 20" aria-hidden="true"><path d="${SPARK}"/></svg>${b.secret}` : '';
   vaseArt.closest('.stage').classList.toggle('secret', !!b.secret);
-  document.getElementById('vase-says').textContent = bouquetSays(b.stems);
+  document.getElementById('vase-says').textContent = bouquetSays(b.stems, true);
   const tag = document.getElementById('vase-tag');
   tag.hidden = !b.tag;
   tag.querySelector('span').textContent = b.tag || '';
@@ -532,40 +539,30 @@ const renderVase = () => {
   fresh.textContent = !chosen ? (mine ? 'Where to keep them?' : `Just arrived · till ${night}`)
     : droop ? 'Thirsty' : `${mine ? '' : jar ? 'In a jar · ' : 'Kept wrapped · '}${b.days ? 'Watered · ' : ''}Till ${night}`.replace('· Till', '· till');
   fresh.classList.toggle('thirsty', droop);
-  document.getElementById('vase-keep').hidden = !mine || chosen || vaseMode !== 'look';
-  const water = document.getElementById('vase-water'), back = document.getElementById('vase-back');
+  document.getElementById('vase-keep').hidden = !mine || chosen;
+  const water = document.getElementById('vase-water');
   const wateredToday = b.watered === dayString(new Date());
-  water.hidden = !mine || !jar || vaseMode !== 'look';
+  water.hidden = !mine || !jar;
   document.getElementById('vase-unwrap').hidden = jar;
   water.disabled = wateredToday || (b.days || 0) >= 3;
   water.textContent = wateredToday ? 'Watered' : 'Water';
-  back.hidden = !mine || b.back || !!b.sentBack || b.stems.length < 2 || vaseMode !== 'look';
-  document.getElementById('vase-actions').hidden = !mine || !chosen || vaseMode !== 'look';
-  const pick = document.getElementById('vase-pick');
-  pick.hidden = vaseMode !== 'choose';
-  if (vaseMode === 'choose') {
-    document.getElementById('vase-pick-list').innerHTML = [...new Set(b.stems.map((s) => s.k))].map((k) =>
-      `<button type="button" data-back="${k}">${flowerSvg(k, 34)}<span>${flowerOf(k).name}</span></button>`).join('');
-  }
-  const sent = document.getElementById('vase-sent');
-  sent.hidden = !(mine && ((b.sentBack && vaseMode === 'sent') || (vaseSaid && vaseMode === 'look')));
-  sent.textContent = vaseSaid && vaseMode === 'look' ? vaseSaid : b.sentBack ? `${flowerOf(b.sentBack).name} sent back to ${b.from}` : '';
+  document.getElementById('vase-actions').hidden = !mine || !chosen;
   // Both ways at once: a line to look at the other bouquet.
   const other = me === 'Jonny' ? 'Ellis' : 'Jonny', elsewhere = mine ? other : me, there = flowerBouquets[elsewhere];
   const swap = document.getElementById('vase-swap');
-  swap.hidden = !bouquetFresh(there) || vaseMode !== 'look';
+  swap.hidden = !bouquetFresh(there);
   swap.textContent = swap.hidden ? '' : mine ? `Yours for ${other} · ${keptHow(there)} ›` : `From ${there.from} ›`;
   swap.dataset.to = elsewhere;
   renderFlowerCard();
 };
 document.getElementById('vase-swap').addEventListener('click', (e) => {
   if (!flowerBouquets[e.currentTarget.dataset.to]) return;
-  vaseFor = e.currentTarget.dataset.to; vaseMode = 'look'; vaseSaid = '';
+  vaseFor = e.currentTarget.dataset.to;
   renderVase();
 });
 const openVase = (name) => {
   if (vaseDialog.open || !flowerBouquets[name]) return;
-  vaseFor = name; vaseMode = 'look'; vaseSaid = '';
+  vaseFor = name;
   renderVase();
   openPanel(vaseDialog);
 };
@@ -580,7 +577,6 @@ document.getElementById('vase-water').addEventListener('click', () => {
   // With no signal, it waits on this phone and goes once there is (see js/app/outbox.js).
   api('water', { day }).then((r) => { b.days = r.days; renderVase(); }).catch((err) => { if (err.reason === 'offline') queue('water', { day, at: Date.now() }); });
 });
-document.getElementById('vase-back').addEventListener('click', () => { vaseMode = 'choose'; vaseSaid = ''; renderVase(); });
 // Into a jar, or kept wrapped. Wrapped ones can still go into a jar later.
 const keepFlowers = (how) => {
   const b = flowerBouquets[me];
@@ -597,34 +593,6 @@ document.getElementById('vase-keep').addEventListener('click', (e) => {
   if (btn) keepFlowers(btn.dataset.keep);
 });
 document.getElementById('vase-unwrap').addEventListener('click', () => keepFlowers('jar'));
-document.getElementById('vase-pick-cancel').addEventListener('click', () => { vaseMode = 'look'; renderVase(); });
-document.getElementById('vase-pick-list').addEventListener('click', (e) => {
-  const btn = e.target.closest('[data-back]');
-  const b = flowerBouquets[me];
-  if (!btn || !b) return;
-  const k = btn.dataset.back, i = b.stems.findIndex((s) => s.k === k);
-  if (i < 0) return;
-  const stemsWere = [...b.stems];
-  b.stems.splice(i, 1); b.sentBack = k;
-  // It shows in their jar straight away, on this phone too: tucked in with the flowers you gave them, if
-  // they're still in the jar, or on its own.
-  const other = me === 'Jonny' ? 'Ellis' : 'Jonny', theirs = flowerBouquets[other];
-  const tuck = Boolean(bouquetFresh(theirs) && theirs.stems.length < JAR_MAX);
-  flowerBouquets[other] = tuck
-    ? { ...theirs, stems: [...theirs.stems, { k, back: 1 }] }
-    : { id: noteId(), from: me, at: Date.now(), stems: [{ k }], paper: null, ribbon: b.ribbon, tag: null, secret: null, days: 0, back: true, fresh: true };
-  jarArrives(other);
-  vaseMode = 'sent';
-  renderVase();
-  api('oneback', { k, tuck }).catch((err) => {
-    // It didn't go: the flower is back in your jar, and theirs is as it was.
-    b.stems = stemsWere; b.sentBack = null;
-    flowerBouquets[other] = theirs;
-    vaseSaid = err.reason === 'offline' ? 'No signal, so it’s still in your jar. Try again in a bit' : 'That didn’t send, so it’s still in your jar';
-    vaseMode = 'look';
-    if (vaseDialog.open) renderVase(); else renderFlowerCard();
-  });
-});
 document.getElementById('vase-done').addEventListener('click', () => vaseDialog.close());
 document.getElementById('vase-book').addEventListener('click', () => { vaseDialog.close(); openPressed(); });
 vaseDialog.addEventListener('click', (e) => { if (e.target === vaseDialog) vaseDialog.close(); });

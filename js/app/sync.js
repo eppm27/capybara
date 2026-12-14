@@ -134,7 +134,7 @@ const openTapped = () => {
   const t = tapped;
   tapped = null;
   if (!t || Date.now() - t.at > 60e3 || document.querySelector('dialog[open]')) return;
-  if (t.kind === 'flowers' || t.kind === 'flowerback') openVase(me);
+  if (t.kind === 'flowers') openVase(me);
   else if (t.kind === 'gacha' || t.kind === 'recipe') openGacha();
   else if (t.kind === 'flight' || t.kind === 'onway') {
     const card = document.getElementById(t.kind === 'flight' ? 'flights' : 'onway');
@@ -177,7 +177,7 @@ if ('serviceWorker' in navigator) {
     if (e.data && e.data.kind === 'gacha' && e.data.from !== me) { lastLook = 0; checkInbox(); }
     if (e.data && e.data.kind === 'recipe' && e.data.from !== me) { lastLook = 0; checkInbox(); }
     // Flowers came (or one was sent back): the inbox has the jar.
-    if (e.data && (e.data.kind === 'flowers' || e.data.kind === 'flowerback') && e.data.from !== me) { lastLook = 0; checkInbox(); }
+    if (e.data && e.data.kind === 'flowers' && e.data.from !== me) { lastLook = 0; checkInbox(); }
   });
 }
 // Where to send notifications is checked on opening, and again on coming back to the app if it's

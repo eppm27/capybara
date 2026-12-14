@@ -436,15 +436,20 @@ gNeed.addEventListener('click', (e) => {
   const got = b.getAttribute('aria-pressed') !== 'true', r = gShown;
   b.setAttribute('aria-pressed', String(got));
   if (!isTonights(r)) return;
-  const i = Number(b.dataset.i), was = gacha.got;
+  tickNeed(r, Number(b.dataset.i), got, (why) => { gCardNote.textContent = why; });
+});
+// One thing on tonight's list ticked or unticked, from the box or the card: it shows at once on this
+// phone, then goes to the other; if it can't, it's put back, with why.
+const tickNeed = (r, i, got, say) => {
+  const was = gacha.got;
   gacha.got = got ? [...new Set([...was, i])] : was.filter((x) => x !== i);
   renderRecipeRow(); renderDinner();
   api('tick', { recipe: r.key, i, got }).then((res) => { if (isTonights(r)) gacha.got = res.got; renderRecipeRow(); renderDinner(); })
     .catch((err) => {
       gacha.got = was; renderRecipeRow(); renderDinner();
-      gCardNote.textContent = err.reason === 'offline' ? 'No signal, so that didn’t tick. Try again in a bit' : 'That didn’t tick. Try again';
+      say(err.reason === 'offline' ? 'No signal, so that didn’t tick. Try again in a bit' : 'That didn’t tick. Try again');
     });
-});
+};
 const renderRecipeRow = () => {
   const r = gShown;
   if (!r) return;
@@ -512,13 +517,7 @@ gGo.addEventListener('click', async () => {
     takeGacha(data.gacha);
     if (made) {
       gachaDialog.close();
-      const t = now();
-      for (let i = 0; i < 10; i++) {
-        const a = (i / 10) * TAU, v = rand(70, 120);
-        sparkles.push({ ...viewAt(POT, 0, 0), vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0 });
-      }
-      for (const c of capys) c.happy = 1;
-      if (reduce) draw(t);
+      cheerMade();
     } else {
       renderRecipeRow();
     }
@@ -528,19 +527,36 @@ gGo.addEventListener('click', async () => {
     gGo.disabled = false;
   }
 });
+// Made it: sparkles over the pot and two happy capybaras, and the card folds away for the night.
+const cheerMade = () => {
+  setDinnerOpen(false);
+  const t = now();
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * TAU, v = rand(70, 120);
+    sparkles.push({ ...viewAt(POT, 0, 0), vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0 });
+  }
+  for (const c of capys) c.happy = 1;
+  if (reduce) draw(t);
+};
 gachaDialog.addEventListener('click', (e) => { if (e.target === gachaDialog) gachaDialog.close(); });
 document.getElementById('gacha-later').addEventListener('click', () => gachaDialog.close());
 gachaDialog.addEventListener('close', () => { gState.phase = 'rest'; held = null; if (gLoop) cancelAnimationFrame(gLoop); gLoop = 0; });
-const openGacha = () => {
+// Opens on tonight's pick if there is one (or the dish asked for, like the one just made), otherwise on
+// the machine.
+const openGacha = (dish = null) => {
   if (gachaDialog.open) return;
   if (!paired()) { openPair(); return; }
-  const pick = tonight(gacha.pick), picked = pick && recipeOf(pick.recipe);
+  const pick = tonight(gacha.pick), picked = dish || (pick && recipeOf(pick.recipe));
   if (picked) showRecipe(picked); else showMachine();
   openPanel(gachaDialog);
   runGacha();
 };
-// The Dinner card: what's been picked, on both phones; once it's made, that it was, until morning;
-// otherwise a way to pick something.
+// The Let's cook card: one line that folds open, like the others. Folded, it says what's picked (and how
+// much of the shopping's got), what was made, or asks what we're having. Open, it has tonight's shopping
+// list to tick right there (shared with the other phone), the way to the recipe and "We made it!"; after,
+// what was made; before anything's picked, the little machine to turn (or a recipe of your own to add to
+// it). It stays open as you left it until the night's over (4am), then starts the next evening folded;
+// saying you made it folds it too. "We made it!" counts for good, so it takes two taps.
 const dinnerBox = document.getElementById('dinner');
 // A little capsule machine on the card, which gives a wiggle now and then.
 const MINI_MACHINE = `<span class="mini" aria-hidden="true"><svg viewBox="0 0 32 40">
@@ -553,30 +569,85 @@ const MINI_MACHINE = `<span class="mini" aria-hidden="true"><svg viewBox="0 0 32
   <circle cx="11.5" cy="14" r="3.1" fill="#f7a8c4"/><circle cx="18.5" cy="15.2" r="3.1" fill="#9fd8cb"/><circle cx="14.5" cy="8.2" r="3.1" fill="#ffd36e"/><circle cx="20.5" cy="9.2" r="2.7" fill="#c9b2f5"/>
   <rect x="6" y="19" width="20" height="3.4" rx="1.7" fill="#ec97b8"/><rect x="13" y=".6" width="6" height="2.6" rx="1.3" fill="#ec97b8"/>
 </svg></span>`;
-let dinnerShown = null;
+let dinnerShown = null, dinnerNote = '', dinnerNoteAt = 0, dinnerSure = 0;
+// Open until when (4am), or 0 when folded.
+let dinnerOpenTill = Number(saved.get('dinner.open')) || 0;
+const setDinnerOpen = (open) => {
+  dinnerOpenTill = open ? nextFourAm() : 0;
+  saved.set('dinner.open', String(dinnerOpenTill));
+  renderDinner();
+};
+const sayDinner = (text) => {
+  const at = (dinnerNoteAt = Date.now());
+  dinnerNote = text; renderDinner();
+  setTimeout(() => { if (dinnerNoteAt === at) { dinnerNote = ''; renderDinner(); } }, 4000);
+};
 const renderDinner = () => {
   const pick = tonight(gacha.pick), r = pick && recipeOf(pick.recipe);
   const done = !r && tonight(gacha.done), d = done && recipeOf(done.recipe);
   const got = r ? gacha.got.filter((i) => i < r.need.length).length : 0;
   const by = !r ? '' : got ? `${got === r.need.length ? 'Got everything' : `${got} of ${r.need.length} got`}`
     : pick.by === me ? 'You picked' : `${esc(pick.by)} picked`;
-  const html = !paired() ? '' : r
-    ? `<article class="card brief dinner"><button type="button" class="strip" data-dinner="pick">
-          <i class="dot cap" style="--cap:${capsuleColour(r)}"></i><span class="title">Let’s cook</span>
-          <span class="detail"><b>${esc(r.name)}</b> · ${by}</span><span class="side chev" aria-hidden="true">›</span>
-        </button></article>`
-    : d
-    ? `<article class="card brief dinner"><button type="button" class="strip" data-dinner="done">
-          <i class="dot cap" style="--cap:${capsuleColour(d)}"></i><span class="title">Let’s cook</span>
-          <span class="detail">Made <b>${esc(d.name)}</b> today<i class="love" aria-label="with love"></i></span><span class="side chev" aria-hidden="true">›</span>
-        </button></article>`
-    : `<article class="card brief dinner"><button type="button" class="strip" data-dinner="in" aria-label="Let’s cook: what are we having? Open the capsule machine">
-          <i class="dot cap"></i><span class="title">Let’s cook</span><span class="detail">What are we having?</span>${MINI_MACHINE}
-        </button></article>`;
+  const open = dinnerOpenTill > Date.now(), shown = r || d, sure = dinnerSure > Date.now();
+  const line = dinnerNote ? `<b>${esc(dinnerNote)}</b>`
+    : r ? `<b>${esc(r.name)}</b> · ${by}`
+    : d ? `Made <b>${esc(d.name)}</b> today<i class="love" aria-hidden="true"></i>`
+    : 'What are we having?';
+  let html = '';
+  if (paired()) {
+    html = `<article class="card brief dinner${open ? ' open' : ''}"><button type="button" class="strip" data-dinner-fold aria-expanded="${open}">`
+      + `<i class="dot cap"${shown ? ` style="--cap:${capsuleColour(shown)}"` : ''}></i><span class="title">Let’s cook</span><span class="detail">${line}</span>`
+      + (!shown && !open ? MINI_MACHINE : '')
+      + `<span class="side chev" aria-hidden="true"><span class="turn ${open ? 'up' : 'down'}">›</span></span></button>`;
+    if (open && r) {
+      html += `<ul class="shop" style="--cap:${capsuleColour(r)}">`
+        + r.need.map((text, i) => `<li><button type="button" data-tick="${i}" aria-pressed="${gacha.got.includes(i)}"><i></i><span>${esc(text)}</span></button></li>`).join('')
+        + '</ul><div class="more"><button type="button" class="book" data-dinner="recipe">Recipe ›</button>'
+        + `<button type="button" class="book made${sure ? ' sure' : ''}" data-dinner="made">${sure ? 'Tap again to say you made it' : 'We made it!<i class="love" aria-hidden="true"></i>'}</button></div>`;
+    } else if (open && d) {
+      const n = (gacha.made[d.key] && gacha.made[d.key].n) || 0;
+      html += `<div class="sill"><span class="words"><b>${esc(d.name)}</b><span>${n > 1 ? `Made together ${n} times` : 'Your first time making it'}</span></span></div>`
+        + '<div class="more"><button type="button" class="book" data-dinner="made-recipe">Recipe ›</button><button type="button" class="book" data-dinner="spin">Turn the knob ›</button></div>';
+    } else if (open) {
+      html += `<button type="button" class="sill machine" data-dinner="spin">${MINI_MACHINE}<span class="words"><b>Nothing picked yet</b><span>Turn the knob and see what comes out</span></span></button>`
+        + '<div class="more"><button type="button" class="book" data-dinner="spin">Turn the knob ›</button><button type="button" class="book" data-dinner="add">Add a recipe ›</button></div>';
+    }
+    html += '</article>';
+  }
   if (html === dinnerShown) return;
   dinnerShown = html; dinnerBox.innerHTML = html; dinnerBox.hidden = !html;
 };
-dinnerBox.addEventListener('click', (e) => { if (e.target.closest('[data-dinner]')) openGacha(); });
+// The night's over while the app's open (or it's opened again the next day): fold it.
+setInterval(() => { if (document.visibilityState === 'visible') renderDinner(); }, 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') renderDinner(); });
+dinnerBox.addEventListener('click', async (e) => {
+  if (e.target.closest('[data-dinner-fold]')) { dinnerSure = 0; setDinnerOpen(!(dinnerOpenTill > Date.now())); return; }
+  const tick = e.target.closest('[data-tick]');
+  const pick = tonight(gacha.pick), r = pick && recipeOf(pick.recipe);
+  if (tick && r) { tickNeed(r, Number(tick.dataset.tick), tick.getAttribute('aria-pressed') !== 'true', sayDinner); return; }
+  const b = e.target.closest('[data-dinner]');
+  if (!b) return;
+  if (b.dataset.dinner === 'add') { openRecipe(); return; }
+  if (b.dataset.dinner === 'made-recipe') { const done = tonight(gacha.done); openGacha(done && recipeOf(done.recipe)); return; }
+  if (b.dataset.dinner !== 'made' || !r) { openGacha(); return; }
+  // The first tap only asks; a second one within a few seconds says so.
+  if (dinnerSure <= Date.now()) {
+    const until = (dinnerSure = Date.now() + 4000);
+    renderDinner();
+    setTimeout(() => { if (dinnerSure === until) { dinnerSure = 0; renderDinner(); } }, 4000);
+    return;
+  }
+  dinnerSure = 0;
+  b.disabled = true;
+  try {
+    const data = await api('gacha', { recipe: r.key, made: true, until: nextFourAm() });
+    takeGacha(data.gacha);
+    cheerMade();
+  } catch (err) {
+    b.disabled = false;
+    sayDinner(err.reason === 'offline' ? 'No signal right now. Try again in a bit' : 'That didn’t work. Try again');
+  }
+});
 // What the server says: the pick, if there is one, and what's been made. While something's picked,
 // it's what's in the pot.
 takeGacha = (g) => {
