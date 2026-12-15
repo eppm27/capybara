@@ -73,12 +73,19 @@ const airNow = (name) => {
 // A little pastel plane, drawn like the weather pictures. Its two wings mirror each other,
 // one above the body and one below, so they lean the same way.
 const PLANE_ICON = '<svg viewBox="0 0 40 40" aria-hidden="true">'
-  + '<path d="M16.5 23.5l-4.6 8.2c-.5.9.5 1.8 1.4 1.3l10.2-7.6z" fill="#d6c8ff" stroke="rgba(120,100,140,.4)" stroke-width="1.3" stroke-linejoin="round"/>'
-  + '<path d="M15.8 20.8l-4.6-8.2c-.5-.9.5-1.8 1.4-1.3l10.2 7.6z" fill="#ffc2d5" stroke="rgba(120,100,140,.4)" stroke-width="1.3" stroke-linejoin="round"/>'
-  + '<path d="M5.5 18.8c0-1.1 1-1.6 1.9-1.2l2.4 1.1h16.4c4.6 0 8.1 1.9 8.6 3.9.5 2.1-2.9 3.9-8.6 3.9H11c-2.6 0-4.4-1.4-5-3.6z" fill="#fffaff" stroke="rgba(120,100,140,.4)" stroke-width="1.3" stroke-linejoin="round"/>'
-  + '<path d="M29.6 20.1c1.9.3 3.2 1 3.7 1.9h-4.6z" fill="#8cc4ee"/>'
-  + '<g fill="#8cc4ee"><circle cx="16" cy="22" r="1.25"/><circle cx="20" cy="22" r="1.25"/><circle cx="24" cy="22" r="1.25"/></g>'
-  + '<path d="M3 30.5h5M5.5 34h6" stroke="#c9c2d6" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  // Drawn like the other little pictures: soft flat shapes, no outlines. A pink wing behind, a lilac
+  // one in front, round windows above a pink stripe, and a heart on the tail.
+  + '<path d="M2 29.5h4.5M4 33h5.5" stroke="#dccff8" stroke-width="1.8" stroke-linecap="round"/>'
+  + '<path d="M18 18.2 15.2 12.4c-.5-1.1.7-2 1.7-1.3l7.6 7.1z" fill="#f9c9da"/>'
+  + '<path d="M6.4 18.5 4.6 9.6c-.3-1.3 1.2-2.1 2.2-1.2l7.4 9.6z" fill="#f6b3cb"/>'
+  + '<path transform="translate(8.9 14.7) scale(.82) translate(-7.4 -12)" d="M7.4 13.6c-.9-.7-1.8-1.3-1.8-2.2 0-.6.4-1 1-1 .3 0 .6.2.8.5.2-.3.5-.5.8-.5.6 0 1 .4 1 1 0 .9-.9 1.5-1.8 2.2z" fill="#fff6f1"/>'
+  + '<rect x="4.5" y="16.8" width="31" height="10.4" rx="5.2" fill="#fffaff"/>'
+  + '<path d="M4.5 22.2h31c0 2.8-2.3 5-5.2 5H9.7c-2.9 0-5.2-2.2-5.2-5z" fill="#e6dafd"/>'
+  + '<path d="M4.6 22.2h30.8" stroke="#f6b3cb" stroke-width="1.7"/>'
+  + '<path d="M30.6 18.4c1.9.2 3.4 1.2 4 2.6h-4z" fill="#b9a3f5"/>'
+  + '<g fill="#b9a3f5"><circle cx="13.5" cy="20.4" r="1.35"/><circle cx="18" cy="20.4" r="1.35"/><circle cx="22.5" cy="20.4" r="1.35"/><circle cx="27" cy="20.4" r="1.35"/></g>'
+  + '<path d="M17 23.6 13.2 32.4c-.5 1.1.8 2 1.8 1.3l10.2-10.1z" fill="#c9b7f7"/>'
+  + '</svg>';
 // Up in the air right now (by the clock too, between one look at the flight and the next).
 const airborne = (name) => {
   const f = airNow(name);

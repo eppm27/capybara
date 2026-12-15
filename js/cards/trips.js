@@ -86,6 +86,34 @@ const BUS_FACE = `<svg viewBox="-2.5 -2 35 37.5">
   <circle cx="8.6" cy="22.6" r="2.3" fill="#ffd36e"/><circle cx="21.4" cy="22.6" r="2.3" fill="#ffd36e"/>
   <path d="M15 25c-1.3-1-2.6-1.9-2.6-3.2 0-.8.6-1.4 1.4-1.4.5 0 .9.2 1.2.6.3-.4.7-.6 1.2-.6.8 0 1.4.6 1.4 1.4 0 1.3-1.3 2.2-2.6 3.2z" fill="#fff6f1"/>
 </svg>`;
+// From the side, riding the bar on an "on my way" card (as the plane does on a flight's): the same
+// lilac train with its pink stripe (a long sloping nose, the bit on the roof that touches the wires,
+// and the next carriage behind), or the pink bus.
+const TRAIN_SIDE = `<svg viewBox="0 0 40 40" aria-hidden="true">
+  <path d="M1 30.6h38" stroke="#dccff8" stroke-width="1.3" stroke-linecap="round"/>
+  <path d="M14.4 15.6 17.6 11.4l3.2 4.2M13.4 11.4h8.4" stroke="#a68ee6" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <rect x=".5" y="15.6" width="7.4" height="12.6" rx="2.2" fill="#c9b7f7"/>
+  <path d="M.5 24h7.4v2c0 1.2-1 2.2-2.2 2.2h-3C1.5 28.2.5 27.2.5 26z" fill="#b9a3f5"/>
+  <path d="M.5 21.8h7.4" stroke="#f6b3cb" stroke-width="1.6"/>
+  <rect x="2.2" y="17.6" width="4" height="3.2" rx="1.1" fill="#fff6f1"/>
+  <path d="M11.2 15.6h13c6.4 0 11.2 4 13.4 9l.4 1c.5 1.2-.4 2.6-1.8 2.6H11.2c-1.2 0-2.2-1-2.2-2.2v-8.2c0-1.2 1-2.2 2.2-2.2z" fill="#c9b7f7"/>
+  <path d="M9 24h28.6l.4 1.6c.5 1.2-.4 2.6-1.8 2.6H11.2C10 28.2 9 27.2 9 26z" fill="#b9a3f5"/>
+  <path d="M9 21.8h26.4" stroke="#f6b3cb" stroke-width="1.6"/>
+  <rect x="11.4" y="17.6" width="3.6" height="3.2" rx="1.1" fill="#fff6f1"/><rect x="16.6" y="17.6" width="3.6" height="3.2" rx="1.1" fill="#fff6f1"/><rect x="21.8" y="17.6" width="3.6" height="3.2" rx="1.1" fill="#fff6f1"/>
+  <path d="M27.2 17.6h.8c3 0 5.6 1.3 7.2 3.2h-8z" fill="#fff6f1"/>
+  <circle cx="36.6" cy="25.6" r="1" fill="#ffd36e"/>
+  <g fill="#a68ee6"><circle cx="2.8" cy="28.6" r="1.3"/><circle cx="5.6" cy="28.6" r="1.3"/><circle cx="12.4" cy="28.6" r="1.3"/><circle cx="15.4" cy="28.6" r="1.3"/><circle cx="29" cy="28.6" r="1.3"/><circle cx="32" cy="28.6" r="1.3"/></g>
+</svg>`;
+const BUS_SIDE = `<svg viewBox="0 0 40 40" aria-hidden="true">
+  <path d="M1.5 26h4M3.5 29.5h5" stroke="#f9d3e1" stroke-width="1.8" stroke-linecap="round"/>
+  <rect x="5" y="12.5" width="31" height="15" rx="4.5" fill="#f6b3cb"/>
+  <path d="M5 22.5h31v.5c0 2.5-2 4.5-4.5 4.5h-22C7 27.5 5 25.5 5 23z" fill="#ec97b8"/>
+  <rect x="8" y="15" width="5.2" height="4.6" rx="1.4" fill="#fff6f1"/><rect x="15" y="15" width="5.2" height="4.6" rx="1.4" fill="#fff6f1"/><rect x="22" y="15" width="5.2" height="4.6" rx="1.4" fill="#fff6f1"/>
+  <path d="M29.2 15h2.8c1.6 0 2.8 1.2 2.8 2.8v4.4h-5.6z" fill="#fff6f1"/>
+  <circle cx="34.6" cy="24.6" r="1.1" fill="#ffd36e"/>
+  <circle cx="12" cy="28" r="2.5" fill="#d97ea2"/><circle cx="29" cy="28" r="2.5" fill="#d97ea2"/>
+  <circle cx="12" cy="28" r=".9" fill="#fff6f1"/><circle cx="29" cy="28" r=".9" fill="#fff6f1"/>
+</svg>`;
 const renderTrips = () => {
   if (!tripsBox) return;
   const froms = stops, tos = stops.filter((s) => s.key !== trip.from);

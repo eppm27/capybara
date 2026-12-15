@@ -110,8 +110,9 @@ const hourAt = (w, mine) => (mine || !Number.isFinite(w.off) ? new Date().getHou
 let skyOpen = saved.get('skyOpen') === '1', skiesShown = '', skyGrow = false, skyShrinking = false;
 let myForecast = (() => { try { return JSON.parse(saved.get('forecast') || 'null'); } catch { return null; } })();
 let forecasts = { Jonny: null, Ellis: null }, locationOff = false, sharedSky = '', sharedAt = 0;
-// Whose weather it is: a tiny capybara face for each of you, on a circle in your colour.
-const dot = (name) => {
+// A tiny capybara face for each of you, on a circle in your colour: whose weather it is, and whose
+// trip or flight on the cards under the trains.
+const capyFace = (name) => {
   const c = capyNamed(name);
   return `<svg class="face" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="${c ? c.tag : '#ddd'}"/>`
     + '<circle cx="5.4" cy="6.2" r="2.1" fill="#8f6142"/><circle cx="14.6" cy="6.2" r="2.1" fill="#8f6142"/>'
@@ -124,8 +125,8 @@ const skyCard = (name, w, mine, both, alone) => {
   // Side by side, each card says whose it is; on its own, the colour dots sit by the temperature.
   // Apart in another time zone: the time where they are, so you know if it's late for them.
   const elsewhere = !mine && Number.isFinite(w?.off) && Math.abs(w.off + new Date().getTimezoneOffset() * 60) >= 3600;
-  const head = alone ? '' : `<p class="who">${dot(name)}${mine ? 'You' : name}${elsewhere ? `<span class="their">${placeTime(w, Date.now(), true)}</span>` : ''}</p>`;
-  const dots = alone ? `<span class="dots">${both ? dot('Jonny') + dot('Ellis') : dot(me || name)}</span>` : '';
+  const head = alone ? '' : `<p class="who">${capyFace(name)}${mine ? 'You' : name}${elsewhere ? `<span class="their">${placeTime(w, Date.now(), true)}</span>` : ''}</p>`;
+  const dots = alone ? `<span class="dots">${both ? capyFace('Jonny') + capyFace('Ellis') : capyFace(me || name)}</span>` : '';
   if (!fresh(w)) {
     const why = !mine ? `No weather from ${name} yet`
       : locationOff ? 'Location is off. Pick your town instead?'

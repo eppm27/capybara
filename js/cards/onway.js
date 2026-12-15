@@ -33,14 +33,16 @@ const wayCard = (name, w, mine) => {
   // Once they're in: "here" and the same little heart as the one tapped, in their colour.
   const left = live.cancelled ? '<span class="late">Cancelled</span>' : arrived ? `here<i class="here" style="background:${colour}"></i>` : m >= 60 ? clock(live.arrives) : `${m} min`;
   const badges = (w.lines || []).map((l) => lineBadge(l)).join('');
+  // A little train (or bus) riding the bar, the way the plane does on a flight.
+  const bus = (w.lines || [])[0]?.mode === 'bus';
   const open = !!wayOpen[name];
   const went = live.leaves > now ? `leaves ${clock(live.leaves)}` : `left ${clock(live.leaves)}`;
   return `<article class="card brief onway">
       <button type="button" class="strip" data-way="${esc(name)}" aria-expanded="${open}">
-        <i class="dot" style="background:${colour}"></i><span class="title">${mine ? 'You' : esc(name)}</span>${badges}
+        ${capyFace(name)}<span class="title">${mine ? 'You' : esc(name)}</span>${badges}
         <span class="detail">${esc(stopName(w.to, w.toName))} ${clock(live.arrives)}</span><span class="side">${left}</span>
       </button>
-      <div class="bar"><i style="width:${done.toFixed(1)}%;background:${colour}"></i></div>
+      <div class="bar rider"><i style="width:${done.toFixed(1)}%;background:${colour}"></i><span style="left:${done.toFixed(1)}%">${bus ? BUS_SIDE : TRAIN_SIDE}</span></div>
       ${open ? `<p class="sub">from ${esc(stopName(w.from, w.fromName))} · ${went}${live.late ? ` · <span class="late">${live.late} min late</span>` : ''}${mine ? '<button type="button" class="more" data-omw-cancel>Cancel</button>' : ''}</p>` : ''}
     </article>`;
 };

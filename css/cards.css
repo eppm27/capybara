@@ -281,16 +281,20 @@
 /* On my way: one line (who, which train, where and when, how long), with a thin bar filling up as the
    trip goes. Tapped, it shows the rest, and Cancel for your own. */
 .onway .strip{gap:6px}
-.onway .bar{margin:8px 0 0 15px;height:3px;border-radius:99px;background:var(--line);overflow:hidden}
+/* Whose trip it is: the same little capybara face as on the weather. */
+.onway .strip .face{flex:none;width:18px;height:18px;border-radius:50%}
+.onway .bar{margin:8px 0 0 24px;height:3px;border-radius:99px;background:var(--line);overflow:hidden}
 .onway .bar i{display:block;height:100%;border-radius:inherit;transition:width .6s ease}
 .onway .sub{margin-top:8px;padding-left:15px;display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:12px;color:var(--soft)}
 .onway .sub .more{margin-left:auto}
 .onway .line{padding:1px 6px;border-radius:6px;color:#fff;font:700 11px/1.5 Figtree,sans-serif}
 .onway .late{color:light-dark(#c2416d,#ff9cbc);font-weight:600}
 .onway.flying .line{white-space:nowrap}
-.onway .bar.plane{position:relative;overflow:visible}
-.onway .bar.plane span{position:absolute;top:50%;width:24px;height:24px;transform:translate(-60%,-58%);transition:left .6s ease}
-.onway .bar.plane svg{display:block;width:100%;height:100%}
+/* A little plane (a flight) or train (on my way) riding the bar to where they've got to. */
+.onway .bar.plane,.onway .bar.rider{position:relative;overflow:visible}
+.onway .bar.plane span,.onway .bar.rider span{position:absolute;top:50%;width:30px;height:30px;transform:translate(-62%,-56%);transition:left .6s ease}
+.onway .bar.rider span{width:36px;height:36px;transform:translate(-66%,-64%)}
+.onway .bar.plane svg,.onway .bar.rider svg{display:block;width:100%;height:100%}
 .onway .sub.fly{display:grid;gap:3px}
 .onway .sub.fly p{margin:0}
 .onway .sub.fly b{font-weight:600;color:var(--ink)}

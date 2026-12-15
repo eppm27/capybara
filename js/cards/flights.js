@@ -165,7 +165,7 @@ const flyCard = (name, f, mine) => {
       </div>` : '';
   return `<article class="card brief onway flying">
       <button type="button" class="strip" data-fly-card="${esc(flightKey(f))}" aria-expanded="${open}">
-        <i class="dot" style="background:${colour}"></i><span class="title">${mine ? 'You' : esc(name)}</span>
+        ${capyFace(name)}<span class="title">${mine ? 'You' : esc(name)}</span>
         <span class="line" style="background:${colour};color:${ink}">${esc(f.number)}</span>
         <span class="detail">→ ${place(f.to)}</span><span class="side">${right}</span>
       </button>
