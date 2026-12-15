@@ -3,6 +3,8 @@
 // stands in December), with things floating on the water or in the air round it, and then it all goes
 // away by itself. Only one festival at a time has the island (the first in FESTIVALS that's on); the
 // floating things and the ones in the air come with every festival that's on.
+// - Days together: the 100th, 200th, 365th, then every 500th, a jar of paper stars (tap it
+//   and they burst out), the sign in gold and paper stars on the water.
 // - Our own days: the day we matched (a little phone, first hellos on the water), our first date (a
 //   café table for two) and 520 (5, 2 and 0 heart balloons). Tap them for a note.
 // - Lunar New Year, its eve to the fifteenth day: a mandarin tree hung with red packets and lanterns
@@ -1021,6 +1023,86 @@ const drawFloatingTangyuan = (t) => {
 };
 
 // ---- Our own days ----
+// Days together: on the 100th, 200th and 365th day, and every 500th (500, 1000, 1500...), a jar of paper stars stands on the island, the sign
+// turns gold, and paper stars float on the water. Tap the jar and the stars burst out of it.
+// The days count from the 17th of October 2026, as the sign does.
+const milestoneDay = (n) => n === 100 || n === 200 || n === 365 || (n > 0 && n % 500 === 0);
+let milestoneNow = 0;
+const milestoneOn = (y, m, d) => {
+  let n = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(TOGETHER_DAY.y, TOGETHER_DAY.m, TOGETHER_DAY.d)) / 864e5);
+  // A preview (?day=01-25) of a day before they met this year means next year's.
+  if (dayAsked && n <= 0) n = Math.round((Date.UTC(y + 1, m - 1, d) - Date.UTC(TOGETHER_DAY.y, TOGETHER_DAY.m, TOGETHER_DAY.d)) / 864e5);
+  milestoneNow = milestoneDay(n) ? n : 0;
+  return milestoneNow > 0;
+};
+const STAR_COLOURS = ['#ffd36e', '#ffb3c9', '#c9b2f5', '#9fd8cb', '#ffc6a8', '#b8e3ff'];
+// A little puffy paper star.
+const paperStar = (x, y, r, colour, rot = 0) => {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+  ctx.fillStyle = colour; starPath(0, 0, r); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.45)'; starPath(-r * 0.12, -r * 0.12, r * 0.45); ctx.fill();
+  ctx.restore();
+};
+let starJarAt = -9, jarStars = [];
+const drawStarJar = (t) => {
+  const k = t - starJarAt, hop = k >= 0 && k < 0.45 ? Math.sin((k / 0.45) * Math.PI) * 6 : 0;
+  ctx.save(); ctx.translate(0, -hop);
+  ctx.fillStyle = 'rgba(60,40,60,.16)'; ellipse(ctx, 2, 1, 22, 6); ctx.fill();
+  // The glass, full of stars.
+  ctx.fillStyle = 'rgba(230,245,255,.55)'; rrect(ctx, -19, -52, 38, 52, 10); ctx.fill();
+  ctx.save(); rrect(ctx, -17, -44, 34, 43, 8); ctx.clip();
+  for (let i = 0; i < 26; i++) {
+    const x = -13 + ((i * 7.3) % 27), y = -4 - Math.floor(i / 4.3) * 6.4 + ((i * 3) % 3);
+    paperStar(x, y, 4.2, STAR_COLOURS[i % STAR_COLOURS.length], i * 0.7);
+  }
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1.6; rrect(ctx, -19, -52, 38, 52, 10); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.55)'; rrect(ctx, -14, -46, 4, 30, 2); ctx.fill();
+  // The lid, a ribbon, and a tag with the number.
+  ctx.fillStyle = '#f7a8c4'; rrect(ctx, -15, -59, 30, 8, 3); ctx.fill();
+  ctx.fillStyle = '#f28bb0'; ellipse(ctx, -5, -55, 4.5, 2.8, 0.5); ctx.fill(); ellipse(ctx, 5, -55, 4.5, 2.8, -0.5); ctx.fill();
+  ctx.save(); ctx.translate(14, -40); ctx.rotate(0.2);
+  ctx.fillStyle = '#fff8e1'; rrect(ctx, -2, -7, 24, 14, 3); ctx.fill();
+  ctx.strokeStyle = '#e8c36a'; ctx.lineWidth = 1; rrect(ctx, -2, -7, 24, 14, 3); ctx.stroke();
+  ctx.fillStyle = '#b07a1a'; ctx.font = '700 9px Fredoka, Figtree, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(String(milestoneNow), 10, 0.5);
+  ctx.restore();
+  ctx.restore();
+};
+const tapMilestone = (t) => {
+  if (t - starJarAt < 1.2) return;
+  starJarAt = t;
+  for (let i = 0; i < 18; i++) {
+    const a = -Math.PI / 2 + rand(-1.1, 1.1), v = rand(90, 170);
+    jarStars.push({ x: ISLAND.x, y: ISLAND.y - 56, vx: Math.cos(a) * v, vy: Math.sin(a) * v, rot: rand(0, TAU), vr: rand(-4, 4), age: 0, c: STAR_COLOURS[i % STAR_COLOURS.length] });
+  }
+  for (const c of capys) c.happy = 1;
+  if (navigator.vibrate) navigator.vibrate([12, 40, 12]);
+  if (reduce) draw(t);
+};
+const updateMilestone = (t, dt) => {
+  for (const s of jarStars) { s.age += dt; s.vy += 120 * dt; s.vx *= 1 - dt * 0.8; s.x += s.vx * dt; s.y += s.vy * dt; s.rot += s.vr * dt; }
+  if (jarStars.some((s) => s.age > 2)) jarStars = jarStars.filter((s) => s.age <= 2);
+};
+const drawMilestoneTop = (t) => {
+  for (const s of jarStars) { ctx.globalAlpha = Math.min(1, (2 - s.age) / 0.5); paperStar(s.x, s.y, 6, s.c, s.rot); }
+  ctx.globalAlpha = 1;
+  const k = t - starJarAt;
+  if (k >= 0 && k <= 3.2) festTag(`${milestoneNow.toLocaleString('en-AU')} days together`, ISLAND.x, ISLAND.y - 112 - k * 4, Math.min(1, k / 0.2) * Math.min(1, (3.2 - k) / 0.5), '#fff8e1', '#ffd36e', '#8a5a12');
+};
+const PAPER_STARS = driftSpots([[330, 420], [620, 210], [540, 480], [700, 370], [430, 250], [260, 330]]);
+const drawFloatingStars = (t) => {
+  PAPER_STARS.forEach((f, i) => {
+    const { x, y } = driftAt(f, t, 0.8);
+    ctx.save(); ctx.translate(x, y);
+    waterline(0, 11, 8, t, f.p);
+    paperStar(0, 0, 8, STAR_COLOURS[i % STAR_COLOURS.length], t * 0.06 + f.p);
+    ctx.restore();
+  });
+};
+// The sign, in gold for the day.
+const signGold = () => festivalsOn.some((f) => f.key === 'milestone');
+
 // The day we matched (5 October), our first date (11 October, the year we got together), and 520
 // (20 May: wǔ èr líng sounds like "I love you"). Tap what's on the island for a little note.
 const MATCHED = { y: 2026, m: 10, d: 5 }, FIRST_DATE = { y: 2026, m: 10, d: 11 };
@@ -1151,6 +1233,7 @@ const drawBalloons520 = (t) => {
 // the water, `top` over everything, `glow` with the night's lights; `update` moves things along;
 // `head` and `neck` are worn by a capybara with nothing there; `petals` falls all day.
 const FESTIVALS = [
+  { key: 'milestone', on: milestoneOn, island: drawStarJar, tall: true, tap: tapMilestone, float: drawFloatingStars, top: drawMilestoneTop, update: updateMilestone },
   { key: 'matched', on: (y, m, d) => m === MATCHED.m && d === MATCHED.d, island: drawMatchPhone, tall: true, tap: tapOurDay, float: drawHellos, top: drawOurDayTag },
   { key: 'firstdate', on: (y, m, d) => m === FIRST_DATE.m && d === FIRST_DATE.d, island: drawDateTable, tall: true, tap: tapOurDay, float: drawDatePetals, top: drawOurDayTag, glow: drawDateGlow },
   { key: '520', on: (y, m, d) => m === 5 && d === 20, island: drawBalloons520, tall: true, tap: tapOurDay, float: drawFloatingHearts, top: drawOurDayTag },

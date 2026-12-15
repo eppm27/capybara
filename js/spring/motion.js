@@ -396,16 +396,17 @@ const drawSign = () => {
   const { days } = timeTogether();
   ctx.save();
   ctx.translate(SIGN.x, SIGN.y); ctx.rotate(0.1);
-  // A pink painted board with a heart at the top.
+  // A pink painted board with a heart at the top (gold on the 100th day, the 200th and so on).
+  const gold = signGold();
   ctx.drawImage(shadowSprite, -38, -38, 88, 90);
-  ctx.fillStyle = '#ffd0de'; rrect(ctx, -33, -36, 66, 72, 15); ctx.fill();
-  ctx.strokeStyle = 'rgba(200,110,140,.25)'; ctx.lineWidth = 2; rrect(ctx, -33, -36, 66, 72, 15); ctx.stroke();
-  ctx.fillStyle = '#fff6f8'; rrect(ctx, -27, -30, 54, 60, 11); ctx.fill();
-  ctx.fillStyle = '#f28cb1'; heartPath(ctx, 0, -18, 6); ctx.fill();
+  ctx.fillStyle = gold ? '#ffd978' : '#ffd0de'; rrect(ctx, -33, -36, 66, 72, 15); ctx.fill();
+  ctx.strokeStyle = gold ? 'rgba(190,140,40,.35)' : 'rgba(200,110,140,.25)'; ctx.lineWidth = 2; rrect(ctx, -33, -36, 66, 72, 15); ctx.stroke();
+  ctx.fillStyle = gold ? '#fffaea' : '#fff6f8'; rrect(ctx, -27, -30, 54, 60, 11); ctx.fill();
+  ctx.fillStyle = gold ? '#f2b93f' : '#f28cb1'; heartPath(ctx, 0, -18, 6); ctx.fill();
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.font = '600 28px Fredoka, Figtree, sans-serif';
   const fit = Math.min(1, 46 / ctx.measureText(String(days)).width);
-  ctx.fillStyle = '#b8466a';
+  ctx.fillStyle = gold ? '#a36a0c' : '#b8466a';
   ctx.save(); ctx.translate(0, 3); ctx.scale(fit, fit); ctx.fillText(String(days), 0, 0); ctx.restore();
   ctx.font = '600 11px Fredoka, Figtree, sans-serif';
   ctx.fillStyle = '#987d8b';
