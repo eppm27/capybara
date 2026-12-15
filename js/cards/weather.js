@@ -86,23 +86,29 @@ const hintsFor = (d, today, hourNow) => {
   // Only the one that matters most: rain, then sun, then heat, wind and cold.
   return out.slice(0, 1);
 };
-// The tips' little pictures, all in one style: a soft white shape outlined in the tip's own ink.
-const TIP_LINE = 'stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"';
+// The tips' little pictures, drawn like the cards' other little pictures: flat shapes, no outlines.
+// A cloud is the same shape twice: a lilac underside, and a white top lifted a little.
 const TIP_CLOUD = 'M5.6 14.2a3.4 3.4 0 0 1 .2-6.8 4.4 4.4 0 0 1 8.5.9 3 3 0 0 1 .2 5.9z';
+const TIP_PUFF = (d, belly) => `<path d="${d}" fill="${belly}"/><path d="${d}" transform="translate(0 -1.2)" fill="#fff"/>`;
 const TIP_ICONS = {
-  // A pink sunscreen bottle: a deeper pink cap, a cream label with a little sun on it. Flat, like
-  // the cards' other little pictures.
+  // A pink sunscreen bottle: a deeper pink cap, a cream label with a little sun on it.
   sun: '<rect x="7.2" y="1.4" width="5.6" height="4.4" rx="1.3" fill="#d97ea2"/><rect x="4.6" y="5" width="10.8" height="13.6" rx="3.4" fill="#f6b3cb"/><rect x="6.4" y="8.6" width="7.2" height="6.8" rx="1.8" fill="#fff6f1"/><circle cx="10" cy="12" r="1.9" fill="#ffc94d"/>',
-  // An umbrella with a scalloped edge and a hooked handle.
-  rain: `<path d="M10 11v5.2a1.7 1.7 0 0 1-3.4 0" fill="none" ${TIP_LINE}/><path d="M2.4 11a7.6 7.6 0 0 1 15.2 0q-1.9-1.4-3.8 0-1.9-1.4-3.8 0-1.9-1.4-3.8 0-1.9-1.4-3.8 0z" fill="#fff" ${TIP_LINE}/>`,
-  // A cloud with a lightning bolt.
-  storm: `<path d="M10.6 13.4 8 17.2h2.4l-1.2 2.6 3.6-4.4h-2.4l1.4-2z" fill="#ffd36e" ${TIP_LINE}/><path d="${TIP_CLOUD}" fill="#fff" ${TIP_LINE}/>`,
-  // A water drop.
-  hot: `<path d="M10 2.2c3.6 4.4 5.6 7.2 5.6 10a5.6 5.6 0 0 1-11.2 0c0-2.8 2-5.6 5.6-10z" fill="#fff" ${TIP_LINE}/><path d="M7.4 12.4a2.6 2.6 0 0 0 2 2.6" fill="none" ${TIP_LINE}/>`,
-  // A cloud puffing out a gust.
-  wind: `<path d="M14.6 7.4h3M15.4 10.6h3.2M14.6 13.8h2.4" fill="none" ${TIP_LINE}/><path d="M3.6 14.2a3.2 3.2 0 0 1 .1-6.4 4.2 4.2 0 0 1 8.2.6 2.9 2.9 0 0 1 .2 5.8z" fill="#fff" ${TIP_LINE}/>`,
-  // A mitten with a fluffy cuff.
-  cold: `<path d="M7.2 15.6v-3.2c-2 .4-3.9-.6-4-2.2-.1-1.5 1.6-2.4 4-1.3V7.6a3.8 3.8 0 0 1 7.6 0v8z" fill="#fff" ${TIP_LINE}/><rect x="6.2" y="15.2" width="9.6" height="3.4" rx="1.7" fill="currentColor"/>`,
+  // A pink umbrella with a scalloped edge, a lighter middle panel and a hooked handle.
+  rain: '<path d="M10 10.6v5.6a1.8 1.8 0 0 1-3.6 0" fill="none" stroke="#d97ea2" stroke-width="1.6" stroke-linecap="round"/>'
+    + '<path d="M2.2 11a7.8 7.8 0 0 1 15.6 0q-1.95-1.5-3.9 0-1.95-1.5-3.9 0-1.95-1.5-3.9 0-1.95-1.5-3.9 0z" fill="#f6b3cb"/>'
+    + '<path d="M10 3.2c-1.9 1.9-2.6 4.6-2.1 7.8q1.05-1.1 2.1-.6 1.05-.5 2.1.6c.5-3.2-.2-5.9-2.1-7.8z" fill="#f9c9da"/>'
+    + '<circle cx="10" cy="2.6" r="1.1" fill="#d97ea2"/>',
+  // A white cloud with a yellow lightning bolt.
+  storm: `<path d="M10.8 12.6 8 17h2.6l-1.2 2.8 3.9-4.8h-2.6l1.5-2.4z" fill="#ffc94d"/>${TIP_PUFF(TIP_CLOUD, '#c9b7f7')}`,
+  // A blue water drop with a little shine.
+  hot: '<path d="M10 2.2c3.6 4.4 5.6 7.2 5.6 10a5.6 5.6 0 0 1-11.2 0c0-2.8 2-5.6 5.6-10z" fill="#8cc4ee"/><path d="M7.2 12.2a2.8 2.8 0 0 0 2.2 2.9" fill="none" stroke="#e3f2fc" stroke-width="1.6" stroke-linecap="round"/>',
+  // A white cloud puffing out a lilac gust.
+  wind: '<path d="M14.6 7h3M15.4 10.4h3.2M14.6 13.8h2.4" fill="none" stroke="#b9a3f5" stroke-width="1.6" stroke-linecap="round"/>'
+    + TIP_PUFF('M3.6 14.6a3.2 3.2 0 0 1 .1-6.4 4.2 4.2 0 0 1 8.2.6 2.9 2.9 0 0 1 .2 5.8z', '#c9b7f7'),
+  // A pink mitten with a little heart and a fluffy cream cuff.
+  cold: '<path d="M7.2 15.6v-3.2c-2 .4-3.9-.6-4-2.2-.1-1.5 1.6-2.4 4-1.3V7.6a3.8 3.8 0 0 1 7.6 0v8z" fill="#f6b3cb"/>'
+    + '<path d="M11 11.6c-.7-.9-2.1-.4-1.9.6.2.8 1.9 1.8 1.9 1.8s1.7-1 1.9-1.8c.2-1-1.2-1.5-1.9-.6z" fill="#ff8fb1"/>'
+    + '<rect x="6.2" y="15" width="9.6" height="3.8" rx="1.9" fill="#fff6f1"/><g fill="#f6b3cb"><circle cx="8.6" cy="16.9" r=".6"/><circle cx="11" cy="16.9" r=".6"/><circle cx="13.4" cy="16.9" r=".6"/></g>',
 };
 // What your capybara puts on for each tip, when you tap it.
 const TIP_WEAR = { rain: { Jonny: 'umbrella', Ellis: 'umbrella' }, storm: { Jonny: 'umbrella', Ellis: 'umbrella' }, sun: { Jonny: 'sunglasses', Ellis: 'hearts' },
