@@ -81,7 +81,7 @@
 .trips .fold{display:grid;grid-template-columns:auto 1fr auto;align-items:center;column-gap:10px;row-gap:3px;width:100%;min-height:0;padding:0;background:none;color:var(--ink);text-align:left;box-shadow:none;border-radius:10px}
 .trips .route{grid-column:2;font:600 15px/1.2 Fredoka,Figtree,sans-serif}
 /* The little train (or bus) beside the route, hopping when the next one leaves in three minutes. */
-.trips .ride{grid-column:1;grid-row:1 / span 2;width:26px;height:30px;margin:-2px -2px -2px -3px}
+.trips .ride{grid-column:1;grid-row:1 / span 2;width:22px;height:25px;margin:-2px -3px -2px -4px}
 .trips .ride svg{display:block;width:100%;height:100%;transform-origin:50% 95%;animation:mini-wiggle 5s ease-in-out infinite}
 .trips .ride.due svg{animation:ride-hop 1.6s ease-in-out infinite}
 @keyframes ride-hop{0%,55%,100%{transform:none}65%{transform:translateY(-3px) scale(1.04,.97)}75%{transform:translateY(0) scale(1.05,.94)}85%{transform:translateY(-1.5px)}}

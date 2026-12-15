@@ -9,19 +9,29 @@ const SKY_KINDS = [
   [[71, 73, 75, 77, 85, 86], 'snow', 'Snow'], [[95, 96, 99], 'storm', 'Storms'],
 ];
 const skyOf = (code) => { const k = SKY_KINDS.find(([codes]) => codes.includes(code)); return k ? { icon: k[1], word: k[2] } : { icon: 'cloud', word: 'Cloudy' }; };
-// Small pastel pictures for each kind of weather.
-const CLOUD = (fill, y = 0) => `<path d="M10 ${26 + y}a7 7 0 0 1 1-13.9A9 9 0 0 1 28.5 10a7.5 7.5 0 1 1 2 15.9H10z" transform="translate(-1 ${y ? 0 : 1})" fill="${fill}" stroke="rgba(120,100,140,.4)" stroke-width="1.3"/>`;
+// Small pastel pictures for each kind of weather, drawn like the cards' other little pictures: flat
+// shapes, no outlines. A cloud is pale on top with a soft lilac underside (the same cloud twice, the
+// top one lifted a little); the sun is yellow dots round a yellow middle; the moon a flat crescent.
+const CLOUD_PATH = 'M10 26a7 7 0 0 1 1-13.9A9 9 0 0 1 28.5 10a7.5 7.5 0 1 1 2 15.9H10z';
+const CLOUD = (top, belly, y = 0, fit = '') => `<g transform="translate(-1 ${y + 1})${fit}"><path d="${CLOUD_PATH}" fill="${belly}"/>`
+  + `<path d="${CLOUD_PATH}" transform="translate(0 -2.2)" fill="${top}"/></g>`;
 const SUN = (cx, cy, r) => `<g fill="#ffd36e">${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const a = (i * Math.PI) / 4; return `<circle cx="${(cx + Math.cos(a) * (r + 4.5)).toFixed(1)}" cy="${(cy + Math.sin(a) * (r + 4.5)).toFixed(1)}" r="1.8"/>`; }).join('')}<circle cx="${cx}" cy="${cy}" r="${r}" fill="#ffc94d"/></g>`;
-const MOON = (cx, cy, r) => `<path d="M${cx + r * 0.35} ${cy - r}a${r} ${r} 0 1 0 ${r * 0.65} ${r * 1.6}a${r * 0.8} ${r * 0.8} 0 0 1 -${r * 0.65} -${r * 1.6}z" fill="#ffe7a3" stroke="rgba(200,160,80,.35)" stroke-width="1"/>`;
-const skyIcon = (code, night = false) => {
+const MOON = (cx, cy, r) => `<path d="M${cx + r * 0.35} ${cy - r}a${r} ${r} 0 1 0 ${r * 0.65} ${r * 1.6}a${r * 0.8} ${r * 0.8} 0 0 1 -${r * 0.65} -${r * 1.6}z" fill="#ffdf8a"/>`;
+// A clear night: the moon and two little stars.
+const NIGHT_STARS = '<g fill="#ffe7a3"><path d="M31 9.5l.9 2 2 .9-2 .9-.9 2-.9-2-2-.9 2-.9z"/><circle cx="29" cy="27" r="1.3"/></g>';
+// Partly cloudy: a smaller cloud low on the right, so the sun (or moon) shows above it.
+const SMALL_CLOUD = ' translate(5 6.5) scale(.86)';
+// On the lilac day chips a cloud's top is white, so it stands out from the chip.
+const skyIcon = (code, night = false, chip = false) => {
   const kind = skyOf(code).icon;
-  const inner = kind === 'sun' ? (night ? MOON(20, 20, 10) : SUN(20, 20, 8))
-    : kind === 'part' ? (night ? MOON(15, 14, 7.5) : SUN(14, 14, 6.5)) + CLOUD('#fffaff')
-    : kind === 'cloud' ? CLOUD('#f1eef6')
-    : kind === 'fog' ? CLOUD('#f1eef6', -3) + '<path d="M8 30h22M12 35h18" stroke="#c9c2d6" stroke-width="2.4" stroke-linecap="round"/>'
-    : kind === 'rain' ? CLOUD('#eef1f8', -4) + '<path d="M13 29l-2 5M20 29l-2 5M27 29l-2 5" stroke="#8cc4ee" stroke-width="2.4" stroke-linecap="round"/>'
-    : kind === 'snow' ? CLOUD('#f4f6fb', -4) + '<g fill="#b9d8f2"><circle cx="13" cy="32" r="2"/><circle cx="20" cy="35" r="2"/><circle cx="27" cy="32" r="2"/></g>'
-    : CLOUD('#d9d3e3', -4) + '<path d="M21 26l-4 6h4l-2 6 6-8h-4l2-4z" fill="#ffd36e"/>';
+  const top = (c) => (chip ? '#ffffff' : c);
+  const inner = kind === 'sun' ? (night ? MOON(18, 20, 10) + NIGHT_STARS : SUN(20, 20, 8))
+    : kind === 'part' ? (night ? MOON(14, 13, 8) : SUN(13.5, 13.5, 7)) + CLOUD(top('#f3eefc'), '#dcd1f3', 0, SMALL_CLOUD)
+    : kind === 'cloud' ? CLOUD(top('#efe9fa'), '#d6caf1')
+    : kind === 'fog' ? CLOUD(top('#efe9fa'), '#d6caf1', -1.5) + '<path d="M8 32h22M12 36.5h18" stroke="#dcd1f3" stroke-width="2.4" stroke-linecap="round"/>'
+    : kind === 'rain' ? CLOUD(top('#ece8fa'), '#d2caef', -2) + '<path d="M13 31l-2 5M20 31l-2 5M27 31l-2 5" stroke="#8cc4ee" stroke-width="2.4" stroke-linecap="round"/>'
+    : kind === 'snow' ? CLOUD(top('#f1eefb'), '#d9d3f2', -2) + '<g fill="#b9d8f2"><circle cx="13" cy="32.5" r="2"/><circle cx="20" cy="35.5" r="2"/><circle cx="27" cy="32.5" r="2"/></g>'
+    : CLOUD('#ddd3f0', '#c2b5e2', -2) + '<path d="M21 27l-4 6h4l-2 5.5 6-8h-4l2-3.5z" fill="#ffd36e"/>';
   return `<svg viewBox="0 0 40 40" aria-hidden="true">${inner}</svg>`;
 };
 const deg = (v) => (Number.isFinite(v) ? `${Math.round(v)}°` : '');
@@ -210,7 +220,7 @@ const dayRow = (w, tomorrow) => {
   (w.weekend || []).filter((d) => d.date > dayAhead(w, 1) && d.date <= dayAhead(w, 6)).slice(0, 2)
     .forEach((d) => days.push({ label: d.wd === 6 ? 'Sat' : 'Sun', ...d }));
   if (!days.length) return '';
-  return `<ul class="days">${days.map((d) => `<li><span>${d.label}</span>${skyIcon(d.code)}<b>${deg(d.max)}</b>${Number.isFinite(d.min) ? `<small>${deg(d.min)}</small>` : ''}</li>`).join('')}</ul>`;
+  return `<ul class="days">${days.map((d) => `<li><span>${d.label}</span>${skyIcon(d.code, false, true)}<b>${deg(d.max)}</b>${Number.isFinite(d.min) ? `<small>${deg(d.min)}</small>` : ''}</li>`).join('')}</ul>`;
 };
 // When the sun sets (if it's still to come), and tomorrow's tip when it's something new.
 const sunLine = (w, tomorrowTag) => {
