@@ -451,3 +451,22 @@ dialog:focus{outline:none}
 @keyframes tile-in{from{opacity:0;transform:translateY(8px) scale(.92)}}
 @media (prefers-reduced-motion:reduce){#year[open] .tiles li{animation:none}}
 #keeps .wish .icon{flex:none;width:22px;text-align:center;font-size:18px}
+/* Sending flowers off: a squash, a hop, and up and away, with petals and hearts trailing after. */
+#bloom .stage.sending .art{pointer-events:none;animation:bloom-away 1.15s cubic-bezier(.45,0,.3,1) forwards}
+@keyframes bloom-away{
+  0%{transform:none}
+  16%{transform:translateY(8px) scale(1.05,.92)}
+  34%{transform:translateY(-18px) rotate(-3deg) scale(.98,1.03)}
+  46%{transform:translateY(-10px) rotate(-2deg)}
+  100%{transform:translate(46px,-300px) rotate(12deg) scale(.42);opacity:0}}
+#bloom .stage.sending .chip{background:var(--pink);color:var(--pink-ink);animation:sent-chip .35s cubic-bezier(.2,1.4,.4,1)}
+#bloom .stage .chip .heart{display:inline-block;width:11px;height:11px;background:currentColor;-webkit-mask:var(--heart);mask:var(--heart)}
+@keyframes sent-chip{from{transform:scale(.8)}}
+#bloom .stage .trail{position:absolute;inset:0;z-index:1;pointer-events:none}
+#bloom .stage .trail i{position:absolute;bottom:34px;width:11px;height:14px;border-radius:60% 60% 60% 0;opacity:0;animation:trail-up .95s ease-out forwards}
+#bloom .stage .trail i.h{width:14px;height:14px;border-radius:0;-webkit-mask:var(--heart);mask:var(--heart)}
+@keyframes trail-up{
+  0%{opacity:0;transform:translate(0,0) rotate(var(--rot)) scale(.6)}
+  20%{opacity:1}
+  100%{opacity:0;transform:translate(var(--dx),-170px) rotate(calc(var(--rot) + 140deg)) scale(1)}}
+@media (prefers-reduced-motion:reduce){#bloom .stage.sending .art,#bloom .stage .trail i{animation:none}}

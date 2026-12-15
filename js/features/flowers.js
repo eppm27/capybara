@@ -203,6 +203,8 @@ bloomTrack.parentElement.addEventListener('scroll', (e) => { bloomMore.classList
 // Done on the tag just puts the keyboard away.
 bloomTag.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); bloomTag.blur(); } });
 let bloom = { stems: [], paper: 'blush', ribbon: 'pink', popLast: false, meadow: null, bee: true };
+// While a bouquet's flying off (it can't be sent twice, or the box opened again mid-flight).
+let sendingOff = false;
 // What's been picked and sent today is gone from the meadow until midnight.
 // What's been picked from today's meadow and sent: by this phone (kept here, for before the server's
 // heard) and by either of you (from the server). Each spot's name starts with its day.
@@ -270,6 +272,7 @@ const renderSwatches = () => {
     `<button type="button" data-ribbon="${key}" aria-label="${name} ribbon" aria-pressed="${key === bloom.ribbon}"><span style="background:${colour}"></span></button>`).join('');
 };
 const openBloom = () => {
+  if (sendingOff) return;
   if (!paired()) { openPair(); return; }
   if (bloomDialog.open) return;
   // The meadow goes by the day at home, so it's the same field on both phones.
@@ -354,12 +357,39 @@ const sendBouquet = (payload, other, before) => api('bouquet', payload).then((r)
   flowerBouquets[other] = before;
   sayFlowers('Didn\u2019t send. Try again', 6000);
 });
+// Sending off: the bouquet gives a little squash, hops, and floats up and away with petals and hearts
+// trailing after it, then the box closes and it lands in their jar on the card.
+const SEND_OFF_MS = 1150;
+const sendOff = (other) => {
+  const stage = bloomArt.closest('.stage');
+  bloomChip.innerHTML = `Off to ${other} <span class="heart" aria-hidden="true"></span>`;
+  stage.classList.add('sending');
+  const bits = Array.from({ length: 9 }, (_, i) => {
+    const heart = i % 3 === 0, x = 30 + Math.random() * 40, drift = (Math.random() - 0.5) * 60;
+    return `<i class="${heart ? 'h' : 'p'}" style="left:${x.toFixed(1)}%;--dx:${drift.toFixed(0)}px;--rot:${Math.round(Math.random() * 360)}deg;`
+      + `animation-delay:${(0.25 + i * 0.07).toFixed(2)}s;background:${heart ? '#f28bb0' : ['#ffc2d3', '#fff3c4', '#e6dafd', '#d6f2e4'][i % 4]}"></i>`;
+  }).join('');
+  stage.insertAdjacentHTML('beforeend', `<span class="trail" aria-hidden="true">${bits}</span>`);
+};
+bloomDialog.addEventListener('close', () => {
+  const stage = bloomArt.closest('.stage');
+  stage.classList.remove('sending');
+  stage.querySelector('.trail')?.remove();
+});
 bloomSend.addEventListener('click', () => {
-  if (!bloom.stems.length) return;
+  if (!bloom.stems.length || sendingOff) return;
   const other = me === 'Jonny' ? 'Ellis' : 'Jonny';
   const payload = { id: noteId(), stems: bloom.stems.map((s) => (s.b ? { k: s.k, b: 1 } : { k: s.k })), paper: bloom.paper, ribbon: bloom.ribbon,
     tag: bloomTag.value.trim().slice(0, 60) || null, at: Date.now(), spots: bloom.stems.map((s) => s.spot) };
   keepPicked([...pickedHere(), ...payload.spots]);
+  if (navigator.vibrate) navigator.vibrate(10);
+  if (reduce) { sentOff(payload, other); return; }
+  sendingOff = true;
+  bloomSend.disabled = true;
+  sendOff(other);
+  setTimeout(() => { sendingOff = false; sentOff(payload, other); }, SEND_OFF_MS);
+});
+const sentOff = (payload, other) => {
   bloom.stems = [];
   bloomTag.value = '';
   bloomDialog.close();
@@ -372,7 +402,7 @@ bloomSend.addEventListener('click', () => {
   flowerCard.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
   if (navigator.vibrate) navigator.vibrate(15);
   sendBouquet(payload, other, before);
-});
+};
 
 // ---------- The flowers card, under the spring ----------
 // A line to pick some for the other one; under it, while there are flowers in a jar, the jars

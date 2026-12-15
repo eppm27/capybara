@@ -391,8 +391,8 @@ const capyHead = (c, t) => {
   const breath = activity === 'nap' ? Math.sin(t * 1.4 + c.phase) * 0.025 * (c.rest || 0) : 0;
   ctx.scale((1 + boing) * (1 + lift * 0.05 + breath), (1 - boing) * (1 + lift * 0.05 + breath));
   const worn = outfitOf(c.name), fur = furOf(c);
-  // At Songkran a bare neck wears a garland of flowers.
-  wornAtNeck(worn.neck || (feast === 'songkran' ? 'lei' : null), c.tag);
+  // At some festivals a bare neck wears something too (a garland of flowers at Songkran).
+  wornAtNeck(worn.neck || festivalNeck(), c.tag);
   for (const s of [-1, 1]) {
     ctx.fillStyle = fur.ear; ellipse(ctx, -12, s * 20, 6.5, 4.8); ctx.fill();
     ctx.fillStyle = '#f2a7b6'; ellipse(ctx, -12, s * 20, 3.4, 2.5); ctx.fill();
@@ -463,7 +463,7 @@ const capyHead = (c, t) => {
   // Up in the air: flying goggles, whatever else is on.
   const face = airborne(c.name) ? 'goggles' : worn.face;
   if (face) wornOnFace(face, c.tag);
-  const wear = activity === 'gym' && c.snug ? null : party ? 'party' : worn.head || (festive ? 'santa' : null);
+  const wear = activity === 'gym' && c.snug ? null : party ? 'party' : worn.head || (festive ? 'santa' : festivalHat());
   if (wear) {
     // Which way is up the screen, in the head's own frame, for the tall hats to lean.
     hatUp = { x: -Math.sin(c.a), y: -Math.cos(c.a) };

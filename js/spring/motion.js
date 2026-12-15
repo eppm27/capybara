@@ -21,8 +21,8 @@ const floaters = (t) => {
   if (party || presentHere()) { const c = cakeSpot(t); list.push({ x: c.x, y: c.y - 8, r: 44 }); }
   // The tree stands tall off its island, so its top keeps some room too.
   if (festive) list.push({ x: TREE.x, y: TREE.y - 6, r: 50 }, { x: TREE.x, y: TREE.y - 62, r: 38 });
-  // A festival's island (the same spot): the mandarin tree stands tall, the water bowl doesn't.
-  if (feast) list.push({ x: ISLAND.x, y: ISLAND.y - 6, r: 50 }, ...(feast === 'lunar' ? [{ x: ISLAND.x, y: ISLAND.y - 62, r: 42 }] : []));
+  // A festival's island (the same spot), and higher up when what's on it stands tall.
+  list.push(...festivalRoom());
   // New Year's lantern, and the scroll on the cake's pad.
   if (lanternHere()) list.push({ x: LANTERN.x, y: LANTERN.y - 20, r: 48 });
   if (yearScrollHere()) { const c = cakeSpot(t); list.push({ x: c.x, y: c.y - 6, r: 42 }); }
@@ -232,7 +232,9 @@ const update = (t, dt) => {
   // In the wind, petals (or the season's leaves or snow) blow sideways across the spring, even in summer.
   // On Christmas Day, once the present's open, it snows.
   const windy = sky.wind > 0 && !weather.kind, snowing = weather.kind === 'snow' || xmasSnow();
-  const fallKind = snowing ? 'snow' : season.falling || (windy ? 'petal' : null);
+  // In cherry blossom time, pink petals fall all day.
+  const petals = festivalPetals();
+  const fallKind = snowing ? 'snow' : petals ? 'petal' : season.falling || (windy ? 'petal' : null);
   // Only one frame's worth at a time, so a slow or paused phone doesn't pile them up.
   if (nextFall < t - dt) nextFall = t - dt;
   while (fallKind && t > nextFall && !reduce) {
@@ -240,9 +242,9 @@ const update = (t, dt) => {
     falling.push({
       kind: fallKind, x: windy ? rand(0, VW * 0.6) : rand(60, VW - 60), y: rand(40, 520), vx: rand(-14, 8) + (windy ? rand(50, 80) * sky.wind : 0), vy: snow ? rand(6, 16) : rand(4, 12),
       age: 0, life: snow ? rand(2.5, 4.5) : rand(3, 4.5), size: snow ? (real ? rand(2.6, 4.6) : rand(1.6, 3.2)) : rand(6, 9),
-      rot: rand(0, TAU), vr: rand(-1.4, 1.4), colour: season.colours[Math.floor(rand(0, season.colours.length))],
+      rot: rand(0, TAU), vr: rand(-1.4, 1.4), colour: (!snow && petals ? petals : season.colours)[Math.floor(rand(0, (!snow && petals ? petals : season.colours).length))],
     });
-    nextFall += (real ? 0.06 / (weather.kind === 'snow' ? weather.strength : 0.5) : windy && fallKind !== 'snow' ? Math.min(season.every || 0.6, 0.6) : season.every) * rand(0.6, 1.4);
+    nextFall += (real ? 0.06 / (weather.kind === 'snow' ? weather.strength : 0.5) : petals ? 0.4 : windy && fallKind !== 'snow' ? Math.min(season.every || 0.6, 0.6) : season.every) * rand(0.6, 1.4);
   }
   for (const f of falling) {
     f.age += dt;
@@ -273,7 +275,7 @@ const update = (t, dt) => {
   updateWeather(t, dt);
   updateParty(t, dt);
   updateNewYear(t, dt);
-  updateFestivals(t);
+  updateFestivals(t, dt);
   hearts = hearts.filter((h) => h.age < 1.8);
   for (const z of zs) { z.age += dt; z.y -= dt * 40; z.x += (z.side * 22 + Math.sin(z.age * 3) * 10) * dt; }
   zs = zs.filter((z) => z.age < 2.4);

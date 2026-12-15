@@ -43,7 +43,8 @@ const tripKey = () => `${trip.from}:${trip.to}`;
 let allTrips = (() => { try { return JSON.parse(saved.get('trips.all') || 'null'); } catch { return null; } })();
 let tripsWhy = '', tripsAsked = 0, tripsAskedFor = '', tripsBusy = false;
 // Folded to one row each time the app opens; tapped open for the stations and the next few trips.
-let tripsOpen = false, legsOpen = null, tripsShown = '';
+// Open, the stations are two buttons, From and To; tapping one shows a row of stops to pick from.
+let tripsOpen = false, legsOpen = null, tripsShown = '', tripsPick = null;
 const routeTrips = () => (allTrips && allTrips.routes[tripKey()]) || null;
 const upcoming = () => (routeTrips() || []).filter((j) => j.leaves > Date.now() - 30e3);
 // The last few that have left (in the past three quarters of an hour), shown faded above "now".
@@ -115,9 +116,12 @@ const renderTrips = () => {
       <span class="route">${esc(stopName(trip.from))} → ${esc(stopName(trip.to))}</span>
       ${tripsOpen ? '' : `<span class="next">${nextLine}</span>`}<span class="chev" aria-hidden="true"><span class="turn ${tripsOpen ? 'up' : 'down'}">›</span></span></button>`;
   tripsBox.classList.toggle('open', tripsOpen);
-  const html = tripsOpen ? `<div class="top">${head}<button type="button" class="swap" data-swap aria-label="Switch direction" title="Switch direction">⇄</button></div>
-      <div class="pick"><span>From</span><div>${chips(froms, trip.from, 'from')}</div></div>
-      <div class="pick"><span>To</span><div>${chips(tos, trip.to, 'to')}<button type="button" class="chip edit" data-stops>Edit stops</button></div></div>${list}${updated}` : head;
+  const end = (side) => `<button type="button" class="end" data-end="${side}" aria-expanded="${tripsPick === side}" aria-label="${side === 'from' ? 'From' : 'To'} ${esc(stopName(trip[side]))}, change">`
+    + `<small>${side === 'from' ? 'From' : 'To'}</small><b>${esc(stopName(trip[side]))}</b><span class="caret" aria-hidden="true">›</span></button>`;
+  const tray = tripsPick ? `<div class="tray" role="group" aria-label="${tripsPick === 'from' ? 'Leaving from' : 'Going to'}">${tripsPick === 'from' ? chips(froms, trip.from, 'from') : chips(tos, trip.to, 'to')}`
+    + '<button type="button" class="chip edit" data-stops>Edit stops</button></div>' : '';
+  const html = tripsOpen ? `<div class="ends">${end('from')}<button type="button" class="swap" data-swap aria-label="Switch direction" title="Switch direction">⇄</button>${end('to')}`
+      + `<button type="button" class="fold" data-fold aria-expanded="true" aria-label="Fold trips"><span class="chev" aria-hidden="true"><span class="turn up">›</span></span></button></div>${tray}${list}${updated}` : head;
   // Only rebuilt when something on it has changed, so a finger or a screen reader keeps its place
   // (and the list stays scrolled where it was).
   // It opens at "now" (the trips gone by are a scroll up), and stays at now as trains leave,
@@ -126,7 +130,22 @@ const renderTrips = () => {
     const before = tripsBox.querySelector('ul.list');
     const was = before ? before.scrollTop : 0;
     const atNow = !before || listFor !== tripKey() || Math.abs(was - nowAt(before)) < 6;
+    const trayWas = tripsBox.querySelector('.tray');
+    const trayAt = trayWas && trayWas.dataset.side === tripsPick ? trayWas.scrollLeft : null;
     tripsBox.innerHTML = html; tripsShown = html;
+    // The row of stops opens scrolled to the one picked now (and stays put while it's open).
+    const trayNow = tripsBox.querySelector('.tray');
+    if (trayNow) {
+      trayNow.dataset.side = tripsPick;
+      if (trayAt !== null) trayNow.scrollLeft = trayAt;
+      else {
+        trayNow.classList.add('fresh');
+        const on = trayNow.querySelector('[aria-pressed=true]');
+        // From the start, unless the one picked is off the end: then it's brought to the middle.
+        const at = on ? on.offsetLeft - trayNow.offsetLeft : 0;
+        if (on && at + on.offsetWidth > trayNow.clientWidth - 24) trayNow.scrollLeft = at - (trayNow.clientWidth - on.offsetWidth) / 2;
+      }
+    }
     const ul = tripsBox.querySelector('ul.list');
     if (ul) { ul.scrollTop = atNow ? nowAt(ul) : was; listFor = tripKey(); }
   }
@@ -190,10 +209,12 @@ const chooseTrip = (next) => {
 tripsBox?.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b || b.disabled) return;
-  if (b.dataset.fold !== undefined) { tripsOpen = !tripsOpen; legsOpen = null; renderTrips(); if (tripsOpen) loadTrips(); return; }
+  if (b.dataset.fold !== undefined) { tripsOpen = !tripsOpen; legsOpen = null; tripsPick = null; renderTrips(); if (tripsOpen) loadTrips(); return; }
+  if (b.dataset.end) { tripsPick = tripsPick === b.dataset.end ? null : b.dataset.end; renderTrips(); return; }
   if (b.dataset.legs) { legsOpen = legsOpen === Number(b.dataset.legs) ? null : Number(b.dataset.legs); renderTrips(); return; }
   if (b.dataset.omw) { const j = (routeTrips() || []).find((x) => x.leaves === Number(b.dataset.omw)); if (j) goOnWay(j); return; }
-  if (b.dataset.stops !== undefined) { openStops(); return; }
+  if (b.dataset.stops !== undefined) { tripsPick = null; renderTrips(); openStops(); return; }
+  tripsPick = null;
   if (b.dataset.swap !== undefined) {
     // Going back the way you came: where you were going is where you're leaving from now.
     chooseTrip({ from: trip.to, to: trip.from });
