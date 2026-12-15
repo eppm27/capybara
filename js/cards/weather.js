@@ -90,8 +90,9 @@ const hintsFor = (d, today, hourNow) => {
 const TIP_LINE = 'stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"';
 const TIP_CLOUD = 'M5.6 14.2a3.4 3.4 0 0 1 .2-6.8 4.4 4.4 0 0 1 8.5.9 3 3 0 0 1 .2 5.9z';
 const TIP_ICONS = {
-  // A sunscreen bottle with a pump cap.
-  sun: `<rect x="7.4" y="1.6" width="5.2" height="3.6" rx="1" fill="currentColor"/><rect x="4.8" y="5" width="10.4" height="13.2" rx="3.4" fill="#fff" ${TIP_LINE}/><circle cx="10" cy="11.6" r="2.2" fill="currentColor"/>`,
+  // A pink sunscreen bottle: a deeper pink cap, a cream label with a little sun on it. Flat, like
+  // the cards' other little pictures.
+  sun: '<rect x="7.2" y="1.4" width="5.6" height="4.4" rx="1.3" fill="#d97ea2"/><rect x="4.6" y="5" width="10.8" height="13.6" rx="3.4" fill="#f6b3cb"/><rect x="6.4" y="8.6" width="7.2" height="6.8" rx="1.8" fill="#fff6f1"/><circle cx="10" cy="12" r="1.9" fill="#ffc94d"/>',
   // An umbrella with a scalloped edge and a hooked handle.
   rain: `<path d="M10 11v5.2a1.7 1.7 0 0 1-3.4 0" fill="none" ${TIP_LINE}/><path d="M2.4 11a7.6 7.6 0 0 1 15.2 0q-1.9-1.4-3.8 0-1.9-1.4-3.8 0-1.9-1.4-3.8 0-1.9-1.4-3.8 0z" fill="#fff" ${TIP_LINE}/>`,
   // A cloud with a lightning bolt.
@@ -208,7 +209,8 @@ const hourRow = (w, alone) => {
   const anyWet = slots.some(wet);
   return `<ol class="hours" style="--cols:${alone ? 5 : 3}">${slots.map((x, k) => `<li><span>${k ? placeTime(w, x.at) : 'Now'}</span>${skyIcon(x.code, x.day === 0)}<b>${deg(x.temp)}</b>${anyWet ? `<small class="wet">${wet(x) ? `${Math.round(x.rain / 10) * 10}%` : ''}</small>` : ''}</li>`).join('')}</ol>`;
 };
-const SUNSET = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 14a5.5 5.5 0 0 1 11 0z" fill="#ffc06b"/><path d="M2.5 14.5h15M6.5 17.5h7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
+// The sun setting into the water: the same yellow sun with its dot rays, over pink and lilac stripes.
+const SUNSET = '<svg viewBox="0 0 20 20" aria-hidden="true"><g fill="#ffd36e"><circle cx="3.1" cy="9.7" r="1"/><circle cx="5.8" cy="6.2" r="1"/><circle cx="10.0" cy="4.9" r="1"/><circle cx="14.2" cy="6.2" r="1"/><circle cx="16.9" cy="9.7" r="1"/></g><path d="M4.6 12.6a5.4 5.4 0 0 1 10.8 0z" fill="#ffc94d"/><rect x="2.2" y="12.9" width="15.6" height="2.1" rx="1.05" fill="#f6b3cb"/><rect x="5.4" y="16.2" width="9.2" height="1.9" rx=".95" fill="#c9b7f7"/></svg>';
 // The next days, built like the hours: tomorrow, then the coming weekend (once it's past tomorrow,
 // so a Friday has just Sunday after it).
 // Little chips rather than columns, so they never look like more hours.
