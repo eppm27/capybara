@@ -20,6 +20,10 @@
 // - Qixi: magpies make a bridge between the two of them every so often, and stars on the water.
 // - Cherry blossom time, the start of September: pink petals falling all day.
 // - Mid-Autumn Festival: a rabbit lantern and mooncakes, and the full moon on the water at night.
+// - White Day (14 March): a white gift box with a lilac bow (tap it for marshmallows and cookies),
+//   white hearts on the water.
+// - Dongzhi: a bowl of tangyuan on a lily pad of its own (tap it and they each get one), more
+//   tangyuan bobbing in the spring.
 // - Halloween: a jack-o'-lantern (tap it and bats fly out), and a witch's hat on a bare head.
 // - Diwali: a rangoli with little lamps round it (tap it and they flare), lamps floating on the water.
 // - Loy Krathong: krathongs on the island; tap one and it's set floating off across the water.
@@ -890,6 +894,132 @@ const drawKrathongGlow = (t) => {
 // ---- Cherry blossom ----
 const CHERRY_COLOURS = ['#ffc8d9', '#ffd9e5', '#ffb3c9', '#fff0f5'];
 
+// ---- White Day (14 March) ----
+// A month after Valentine's, love given back: a white gift box tied with a lilac ribbon. Tap it and
+// the lid pops and marshmallows and little cookies tumble out to the two of them.
+let giftOpenAt = -9, treats = [];
+const drawGiftBox = (t) => {
+  const k = t - giftOpenAt, lid = k >= 0 && k < 0.9 ? Math.sin(Math.min(1, k / 0.35) * Math.PI / 2) * (1 - Math.max(0, (k - 0.5) / 0.4)) : 0;
+  ctx.fillStyle = 'rgba(60,40,60,.18)'; ellipse(ctx, 2, 1, 24, 6); ctx.fill();
+  ctx.fillStyle = '#efe8f5'; rrect(ctx, -20, -34, 40, 34, 5); ctx.fill();
+  ctx.fillStyle = '#ffffff'; rrect(ctx, -20, -34, 28, 34, 5); ctx.fill();
+  ctx.fillStyle = '#b9a3f5'; ctx.fillRect(-4, -34, 8, 34);
+  // The lid, lifting off when it's tapped.
+  ctx.save(); ctx.translate(0, -34 - lid * 18); ctx.rotate(-lid * 0.35);
+  ctx.fillStyle = '#f6f1fb'; rrect(ctx, -23, -10, 46, 11, 4); ctx.fill();
+  ctx.fillStyle = '#ffffff'; rrect(ctx, -23, -10, 32, 11, 4); ctx.fill();
+  ctx.fillStyle = '#b9a3f5'; ctx.fillRect(-4, -10, 8, 11);
+  // The bow.
+  ctx.fillStyle = '#a68ee6';
+  ctx.beginPath(); ctx.moveTo(0, -10); ctx.quadraticCurveTo(-18, -26, -14, -8); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(0, -10); ctx.quadraticCurveTo(18, -26, 14, -8); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#c9b7f7'; ellipse(ctx, -8, -16, 3, 2, 0.6); ctx.fill(); ellipse(ctx, 8, -16, 3, 2, -0.6); ctx.fill();
+  ctx.fillStyle = '#8f76d6'; ellipse(ctx, 0, -10, 3.2, 3.2); ctx.fill();
+  ctx.restore();
+};
+const tapWhiteDay = (t) => {
+  if (t - giftOpenAt < 1) return;
+  giftOpenAt = t;
+  const from = { x: ISLAND.x, y: ISLAND.y - 40 };
+  capys.forEach((c, j) => {
+    const h = toView(headPoint(c));
+    for (let i = 0; i < 3; i++) treats.push({ from, to: { x: h.x + rand(-12, 12), y: h.y - 6 }, at: t + i * 0.12 + j * 0.05, kind: i % 2 ? 'cookie' : 'mallow', c });
+  });
+  if (navigator.vibrate) navigator.vibrate(12);
+  if (reduce) draw(t);
+};
+const drawTreats = (t) => {
+  if (!treats.length) return;
+  for (const tr of treats) {
+    const k = (t - tr.at) / 0.8;
+    if (k < 0 || k > 1) continue;
+    const x = tr.from.x + (tr.to.x - tr.from.x) * k, y = tr.from.y + (tr.to.y - tr.from.y) * k - Math.sin(k * Math.PI) * 70;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(k * 5);
+    if (tr.kind === 'tangyuan') tangyuan(0, 0, 6, tr.pink);
+    else if (tr.kind === 'mallow') { ctx.fillStyle = '#fffaf6'; rrect(ctx, -6, -5, 12, 10, 4); ctx.fill(); ctx.fillStyle = '#ffd9e4'; rrect(ctx, -6, 1, 12, 4, 2); ctx.fill(); }
+    else { ctx.fillStyle = '#f1d3a6'; heartPath(ctx, 0, 2, 7); ctx.fill(); ctx.fillStyle = '#fff7fb'; heartPath(ctx, 0, 1.5, 4); ctx.fill(); }
+    ctx.restore();
+  }
+  // Each one that lands gives a heart.
+  for (const tr of treats) if (!tr.done && t - tr.at >= 0.8) { tr.done = true; tr.c.happy = 1; hearts.push({ x: tr.to.x, y: tr.to.y - 6, vx: rand(-10, 10), age: 0 }); }
+  if (treats.every((tr) => tr.done)) treats = [];
+};
+// Hearts on the water in white and soft lilac.
+const WHITE_HEARTS = ['#ffffff', '#f3edfc', '#e6dafd'];
+const drawWhiteHearts = (t) => {
+  VALENTINE_HEARTS.forEach((f, i) => {
+    const { x, y } = driftAt(f, t);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t * 0.3 + f.p) * 0.3);
+    waterline(0, 10, 7, t, f.p);
+    ctx.lineWidth = 2; ctx.strokeStyle = '#c9b7f7'; heartPath(ctx, 0, 0, 8); ctx.stroke();
+    ctx.fillStyle = WHITE_HEARTS[i % 3]; heartPath(ctx, 0, 0, 8); ctx.fill();
+    ctx.restore();
+  });
+};
+
+// ---- Dongzhi (the winter solstice festival) ----
+// A bowl of tangyuan, sweet rice balls in pink and white, on a lily pad of its own (the Christmas
+// tree has the island then), with a few more bobbing about in the spring. Tap the bowl and each of
+// them gets one, with a puff of steam.
+const DONGZHI = { 2026: [12, 22], 2027: [12, 22], 2028: [12, 21], 2029: [12, 21], 2030: [12, 22], 2031: [12, 22], 2032: [12, 21], 2033: [12, 21], 2034: [12, 22], 2035: [12, 22] };
+const BOWL_PAD = onLayout({ x: 700, y: 330 });
+let bowlTapAt = -9;
+const tangyuan = (x, y, r, pink) => {
+  ctx.fillStyle = pink ? '#ffc6d6' : '#fffaf6'; ellipse(ctx, x, y, r, r * 0.92); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.7)'; ellipse(ctx, x - r * 0.35, y - r * 0.35, r * 0.3, r * 0.22, -0.5); ctx.fill();
+};
+const drawTangyuanBowl = (t) => {
+  const p = BOWL_PAD;
+  softShadow(p.x + 10, p.y + 12, 40, 36, 0.6);
+  ctx.save(); ctx.translate(p.x, p.y);
+  waterline(0, 34, 34, t, 2.3);
+  ctx.save(); ctx.rotate(2.1);
+  const g = ctx.createRadialGradient(-8, -8, 4, 0, 0, 40);
+  g.addColorStop(0, '#bfe6a4'); g.addColorStop(1, '#86c470');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 36, 0.28, TAU - 0.28); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  // The bowl, white with a pink rim, full of warm syrup and tangyuan.
+  const hop = t - bowlTapAt < 0.4 ? Math.sin(((t - bowlTapAt) / 0.4) * Math.PI) * 4 : 0;
+  ctx.translate(0, -hop);
+  ctx.fillStyle = '#f2e6ee'; ctx.beginPath(); ctx.ellipse(0, 2, 22, 16, 0, 0, Math.PI); ctx.fill();
+  ctx.fillStyle = '#ffffff'; ellipse(ctx, 0, 0, 22, 12); ctx.fill();
+  ctx.strokeStyle = '#f7a8c4'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.ellipse(0, 0, 21, 11, 0, 0, TAU); ctx.stroke();
+  ctx.fillStyle = '#f9dfc4'; ellipse(ctx, 0, 0.5, 18, 8.5); ctx.fill();
+  tangyuan(-8, -1, 5, false); tangyuan(1, 2, 5, true); tangyuan(8, -2, 4.6, false); tangyuan(-1, -4, 4.6, true);
+  // Steam curling up, more of it just after a tap.
+  const puff = 1 + Math.max(0, 1 - (t - bowlTapAt) / 1.2);
+  ctx.strokeStyle = `rgba(255,255,255,${(0.55 * puff / 2 + 0.2).toFixed(2)})`; ctx.lineWidth = 2; ctx.lineCap = 'round';
+  for (let i = -1; i <= 1; i++) {
+    const s = reduce ? 0 : Math.sin(t * 1.6 + i * 1.3) * 3;
+    ctx.beginPath(); ctx.moveTo(i * 8, -8); ctx.bezierCurveTo(i * 8 + 5 + s, -16, i * 8 - 5 + s, -22 * puff * 0.75, i * 8 + s, -30 * puff * 0.75); ctx.stroke();
+  }
+  ctx.restore();
+};
+const bowlTouched = (p) => Math.hypot(p.x - BOWL_PAD.x, p.y - BOWL_PAD.y) < 40;
+const touchTangyuan = (p, t) => {
+  if (!bowlTouched(p)) return false;
+  if (t - bowlTapAt < 1) return true;
+  bowlTapAt = t;
+  capys.forEach((c, j) => {
+    const h = toView(headPoint(c));
+    treats.push({ from: { x: BOWL_PAD.x, y: BOWL_PAD.y - 10 }, to: { x: h.x, y: h.y - 6 }, at: t + j * 0.15, kind: 'tangyuan', pink: j === 1, c });
+  });
+  addRipple(BOWL_PAD.x, BOWL_PAD.y, 0.5, t);
+  if (navigator.vibrate) navigator.vibrate(10);
+  if (reduce) draw(t);
+  return true;
+};
+const TANGYUAN_SPOTS = driftSpots([[340, 420], [560, 200], [520, 470], [420, 260], [260, 330]]);
+const drawFloatingTangyuan = (t) => {
+  TANGYUAN_SPOTS.forEach((f, i) => {
+    const { x, y } = driftAt(f, t, 0.7), bob = reduce ? 0 : Math.sin(t * 1.8 + f.p) * 1.2;
+    ctx.save(); ctx.translate(x, y + bob);
+    waterline(0, 16, 10, t, f.p);
+    tangyuan(-5, 0, 7.5, i % 2 === 0); tangyuan(6, 1, 7, i % 2 === 1);
+    ctx.restore();
+  });
+};
+
 // ---- Our own days ----
 // The day we matched (5 October), our first date (11 October, the year we got together), and 520
 // (20 May: wǔ èr líng sounds like "I love you"). Tap what's on the island for a little note.
@@ -1026,6 +1156,7 @@ const FESTIVALS = [
   { key: '520', on: (y, m, d) => m === 5 && d === 20, island: drawBalloons520, tall: true, tap: tapOurDay, float: drawFloatingHearts, top: drawOurDayTag },
   { key: 'lunar', on: (y, m, d) => within(daysFrom(LUNAR_NEW_YEAR[y], y, m, d), -1, 14), island: drawLunarTree, tall: true, tap: tapLunar, float: drawDrifting,
     top: (t) => { drawPacketWish(t); if (feastDay === 15) drawSkyLanterns(t); }, update: (t, dt) => { if (feastDay === 15) updateSkyLanterns(t, dt); }, glow: drawLunarGlow },
+  { key: 'whiteday', on: (y, m, d) => m === 3 && d === 14, island: drawGiftBox, tap: tapWhiteDay, float: drawWhiteHearts, top: drawTreats },
   { key: 'valentine', on: (y, m, d) => m === 2 && d === 14, island: drawPostbox, tall: true, tap: tapValentine, float: drawFloatingHearts, top: drawCardSwap },
   { key: 'holi', on: (y, m, d) => within(daysFrom(HOLI[y], y, m, d), 0, 0), island: drawPowderBowls, tap: tapHoli, float: drawBrightPetals, top: drawColourPuffs, update: updateHoli },
   { key: 'songkran', on: (y, m, d) => m === 4 && d >= 13 && d <= 15, island: drawWaterBowl, tap: tapSongkran, float: drawFloating, top: (t) => { if (throws.length) drawThrows(t); }, update: updateSongkran, neck: 'lei' },
@@ -1038,6 +1169,8 @@ const FESTIVALS = [
   { key: 'midautumn', on: (y, m, d) => within(daysFrom(MID_AUTUMN[y], y, m, d), -1, 1), island: drawRabbitLantern, tap: tapMidAutumn, float: drawMoonOnWater, glow: drawMidAutumnGlow },
   { key: 'diwali', on: (y, m, d) => within(daysFrom(DIWALI[y], y, m, d), -1, 1), island: drawRangoli, tap: tapDiwali, float: drawFloatingDiyas, glow: drawDiwaliGlow },
   { key: 'loykrathong', on: (y, m, d) => within(daysFrom(LOY_KRATHONG[y], y, m, d), 0, 0), island: drawKrathongIsland, tap: tapLoyKrathong, float: drawKrathongs, update: updateKrathongs, glow: drawKrathongGlow },
+  { key: 'dongzhi', on: (y, m, d) => within(daysFrom(DONGZHI[y], y, m, d), 0, 0), touch: touchTangyuan, float: (t) => { drawFloatingTangyuan(t); drawTangyuanBowl(t); }, top: drawTreats,
+    room: () => [{ x: BOWL_PAD.x, y: BOWL_PAD.y, r: 46 }] },
   { key: 'halloween', on: (y, m, d) => m === 10 && d >= 29, island: drawPumpkin, tap: tapHalloween, float: drawTinyPumpkins, top: drawBats, update: updateBats, glow: drawHalloweenGlow, head: 'witch' },
 ];
 // What's on today: all of them, the one with the island (and its key, `feast`), and the day of the
@@ -1066,7 +1199,11 @@ const tapFestival = (t) => islandFestival && islandFestival.tap(t);
 // Any other tap a festival wants (an Easter egg, the dragon boat). True if one took it.
 const festivalTouch = (p, t) => festivalsOn.some((f) => f.touch && f.touch(p, t));
 // For the lily pads: room round the island, and higher up if what's on it stands tall.
-const festivalRoom = () => (islandFestival ? [{ x: ISLAND.x, y: ISLAND.y - 6, r: 50 }, ...(islandFestival.tall ? [{ x: ISLAND.x, y: ISLAND.y - 58, r: 40 }] : [])] : []);
+const festivalRoom = () => [
+  ...(islandFestival ? [{ x: ISLAND.x, y: ISLAND.y - 6, r: 50 }, ...(islandFestival.tall ? [{ x: ISLAND.x, y: ISLAND.y - 58, r: 40 }] : [])] : []),
+  // Anything else of a festival's out on the water (Dongzhi's bowl on its lily pad).
+  ...festivalsOn.flatMap((f) => (f.room ? f.room() : [])),
+];
 const festivalHat = () => festivalsOn.find((f) => f.head)?.head || null;
 const festivalNeck = () => festivalsOn.find((f) => f.neck)?.neck || null;
 const festivalPetals = () => festivalsOn.find((f) => f.petals)?.petals || null;
