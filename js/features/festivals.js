@@ -478,11 +478,11 @@ const drawHiddenEggs = (t) => {
   EGG_SPOTS.forEach((e, i) => {
     if (eggsFound.includes(i)) return;
     const peek = reduce ? 0 : Math.max(0, Math.sin(t * 0.8 + i * 1.9)) ** 12 * 2;
-    easterEgg(e.x, e.y - peek, 1.05, EGG_COLOURS[i], (i % 2 ? 0.3 : -0.3));
+    easterEgg(e.x, e.y - peek, 1.6, EGG_COLOURS[i], (i % 2 ? 0.3 : -0.3));
   });
 };
 const touchEgg = (p, t) => {
-  const i = EGG_SPOTS.findIndex((e, j) => !eggsFound.includes(j) && Math.hypot(p.x - e.x, p.y - e.y) < 26);
+  const i = EGG_SPOTS.findIndex((e, j) => !eggsFound.includes(j) && Math.hypot(p.x - e.x, p.y - e.y) < 34);
   if (i < 0) return false;
   eggsFound = [...eggsFound, i];
   saved.set(eggKey(), JSON.stringify(eggsFound));
@@ -650,8 +650,8 @@ const drawQixiStars = (t) => {
   const a = 0.25 + light.glow * 0.75;
   capys.forEach((c, i) => {
     const h = toView(headPoint(c)), tw = reduce ? 1 : 0.8 + Math.sin(t * 2.5 + i * 2) * 0.2;
-    ctx.globalAlpha = a * 0.5 * tw; ctx.drawImage(glowSprite, h.x - 20, h.y - 78, 40, 40);
-    ctx.globalAlpha = a * tw; ctx.fillStyle = i ? '#ffe9a8' : '#cfe3ff'; starPath(h.x, h.y - 58, 6 * tw); ctx.fill();
+    ctx.globalAlpha = a * 0.5 * tw; ctx.drawImage(glowSprite, h.x - 30, h.y - 88, 60, 60);
+    ctx.globalAlpha = a * tw; ctx.fillStyle = i ? '#ffe9a8' : '#cfe3ff'; starPath(h.x, h.y - 58, 9 * tw); ctx.fill();
   });
   ctx.globalAlpha = 1;
 };
