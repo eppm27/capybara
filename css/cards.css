@@ -193,6 +193,7 @@
 .dinner .shop [aria-pressed=true] span{color:var(--soft);text-decoration:line-through}
 .dinner .sill{display:flex;align-items:center;gap:12px;width:calc(100% - 6px);min-height:0;margin:6px 6px 0 0;padding:10px 14px;border-radius:18px;background:light-dark(#fff7f3,#3a2e40);box-shadow:none;color:var(--ink);text-align:left;animation:card-in .3s ease-out}
 .dinner .sill .mini{margin:0;width:30px;height:38px}
+.dinner .sill .mini.bowl{width:44px;height:40px;margin:-2px -4px -2px -6px}
 .dinner .sill.plate{padding:6px 14px 6px 6px}
 .dinner .dishpic{flex:none;width:76px;height:76px;margin:-4px -2px}
 .dinner .sill.plate + .shop{margin-top:6px}
@@ -263,7 +264,13 @@
 .keepsakes[hidden]{display:none}
 .below .card.keepsakes{padding:8px 8px 8px 14px}
 .keepsakes .strip{min-height:36px}
-.keepsakes .dot{background:light-dark(#f2c879,#d9b064)}
+.keepsakes .clock{flex:none;width:22px;height:22px;margin:-6px -1px -5px -5px}
+.keepsakes .clock svg{display:block;width:100%;height:100%;transform-origin:50% 90%;animation:mini-wiggle 5s ease-in-out infinite}
+/* Now and then the minute hand winds back a turn: a month ago, a year ago. */
+.keepsakes .clock .min{transform-origin:13px 14px;transform-box:view-box}
+.keepsakes .clock .min{animation:clock-back 5s ease-in-out infinite}
+@keyframes clock-back{0%,40%{transform:none}70%,100%{transform:rotate(-360deg)}}
+@media (prefers-reduced-motion:reduce){.keepsakes .clock svg,.keepsakes .clock .min{animation:none}}
 .dinner .love{display:inline-block;width:12px;height:12px;margin-left:4px;vertical-align:-1px;background:var(--pink);-webkit-mask:var(--heart);mask:var(--heart)}
 /* On my way: one line (who, which train, where and when, how long), with a thin bar filling up as the
    trip goes. Tapped, it shows the rest, and Cancel for your own. */

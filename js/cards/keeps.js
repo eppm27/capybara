@@ -15,13 +15,26 @@ const memoryLine = (k) => {
   if (k.kind === 'dish') return `You made <b>${esc(recipeOf(k.recipe)?.name || k.name || 'dinner')}</b>`;
   return '';
 };
+// A little alarm clock for a memory: pink bells, a cream face with a heart at twelve, and the minute hand
+// now and then winding back a turn, to a month ago or a year ago.
+const MEMORY_CLOCK = `<span class="clock" aria-hidden="true"><svg viewBox="0 0 26 26">
+  <ellipse cx="13" cy="24.6" rx="7.5" ry="1.1" fill="rgba(30,15,30,.2)"/>
+  <path d="M7.6 21.2 6 24M18.4 21.2 20 24" stroke="#ec97b8" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M3 7.6a4 4 0 0 1 5.4-4.4z" fill="#ec97b8"/><path d="M23 7.6a4 4 0 0 0-5.4-4.4z" fill="#ec97b8"/>
+  <rect x="11.6" y="2.2" width="2.8" height="2.4" rx="1" fill="#ec97b8"/>
+  <circle cx="13" cy="14" r="9.6" fill="#f6b3cb"/><circle cx="13" cy="14" r="7.4" fill="#fff6f1"/>
+  <path d="M13 9.4c-.9-.7-1.8-1.3-1.8-2.2 0-.6.4-1 1-1 .3 0 .6.2.8.5.2-.3.5-.5.8-.5.6 0 1 .4 1 1 0 .9-.9 1.5-1.8 2.2z" fill="#ff8fb1"/>
+  <circle cx="19" cy="14" r=".75" fill="#f3c1d3"/><circle cx="13" cy="20" r=".75" fill="#f3c1d3"/><circle cx="7" cy="14" r=".75" fill="#f3c1d3"/>
+  <g class="hands" stroke="#7a4b63" stroke-linecap="round"><path class="hr" d="M13 14 9.8 12.2" stroke-width="1.6"/><path class="min" d="M13 14 17.3 11.5" stroke-width="1.2"/></g>
+  <circle cx="13" cy="14" r="1.1" fill="#7a4b63"/>
+</svg></span>`;
 const renderKeepsCard = () => {
   const today = dayString(homeNow());
   const memo = paired() && keepsMemo && keepsMemo.day === today && keepsMemo.keep ? keepsMemo : null;
   const line = memo && memoryLine(memo.keep);
   const html = line
     ? `<article class="card brief keepsakes"><button type="button" class="strip">`
-      + `<i class="dot"></i><span class="title">A ${memo.ago} ago</span><span class="detail">${line}</span><span class="side chev" aria-hidden="true">›</span></button></article>`
+      + `${MEMORY_CLOCK}<span class="title">A ${memo.ago} ago</span><span class="detail">${line}</span><span class="side chev" aria-hidden="true">›</span></button></article>`
     : '';
   if (html !== keepsShown) { keepsShown = html; keepsCard.innerHTML = html; keepsCard.hidden = !html; }
   // Asked once a day.

@@ -575,6 +575,20 @@ const MINI_MACHINE = `<span class="mini" aria-hidden="true"><svg viewBox="0 0 32
   <circle cx="11.5" cy="14" r="3.1" fill="#f7a8c4"/><circle cx="18.5" cy="15.2" r="3.1" fill="#9fd8cb"/><circle cx="14.5" cy="8.2" r="3.1" fill="#ffd36e"/><circle cx="20.5" cy="9.2" r="2.7" fill="#c9b2f5"/>
   <rect x="6" y="19" width="20" height="3.4" rx="1.7" fill="#ec97b8"/><rect x="13" y=".6" width="6" height="2.6" rx="1.3" fill="#ec97b8"/>
 </svg></span>`;
+// Nothing picked yet: an empty bowl waiting, chopsticks resting across it, so it isn't the machine twice.
+const EMPTY_BOWL = `<span class="mini bowl" aria-hidden="true"><svg viewBox="0 0 44 40">
+  <ellipse cx="22" cy="37.6" rx="13" ry="1.7" fill="rgba(30,15,30,.22)"/>
+  <path d="M5 20h34c0 9.4-7.6 16-17 16S5 29.4 5 20z" fill="#f6b3cb"/>
+  <path d="M5 20h34c-.3 2.2-.9 4.2-1.9 6H6.9C5.9 24.2 5.3 22.2 5 20z" fill="#ec97b8" opacity=".55"/>
+  <path d="M11 30.6q2.8-2.2 5.5 0t5.5 0 5.5 0 5.5 0" fill="none" stroke="#fff6f1" stroke-width="1.5" stroke-linecap="round"/>
+  <rect x="16" y="35" width="12" height="2.6" rx="1.3" fill="#ec97b8"/>
+  <ellipse cx="22" cy="20" rx="17" ry="4.6" fill="#fff6f1" stroke="#fff" stroke-width="1"/>
+  <ellipse cx="22" cy="20.6" rx="13.5" ry="2.8" fill="#f9e3ea"/>
+  <g stroke-linecap="round"><path d="M9 15.5 35.5 11" stroke="#d9a87a" stroke-width="2.2"/><path d="M10 18.5 36.5 14.6" stroke="#e8bd8f" stroke-width="2.2"/></g>
+  <circle cx="35.2" cy="11.1" r=".9" fill="#f7a8c4"/><circle cx="36.2" cy="14.6" r=".9" fill="#f7a8c4"/>
+  <path d="M22 9.6c-1.6-1.2-3.2-2.3-3.2-3.9 0-1 .8-1.8 1.8-1.8.6 0 1.1.3 1.4.8.3-.5.8-.8 1.4-.8 1 0 1.8.8 1.8 1.8 0 1.6-1.6 2.7-3.2 3.9z" fill="#ff8fb1"/>
+  <path d="M8.5 7.5v3M7 9h3M33.5 3.5v2.4M32.3 4.7h2.4" stroke="#ffd36e" stroke-width="1.2" stroke-linecap="round"/>
+</svg></span>`;
 let dinnerShown = null, dinnerNote = '', dinnerNoteAt = 0, dinnerSure = 0;
 // Open until when (4am), or 0 when folded.
 let dinnerOpenTill = Number(saved.get('dinner.open')) || 0;
@@ -623,9 +637,10 @@ const renderDinner = () => {
       html += plate(r, dishFacts(r));
     } else if (d) {
       html += plate(d, madeN > 1 ? `Made together ${madeN} times` : 'Your first time making it');
-    } else if (open) {
-      html += `<button type="button" class="sill machine" data-dinner="spin">${MINI_MACHINE}<span class="words"><b>Nothing picked yet</b><span>Turn the knob and see what comes out</span></span></button>`
-        + '<div class="more"><button type="button" class="book" data-dinner="spin">Turn the knob ›</button><button type="button" class="book" data-dinner="add">Add a recipe ›</button></div>';
+    } else {
+      // Nothing picked yet: the empty bowl shows folded too (tap it to turn the knob).
+      html += `<button type="button" class="sill machine" data-dinner="spin">${EMPTY_BOWL}<span class="words"><b>Nothing picked yet</b><span>Turn the knob and see what comes out</span></span></button>`;
+      if (open) html += '<div class="more"><button type="button" class="book" data-dinner="spin">Turn the knob ›</button><button type="button" class="book" data-dinner="add">Add a recipe ›</button></div>';
     }
     html += '</article>';
   }
