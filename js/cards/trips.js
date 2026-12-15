@@ -59,6 +59,33 @@ const lineBadge = (r) => {
   return `<b class="line" style="background:${bg}">${esc(name)}</b>`;
 };
 const chips = (list, chosen, side) => list.map((s) => `<button type="button" class="chip" data-${side}="${esc(s.key)}" aria-pressed="${s.key === chosen}">${esc(s.name)}</button>`).join('');
+// The little picture on the folded card: a pastel train seen from the front (or a bus, when the next
+// trip starts on one). It gives a hop when the next one's leaving in three minutes or less.
+const TRAIN_FACE = `<svg viewBox="-2.5 -2 35 37.5">
+  <ellipse cx="15" cy="32.6" rx="11" ry="1.3" fill="rgba(30,15,30,.2)"/>
+  <path d="M6.5 29.5 4.5 32.5M23.5 29.5l2 3" stroke="#a68ee6" stroke-width="1.8" stroke-linecap="round"/>
+  <rect x="3.5" y="3" width="23" height="27" rx="8" fill="#b9a3f5"/>
+  <rect x="3.5" y="3" width="23" height="25" rx="8" fill="#c9b7f7"/>
+  <rect x="11" y="1" width="8" height="3" rx="1.5" fill="#a68ee6"/>
+  <rect x="6.5" y="6.5" width="7.6" height="8.6" rx="2.6" fill="#fff6f1"/><rect x="15.9" y="6.5" width="7.6" height="8.6" rx="2.6" fill="#fff6f1"/>
+  <path d="M7.6 8.6l2.6-1.4M17 8.6l2.6-1.4" stroke="#fff" stroke-width="1.1" stroke-linecap="round" opacity=".9"/>
+  <rect x="3.5" y="17" width="23" height="3.4" fill="#f6b3cb"/>
+  <circle cx="8.6" cy="23.6" r="2.4" fill="#ffd36e"/><circle cx="21.4" cy="23.6" r="2.4" fill="#ffd36e"/>
+  <circle cx="8" cy="23" r=".8" fill="#fff" opacity=".8"/><circle cx="20.8" cy="23" r=".8" fill="#fff" opacity=".8"/>
+  <path d="M15 26.2c-1.3-1-2.6-1.9-2.6-3.2 0-.8.6-1.4 1.4-1.4.5 0 .9.2 1.2.6.3-.4.7-.6 1.2-.6.8 0 1.4.6 1.4 1.4 0 1.3-1.3 2.2-2.6 3.2z" fill="#ff8fb1"/>
+</svg>`;
+const BUS_FACE = `<svg viewBox="-2.5 -2 35 37.5">
+  <ellipse cx="15" cy="32.6" rx="11" ry="1.3" fill="rgba(30,15,30,.2)"/>
+  <rect x="6" y="27.5" width="4" height="4.5" rx="1.6" fill="#d97ea2"/><rect x="20" y="27.5" width="4" height="4.5" rx="1.6" fill="#d97ea2"/>
+  <path d="M3.2 9.5H1.8v4M26.8 9.5h1.4v4" stroke="#ec97b8" stroke-width="1.4" stroke-linecap="round" fill="none"/>
+  <rect x="3.5" y="2.5" width="23" height="27" rx="6" fill="#ec97b8"/>
+  <rect x="3.5" y="2.5" width="23" height="25" rx="6" fill="#f6b3cb"/>
+  <rect x="7.5" y="4.4" width="15" height="2.6" rx="1.3" fill="#fff6f1"/>
+  <rect x="6" y="8.6" width="18" height="9.4" rx="2.8" fill="#fff6f1"/>
+  <path d="M8 11.4l3-1.8" stroke="#fff" stroke-width="1.1" stroke-linecap="round" opacity=".9"/>
+  <circle cx="8.6" cy="22.6" r="2.3" fill="#ffd36e"/><circle cx="21.4" cy="22.6" r="2.3" fill="#ffd36e"/>
+  <path d="M15 25c-1.3-1-2.6-1.9-2.6-3.2 0-.8.6-1.4 1.4-1.4.5 0 .9.2 1.2.6.3-.4.7-.6 1.2-.6.8 0 1.4.6 1.4 1.4 0 1.3-1.3 2.2-2.6 3.2z" fill="#fff6f1"/>
+</svg>`;
 const renderTrips = () => {
   if (!tripsBox) return;
   const froms = stops, tos = stops.filter((s) => s.key !== trip.from);
@@ -112,7 +139,10 @@ const renderTrips = () => {
   const nextLine = next
     ? `${next.rides.map(lineBadge).join('')}<span>${clock(next.leaves)} · <span class="in${minsUntil(next.leaves) <= 3 && !next.cancelled ? ' hurry' : ''}">${leavingIn(next.leaves)}</span>${next.cancelled ? ' · <span class="late">Cancelled</span>' : next.late ? ` · <span class="late">${next.late} min late</span>` : ''}</span>`
     : `<span>${quiet}</span>`;
+  const bus = next && next.rides[0] && next.rides[0].mode === 'bus';
+  const due = next && !next.cancelled && minsUntil(next.leaves) <= 3;
   const head = `<button type="button" class="fold" data-fold aria-expanded="${tripsOpen}">
+      <span class="ride${due ? ' due' : ''}" aria-hidden="true">${bus ? BUS_FACE : TRAIN_FACE}</span>
       <span class="route">${esc(stopName(trip.from))} → ${esc(stopName(trip.to))}</span>
       ${tripsOpen ? '' : `<span class="next">${nextLine}</span>`}<span class="chev" aria-hidden="true"><span class="turn ${tripsOpen ? 'up' : 'down'}">›</span></span></button>`;
   tripsBox.classList.toggle('open', tripsOpen);
