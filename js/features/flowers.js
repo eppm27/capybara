@@ -454,6 +454,27 @@ const EMPTY_JAR = '<svg viewBox="0 0 40 48" aria-hidden="true"><ellipse cx="20" 
   + '<path d="M6 31h28v6c0 4-2.5 6-6.5 6h-15C8.5 43 6 41 6 37z" fill="rgba(150,205,230,.45)"/>'
   + '<rect x="10" y="3" width="20" height="5" rx="2.5" fill="#f7c9d8"/><path d="M9 19c0-3 1-5 3-6.5" stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none"/></svg>';
 let flowerPop = null, flowerShown = null, flowerNote = '', flowerNoteAt = 0;
+// Flowers that have just come for you: they float down into the jar the first time the card's on
+// screen (so it isn't missed while the spring's scrolled to the top, or the phone's in a pocket).
+let flowerArrive = null, flowerLanding = false, flowerCardSeen = false;
+const LAND_MS = 1700;
+const landJar = () => {
+  if (!flowerArrive || flowerLanding || !flowerCardSeen || document.visibilityState !== 'visible') return;
+  flowerLanding = true;
+  const id = flowerArrive;
+  renderFlowerCard();
+  setTimeout(() => { if (flowerArrive === id) { flowerArrive = null; flowerLanding = false; renderFlowerCard(); } }, LAND_MS);
+};
+if ('IntersectionObserver' in window) {
+  new IntersectionObserver((es) => { flowerCardSeen = es.some((e) => e.isIntersecting); landJar(); }, { threshold: 0.3 }).observe(flowerCard);
+} else flowerCardSeen = true;
+document.addEventListener('visibilitychange', () => landJar());
+// A few petals and hearts drifting down with it.
+const fallingPetals = () => `<span class="fall" aria-hidden="true">${Array.from({ length: 8 }, (_, i) => {
+  const heart = i % 3 === 1;
+  return `<i class="${heart ? 'h' : 'p'}" style="left:${(12 + ((i * 37) % 76)).toFixed(0)}%;--dx:${((i % 2 ? 1 : -1) * (8 + ((i * 13) % 22)))}px;--rot:${(i * 47) % 360}deg;`
+    + `animation-delay:${(0.1 + i * 0.09).toFixed(2)}s;background:${heart ? '#f28bb0' : ['#ffc2d3', '#fff3c4', '#e6dafd', '#d6f2e4'][i % 4]}"></i>`;
+}).join('')}</span>`;
 // Flowers by the bunch, for "… are out today".
 const MANY = { daisy: 'daisies', pansy: 'pansies', peony: 'peonies', babys: 'baby’s breath', lavender: 'lavender', cosmos: 'cosmos',
   hibiscus: 'hibiscus', jacaranda: 'jacaranda', wattle: 'wattle', cherry: 'cherry blossom', clover: 'four-leaf clovers', forgetmenot: 'forget-me-nots', sweetpea: 'sweet peas' };
@@ -516,8 +537,9 @@ const renderFlowerCard = () => {
       html += '<div class="sill">';
       if (got) {
         const who = `From ${esc(got.from)}`;
-        html += `<button type="button" class="jar${inAJar(got) ? '' : ' wrapped'}${flowerPop === got.id ? ' pop' : ''}" data-jar="${me}" aria-label="${who}: look closer">`
-          + `<span class="art">${jarSvg(got)}</span><span class="who">${who}</span>`
+        const landing = flowerArrive === got.id ? (flowerLanding ? ' arrive' : ' waiting') : '';
+        html += `<button type="button" class="jar${inAJar(got) ? '' : ' wrapped'}${flowerPop === got.id ? ' pop' : ''}${landing}" data-jar="${me}" aria-label="${who}: look closer">`
+          + `<span class="art">${jarSvg(got)}</span>${landing === ' arrive' ? fallingPetals() : ''}<span class="who">${who}</span>`
           + (got.secret ? `<span class="secret"><svg width="11" height="11" viewBox="-10 -10 20 20" aria-hidden="true"><path d="${SPARK}"/></svg>${esc(got.secret)}</span>` : '')
           + (got.tag ? `<span class="tag">“${esc(got.tag)}”</span>` : '')
           + (keptYet(got) ? `<span class="stays${inAJar(got) && bouquetThirsty(got) ? ' thirsty' : ''}">${keptWords(got)}</span>` : '<span class="ask">Jar or wrapped?</span>')
@@ -573,7 +595,9 @@ setInterval(() => { if (document.visibilityState === 'visible') renderFlowerCard
 // A new jar pops in, and flowers for you open the card to show them.
 const jarArrives = (name) => {
   const b = flowerBouquets[name];
-  if (b) { flowerPop = b.id; setTimeout(() => { if (flowerPop === b.id) { flowerPop = null; renderFlowerCard(); } }, 1500); }
+  // Flowers for you drop into the jar (once the card's in sight); ones you sent just pop in.
+  if (b && name === me && !reduce) { flowerArrive = b.id; flowerLanding = false; setTimeout(landJar, 0); }
+  else if (b) { flowerPop = b.id; setTimeout(() => { if (flowerPop === b.id) { flowerPop = null; renderFlowerCard(); } }, 1500); }
   if (b && name === me && !flowersOpen) { setFlowersOpen(true); return; }
   renderFlowerCard();
 };
@@ -592,6 +616,44 @@ const sniffFlowers = (name, b, t) => {
     for (let i = 0; i < 7; i++) sparkles.push({ ...viewAt(nose, 0, 0), vx: Math.cos(c.a) * rand(40, 90) + rand(-20, 20), vy: Math.sin(c.a) * rand(40, 90) + rand(-20, 20), age: 0 });
   }
   if (reduce) draw(t);
+};
+// Flowers for you come down from the sky onto your capybara, swaying a little as they fall, and land
+// with a sniff. It waits until the spring can be seen (not behind the opening screen, or while the
+// phone's locked).
+const DROP_SECONDS = 1.9;
+let flowerDrop = null;
+const dropFlowers = (name, b, t) => {
+  if (reduce) { sniffFlowers(name, b, t); return; }
+  const img = new Image();
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(jarSvg(b))}`;
+  flowerDrop = { name, b, img, at: null, jar: inAJar(b) };
+};
+const drawFlowerDrop = (t) => {
+  if (!flowerDrop) return;
+  const f = flowerDrop, c = capyNamed(f.name);
+  if (!c) { flowerDrop = null; return; }
+  if (f.at === null) {
+    if (document.visibilityState !== 'visible' || !f.img.complete || (splash.isConnected && !splash.classList.contains('gone'))) return;
+    f.at = t;
+  }
+  const k = (t - f.at) / DROP_SECONDS;
+  if (k >= 1) { flowerDrop = null; sniffFlowers(f.name, f.b, t); return; }
+  const h = toView(headPoint(c));
+  // Down from above the spring, easing in to land just over their head, with a sway that settles.
+  const e = 1 - (1 - Math.min(1, k / 0.82)) ** 2.2, sway = Math.sin(k * Math.PI * 3) * 26 * (1 - e);
+  const x = h.x - 40 + 40 * e + sway, y = -90 + (h.y - 34 + 90) * e;
+  const land = k > 0.82 ? (k - 0.82) / 0.18 : 0, squash = land ? Math.sin(land * Math.PI) * 0.12 : 0;
+  const w = 86, ht = w * 252 / 200;
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(sway * 0.012); ctx.scale(1 + squash, 1 - squash);
+  ctx.globalAlpha = Math.min(1, k * 6) * (1 - land * 0.9);
+  ctx.drawImage(f.img, -w / 2, -ht * 0.8, w, ht);
+  ctx.restore();
+  // Petals left behind as it falls.
+  if (!f.lastPetal || t - f.lastPetal > 0.12) {
+    f.lastPetal = t;
+    if (k < 0.85) sparkles.push({ x: x + rand(-14, 14), y: y - ht * 0.4, vx: rand(-20, 20), vy: rand(-30, -10), age: 0 });
+  }
 };
 const earFlowerImg = new Image();
 earFlowerImg.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60" viewBox="-30 -30 60 60">${FLOWER_ART.frangipani}</svg>`)}`;
@@ -770,7 +832,7 @@ const takeFlowers = (data) => {
     if (b && name === me && bouquetFresh(b) && saved.get('flowers.seen') !== seen) {
       saved.set('flowers.seen', seen);
       jarArrives(name);
-      sniffFlowers(name, b, t);
+      dropFlowers(name, b, t);
     }
   }
   if (vaseDialog.open) renderVase();

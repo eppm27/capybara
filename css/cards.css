@@ -291,3 +291,23 @@ button:active{transform:translateY(1px)}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 
 
+/* Flowers for you: the jar floats down into its place with petals drifting after it, a little
+   squash as it lands. Until the card's been seen, it waits out of sight. */
+.flowerbox .jar{position:relative}
+.flowerbox .jar.waiting .art{opacity:0}
+.flowerbox .jar.arrive .art{animation:jar-arrive 1.25s cubic-bezier(.3,.7,.4,1) both}
+@keyframes jar-arrive{
+  0%{transform:translate(-26px,-170px) rotate(-10deg) scale(.55);opacity:0}
+  15%{opacity:1}
+  45%{transform:translate(14px,-70px) rotate(6deg) scale(.8)}
+  72%{transform:translate(0,6px) rotate(-1deg) scale(1.04,.93)}
+  86%{transform:translateY(-4px) scale(.99,1.02)}
+  100%{transform:none}}
+.flowerbox .jar .fall{position:absolute;inset:0;pointer-events:none;overflow:visible}
+.flowerbox .jar .fall i{position:absolute;top:-30px;width:10px;height:13px;border-radius:60% 60% 60% 0;opacity:0;animation:petal-fall 1.3s ease-in forwards}
+.flowerbox .jar .fall i.h{width:12px;height:12px;border-radius:0;-webkit-mask:var(--heart);mask:var(--heart)}
+@keyframes petal-fall{
+  0%{opacity:0;transform:translate(0,0) rotate(var(--rot))}
+  20%{opacity:1}
+  100%{opacity:0;transform:translate(var(--dx),190px) rotate(calc(var(--rot) + 160deg))}}
+@media (prefers-reduced-motion:reduce){.flowerbox .jar.arrive .art,.flowerbox .jar .fall i{animation:none}.flowerbox .jar .fall{display:none}}

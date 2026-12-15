@@ -571,6 +571,7 @@ const draw = (t) => {
   for (const z of zs) sleepyZ(z);
   drawPaws(t);
   drawFestivalTop(t);
+  drawFlowerDrop(t);
   for (const sp of sparkles) sparkle(sp);
   for (const f of falling) fallingThing(f);
   drawRain(t);

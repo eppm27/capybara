@@ -1049,7 +1049,8 @@ const checkFestivals = (t) => {
   let m = n.getMonth() + 1, d = n.getDate();
   if (dayAsked && /^\d\d-\d\d$/.test(dayAsked)) { m = Number(dayAsked.slice(0, 2)); d = Number(dayAsked.slice(3)); }
   festivalsOn = FESTIVALS.filter((f) => f.on(y, m, d));
-  islandFestival = festivalsOn.find((f) => f.island) || null;
+  // The Christmas tree has the island while it's up (from the 12th of December to Boxing Day).
+  islandFestival = festive ? null : festivalsOn.find((f) => f.island) || null;
   feast = islandFestival ? islandFestival.key : null;
   const k = daysFrom(LUNAR_NEW_YEAR[y], y, m, d);
   feastDay = within(k, -1, 14) ? k + 1 : 0;
