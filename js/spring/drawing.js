@@ -56,7 +56,7 @@ const pearBody = (f) => {
   ctx.restore();
 };
 
-// Pyjamas, swimwear, the Christmas jumper, the graduation gown and wedding clothes, worn on the back. Each is drawn over the fur, clipped to the body,
+// Pyjamas, swimwear, the Christmas jumper, the Lunar New Year top, the graduation gown and wedding clothes, worn on the back. Each is drawn over the fur, clipped to the body,
 // with anything that trails (tails, a train, a veil) outside it.
 const moon = (x, y, r, col, base) => {
   ctx.fillStyle = col; ellipse(ctx, x, y, r, r); ctx.fill();
@@ -72,6 +72,18 @@ const snowflake = (x, y, r) => {
 const JUMPER = {
   Jonny: { main: '#5e8a6a', band: '#f3ead9', zig: '#d1544a', flake: '#fffaf2', sleeve: 'rgba(94,138,106,.8)', cuff: 'rgba(243,234,217,.9)' },
   Ellis: { main: '#e3646f', band: '#fff4ec', zig: '#7fb08a', flake: '#fffaf2', sleeve: 'rgba(227,100,111,.8)', cuff: 'rgba(255,244,236,.9)' },
+};
+// The Lunar New Year tops: red silk with gold, little gold plum blossoms for Jonny and pale pink
+// ones for Ellis.
+const LUNAR_TOP = {
+  Jonny: { main: '#d9545b', deep: '#b13c45', gold: '#f2c94c', bloom: '#ffd98a', sleeve: 'rgba(217,84,91,.82)', cuff: 'rgba(242,201,76,.95)' },
+  Ellis: { main: '#ee6677', deep: '#c84a5c', gold: '#f2c94c', bloom: '#ffe1e8', sleeve: 'rgba(238,102,119,.82)', cuff: 'rgba(242,201,76,.95)' },
+};
+// A little plum blossom: five round petals and a middle.
+const plumBlossom = (x, y, r, petal, mid) => {
+  ctx.fillStyle = petal;
+  for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU - Math.PI / 2; ellipse(ctx, x + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.55, r * 0.45, r * 0.45); ctx.fill(); }
+  ctx.fillStyle = mid; ellipse(ctx, x, y, r * 0.3, r * 0.3); ctx.fill();
 };
 // Swimwear: sea-green board shorts with sunny side stripes for Jonny, a coral bikini with white dots for Ellis.
 const SWIM = {
@@ -145,6 +157,29 @@ const wornOnBody = (kind, her, wc) => {
     ctx.fillStyle = j.main; rrect(ctx, -27, -19.5, 9, 39, 4.5); ctx.fill();
     ctx.strokeStyle = 'rgba(0,0,0,.14)'; ctx.lineWidth = 1;
     for (let y = -16; y <= 16; y += 3) { ctx.beginPath(); ctx.moveTo(-26, y); ctx.lineTo(-19, y); ctx.stroke(); }
+  } else if (kind === 'lunartop') {
+    // A Lunar New Year top over the back: red silk with little plum blossoms, a gold band at the hem,
+    // a soft sheen, gold knot buttons down the middle and a stand-up collar edged in gold.
+    const L = LUNAR_TOP[her ? 'Ellis' : 'Jonny'];
+    ctx.save(); clipBody();
+    ctx.fillStyle = L.main; ctx.fillRect(-84, -50, 104, 100);
+    ctx.fillStyle = L.gold; ctx.fillRect(-84, -50, 6, 100);
+    ctx.fillStyle = L.deep; ctx.fillRect(-78, -50, 1.6, 100);
+    for (const [x, y, r] of [[-40, -24, 3.6], [-64, -30, 3.2], [-70, 14, 3.4], [-50, 27, 3.2], [-30, 20, 3], [-56, -10, 2.8], [-38, 36, 2.6]]) plumBlossom(x, y, r, L.bloom, L.gold);
+    const g = ctx.createRadialGradient(-44, -14, 2, -44, -14, 34);
+    g.addColorStop(0, 'rgba(255,255,255,.2)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(-84, -50, 104, 100);
+    ctx.strokeStyle = L.deep; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-20, 0); ctx.lineTo(-78, 0); ctx.stroke();
+    ctx.restore();
+    ctx.lineCap = 'round';
+    for (const x of [-34, -47, -60]) {
+      ctx.strokeStyle = L.gold; ctx.lineWidth = 1.7; ctx.beginPath(); ctx.moveTo(x, -5); ctx.lineTo(x, 5); ctx.stroke();
+      ctx.fillStyle = L.gold; ellipse(ctx, x, 0, 2, 2); ctx.fill();
+      ctx.fillStyle = L.deep; ellipse(ctx, x, 0, 0.8, 0.8); ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(60,40,30,.14)'; rrect(ctx, -26, -18, 9, 38, 4.5); ctx.fill();
+    ctx.fillStyle = L.main; rrect(ctx, -27, -19.5, 9, 39, 4.5); ctx.fill();
+    ctx.strokeStyle = L.gold; ctx.lineWidth = 1.5; rrect(ctx, -27, -19.5, 9, 39, 4.5); ctx.stroke();
   } else if (kind === 'trunks') {
     // Jonny's board shorts: shorter than his pyjamas, sea-green with a sunny stripe down each side,
     // little white hibiscus flowers, a waistband and a lace-up tie in his colour.
@@ -327,6 +362,7 @@ const legWear = (kind, her, hind, side) => {
   else if (kind === 'trunks' && hind) sleeve(SWIM.Jonny.leg, SWIM.Jonny.cuff, 1);
   else if (kind === 'gradgown') sleeve('rgba(47,43,54,.78)', hind ? 'rgba(47,43,54,.85)' : 'rgba(58,53,68,.9)', 9);
   else if (kind === 'jumper' && !hind) { const j = JUMPER[her ? 'Ellis' : 'Jonny']; sleeve(j.sleeve, j.cuff, 8); }
+  else if (kind === 'lunartop' && !hind) { const l = LUNAR_TOP[her ? 'Ellis' : 'Jonny']; sleeve(l.sleeve, l.cuff, 8); }
 };
 
 const capyUnderwater = (c, t) => {

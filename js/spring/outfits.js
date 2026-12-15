@@ -1061,6 +1061,30 @@ const outfitIcon = (key, tag, t) => {
     ctx.fillStyle = wc.main; for (const [x, y] of [[-6, 11.5], [6, 11.5], [-13.5, -6], [13.5, -6]]) { ellipse(ctx, x, y, 1.3, 1.3); ctx.fill(); }
     return;
   }
+  if (key === 'lunartop') {
+    // A Lunar New Year top: red with a gold stand-up collar, gold knot buttons down the front, gold
+    // cuffs and hem, and little plum blossoms.
+    const L = LUNAR_TOP[her ? 'Ellis' : 'Jonny'];
+    const body = () => {
+      ctx.beginPath(); ctx.moveTo(-7, -17); ctx.lineTo(7, -17); ctx.lineTo(17, -11); ctx.lineTo(20, 9); ctx.lineTo(14, 10.5); ctx.lineTo(11, -2);
+      ctx.lineTo(11, 17); ctx.lineTo(-11, 17); ctx.lineTo(-11, -2); ctx.lineTo(-14, 10.5); ctx.lineTo(-20, 9); ctx.lineTo(-17, -11); ctx.closePath();
+    };
+    ctx.fillStyle = 'rgba(60,40,30,.12)'; ctx.save(); ctx.translate(1, 1.5); body(); ctx.fill(); ctx.restore();
+    ctx.fillStyle = L.main; body(); ctx.fill();
+    ctx.save(); body(); ctx.clip();
+    ctx.fillStyle = L.gold; ctx.fillRect(-12, 14, 24, 3.5); ctx.fillRect(-21, 7.5, 7.5, 4); ctx.fillRect(13.5, 7.5, 7.5, 4);
+    plumBlossom(-6, 4, 3, L.bloom, L.gold); plumBlossom(14, -6, 2.6, L.bloom, L.gold); plumBlossom(-13, -7, 2.4, L.bloom, L.gold);
+    ctx.fillStyle = 'rgba(255,255,255,.16)'; ellipse(ctx, -5, -10, 4, 2.5, -0.3); ctx.fill();
+    ctx.strokeStyle = L.deep; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(0, 14); ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = L.gold; rrect(ctx, -6.5, -19.5, 13, 4.2, 2); ctx.fill();
+    ctx.lineCap = 'round';
+    for (const y of [-9, -2.5, 4]) {
+      ctx.strokeStyle = L.gold; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(-3.6, y); ctx.lineTo(3.6, y); ctx.stroke();
+      ctx.fillStyle = L.gold; ellipse(ctx, 0, y, 1.5, 1.5); ctx.fill();
+    }
+    return;
+  }
   if (key === 'beanie') {
     ctx.translate(0, 8);
     ctx.fillStyle = '#e8dcc6';
