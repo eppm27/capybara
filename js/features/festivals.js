@@ -1028,13 +1028,13 @@ const drawFloatingTangyuan = (t) => {
 // The days count from the 17th of October 2026, as the sign does.
 const milestoneDay = (n) => n === 100 || n === 200 || n === 365 || (n > 0 && n % 500 === 0);
 let milestoneNow = 0;
-const milestoneOn = (y, m, d) => {
+const milestoneOf = (y, m, d) => {
   let n = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(TOGETHER_DAY.y, TOGETHER_DAY.m, TOGETHER_DAY.d)) / 864e5);
   // A preview (?day=01-25) of a day before they met this year means next year's.
   if (dayAsked && n <= 0) n = Math.round((Date.UTC(y + 1, m - 1, d) - Date.UTC(TOGETHER_DAY.y, TOGETHER_DAY.m, TOGETHER_DAY.d)) / 864e5);
-  milestoneNow = milestoneDay(n) ? n : 0;
-  return milestoneNow > 0;
+  return milestoneDay(n) ? n : 0;
 };
+const milestoneOn = (y, m, d) => milestoneOf(y, m, d) > 0;
 const STAR_COLOURS = ['#ffd36e', '#ffb3c9', '#c9b2f5', '#9fd8cb', '#ffc6a8', '#b8e3ff'];
 // A little puffy paper star.
 const paperStar = (x, y, r, colour, rot = 0) => {
@@ -1259,14 +1259,31 @@ const FESTIVALS = [
 // What's on today: all of them, the one with the island (and its key, `feast`), and the day of the
 // lunar year (0 on its eve, 1 on the first day, up to 15).
 let festivalsOn = [], islandFestival = null, feast = null, feastDay = 0, feastPreviewed = false;
+// How many days in a row a festival is on, through the given day.
+const festivalRun = (f, y, m, d) => {
+  let n = 1;
+  for (const step of [-1, 1]) {
+    for (let i = 1; i < 40; i++) {
+      const x = new Date(y, m - 1, d + step * i);
+      if (!f.on(x.getFullYear(), x.getMonth() + 1, x.getDate())) break;
+      n++;
+    }
+  }
+  return n;
+};
 const checkFestivals = (t) => {
   const n = homeNow();
   const y = n.getFullYear();
   let m = n.getMonth() + 1, d = n.getDate();
   if (dayAsked && /^\d\d-\d\d$/.test(dayAsked)) { m = Number(dayAsked.slice(0, 2)); d = Number(dayAsked.slice(3)); }
   festivalsOn = FESTIVALS.filter((f) => f.on(y, m, d));
+  milestoneNow = milestoneOf(y, m, d);
   // The Christmas tree has the island while it's up (from the 12th of December to Boxing Day).
-  islandFestival = festive ? null : festivalsOn.find((f) => f.island) || null;
+  // Otherwise, when two days with an island fall together, the shorter one has it: that's the one
+  // whose day it really is (Valentine's inside the Lunar New Year fortnight, Songkran over Easter's
+  // Friday and Saturday). The longer one's things on the water stay.
+  const islands = festive ? [] : festivalsOn.filter((f) => f.island);
+  islandFestival = islands.length > 1 ? islands.reduce((a, f) => (festivalRun(f, y, m, d) < festivalRun(a, y, m, d) ? f : a)) : islands[0] || null;
   feast = islandFestival ? islandFestival.key : null;
   const k = daysFrom(LUNAR_NEW_YEAR[y], y, m, d);
   feastDay = within(k, -1, 14) ? k + 1 : 0;

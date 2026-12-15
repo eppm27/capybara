@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 import { memoryOf } from '../api/_features/keeps.js';
 import { yearOf, homeDay, withTally } from '../api/_features/newyear.js';
 
-const BASE = `http://127.0.0.1:${Number(process.env.PORT) || 8766}`;
+const PORT = Number(process.env.PORT) || 8766;
+const BASE = `http://127.0.0.1:${PORT}`;
 const PIN = String(process.env.SPRING_PIN || '');
 let failed = 0, passed = 0;
 const call = async (body, ip = '10.0.0.1') => {
@@ -203,7 +204,7 @@ await check('tonight’s shopping list is the same on both phones', async () => 
 });
 
 console.log('Paper boats');
-const store = async (...commands) => (await (await fetch(`http://127.0.0.1:${Number(process.env.STORE_PORT) || 8781}/pipeline`, {
+const store = async (...commands) => (await (await fetch(`http://127.0.0.1:${Number(process.env.STORE_PORT) || PORT + 15}/pipeline`, {
   method: 'POST', headers: { Authorization: 'Bearer local' }, body: JSON.stringify(commands) })).json()).map((r) => r.result);
 await check('a boat that’s read puts a heart on the sender’s notepad', async () => {
   const { id } = await call({ action: 'note', token: J, text: 'hello you' });
