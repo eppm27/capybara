@@ -238,6 +238,18 @@ const sunLine = (w, tomorrowTag) => {
   if (tomorrowTag) bits.push(`<span>${dayName(dayAhead(w, 1))}${tomorrowTag}</span>`);
   return bits.length ? `<p class="extra">${bits.join('')}</p>` : '';
 };
+// How far apart you are, from the two rough areas the forecasts already carry (no more asking where
+// anyone is). They're only good to about 50 km, so it's rounded to match.
+const kmBetween = (a, b) => {
+  const r = Math.PI / 180, h = Math.sin(((b.lat - a.lat) * r) / 2) ** 2
+    + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lon - a.lon) * r) / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+};
+const apartLine = (a, b, other) => {
+  const km = kmBetween(a, b), step = km < 1000 ? 50 : 100;
+  const shown = Math.max(step, Math.round(km / step) * step).toLocaleString('en-AU');
+  return `<p class="apart">${capyFace(me)}<span>About ${shown} km apart</span>${capyFace(other)}</p>`;
+};
 const renderSkies = () => {
   if (!skiesBox) return;
   const other = me === 'Jonny' ? 'Ellis' : me === 'Ellis' ? 'Jonny' : null;
@@ -246,7 +258,7 @@ const renderSkies = () => {
   const a = own && own.area, b = fresh(theirs) && theirs.area;
   const apart = Boolean(fresh(own) && a && b && (Math.abs(a.lat - b.lat) > 0.5 || Math.abs(a.lon - b.lon) > 0.5));
   const html = !apart && !fresh(own) && fresh(theirs) ? skyCard(other, theirs, false, true, true)
-    : skyCard(me || 'You', own, true, !apart && paired(), !apart) + (apart ? skyCard(other, theirs, false, false, false) : '');
+    : skyCard(me || 'You', own, true, !apart && paired(), !apart) + (apart ? skyCard(other, theirs, false, false, false) + apartLine(a, b, other) : '');
   // Only redrawn when something on it has changed, so a tap on it is never lost to a redraw.
   if (html !== skiesShown) { skiesBox.innerHTML = html; skiesShown = html; }
   skiesBox.classList.toggle('one', !apart);
