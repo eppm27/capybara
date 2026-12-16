@@ -1,4 +1,4 @@
-// The weather where each phone is, shared so the other one can see it.
+// The weather where each phone is, shared so the other one can see it, and how far apart you are.
 import { redis, reply, num } from '../_lib/core.js';
 
 // Each phone shares the forecast where it is, so the other can see it, with only a very rough area
@@ -15,6 +15,17 @@ const forecastDay = (d) => (d && typeof d === 'object'
     eve: num(d.eve, -60, 60), night: num(d.night, -60, 60),
   }
   : null);
+
+// Where each phone was when it was last opened, to about 1 km, only so the card can say how far apart
+// you are when you're close. The phones are only ever told the distance, never where the other one is.
+// Kept for twelve hours; after that it's too old to say anything.
+const NEAR_SECONDS = 60 * 60 * 12;
+const spot = (v, lim) => (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= lim ? Math.round(v * 100) / 100 : null);
+const kmBetween = (a, b) => {
+  const r = Math.PI / 180, h = Math.sin(((b.lat - a.lat) * r) / 2) ** 2
+    + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lon - a.lon) * r) / 2) ** 2;
+  return 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
+};
 
 export const actions = {
   // The forecast where this phone is: now, today and tomorrow, the next hours, sunset and the weekend.
@@ -39,9 +50,23 @@ export const actions = {
     await redis(['SET', `weather:${who}`, JSON.stringify(sky), 'EX', WEATHER_SECONDS]);
     return reply(res, 200, { ok: true });
   },
+  // Where this phone is now, to about 1 km (it's rounded here too, whatever's sent).
+  near: async ({ body, who, res }) => {
+    const lat = spot(body.lat, 90), lon = spot(body.lon, 180);
+    if (lat === null || lon === null) return reply(res, 400, { error: 'near' });
+    await redis(['SET', `weather:near:${who}`, JSON.stringify({ lat, lon, at: Date.now() }), 'EX', NEAR_SECONDS]);
+    return reply(res, 200, { ok: true });
+  },
 };
 
 export const inbox = {
-  reads: () => [['GET', 'weather:Jonny'], ['GET', 'weather:Ellis']],
-  shape: ([jonny, ellis]) => ({ weathers: { Jonny: jonny ? JSON.parse(jonny) : null, Ellis: ellis ? JSON.parse(ellis) : null } }),
+  reads: () => [['GET', 'weather:Jonny'], ['GET', 'weather:Ellis'], ['GET', 'weather:near:Jonny'], ['GET', 'weather:near:Ellis']],
+  // How far apart you are goes out as just the distance, and when the older of the two was found.
+  shape: ([jonny, ellis, nearJonny, nearEllis]) => {
+    const a = nearJonny ? JSON.parse(nearJonny) : null, b = nearEllis ? JSON.parse(nearEllis) : null;
+    return {
+      weathers: { Jonny: jonny ? JSON.parse(jonny) : null, Ellis: ellis ? JSON.parse(ellis) : null },
+      near: a && b ? { km: Math.round(kmBetween(a, b) * 10) / 10, at: Math.min(a.at, b.at) } : null,
+    };
+  },
 };

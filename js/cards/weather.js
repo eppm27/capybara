@@ -126,7 +126,7 @@ const tipPill = (tip, mine) => {
 const hourAt = (w, mine) => (mine || !Number.isFinite(w.off) ? new Date().getHours() : new Date(Date.now() + w.off * 1000).getUTCHours());
 let skyOpen = saved.get('skyOpen') === '1', skiesShown = '', skyGrow = false, skyShrinking = false;
 let myForecast = (() => { try { return JSON.parse(saved.get('forecast') || 'null'); } catch { return null; } })();
-let forecasts = { Jonny: null, Ellis: null }, locationOff = false, sharedSky = '', sharedAt = 0;
+let forecasts = { Jonny: null, Ellis: null }, nearBy = null, locationOff = false, sharedSky = '', sharedAt = 0;
 // A tiny capybara face for each of you, on a circle in your colour: whose weather it is, and whose
 // trip or flight on the cards under the trains.
 const capyFace = (name) => {
@@ -238,17 +238,28 @@ const sunLine = (w, tomorrowTag) => {
   if (tomorrowTag) bits.push(`<span>${dayName(dayAhead(w, 1))}${tomorrowTag}</span>`);
   return bits.length ? `<p class="extra">${bits.join('')}</p>` : '';
 };
-// How far apart you are, from the two rough areas the forecasts already carry (no more asking where
-// anyone is). They're only good to about 50 km, so it's rounded to match.
+// How far apart you are. Close by, from where each phone was last opened (to about 1 km; the server
+// only ever sends the distance), with when that was if it's been a while. Otherwise, from the two rough
+// areas the forecasts carry (about 50 km), which is only worth saying when you're far apart.
 const kmBetween = (a, b) => {
   const r = Math.PI / 180, h = Math.sin(((b.lat - a.lat) * r) / 2) ** 2
     + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lon - a.lon) * r) / 2) ** 2;
-  return 12742 * Math.asin(Math.sqrt(h));
+  return 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
 };
+const roundKm = (km, step) => Math.max(step, Math.round(km / step) * step).toLocaleString('en-AU');
 const apartLine = (a, b, other) => {
-  const km = kmBetween(a, b), step = km < 1000 ? 50 : 100;
-  const shown = Math.max(step, Math.round(km / step) * step).toLocaleString('en-AU');
-  return `<p class="apart">${capyFace(me)}<span>About ${shown} km apart</span>${capyFace(other)}</p>`;
+  const near = nearBy && Number.isFinite(nearBy.km) && Date.now() - nearBy.at < 12 * 3600e3 ? nearBy : null;
+  let words;
+  if (near) {
+    const km = near.km;
+    words = km < 1 ? 'Under 1 km apart'
+      : `About ${km < 10 ? Math.round(km) : roundKm(km, km < 100 ? 5 : km < 1000 ? 10 : 100)} km apart`;
+    if (Date.now() - near.at > 3600e3) words += ` · ${placeTime({}, near.at, true)}`;
+  } else if (a && b) {
+    const km = kmBetween(a, b);
+    words = `About ${roundKm(km, km < 1000 ? 50 : 100)} km apart`;
+  } else return '';
+  return `<p class="apart">${capyFace(me)}<span>${words}</span>${capyFace(other)}</p>`;
 };
 const renderSkies = () => {
   if (!skiesBox) return;
@@ -258,9 +269,10 @@ const renderSkies = () => {
   const a = own && own.area, b = fresh(theirs) && theirs.area;
   const apart = Boolean(fresh(own) && a && b && (Math.abs(a.lat - b.lat) > 0.5 || Math.abs(a.lon - b.lon) > 0.5));
   const html = !apart && !fresh(own) && fresh(theirs) ? skyCard(other, theirs, false, true, true)
-    : skyCard(me || 'You', own, true, !apart && paired(), !apart) + (apart ? skyCard(other, theirs, false, false, false) + apartLine(a, b, other) : '');
+    : skyCard(me || 'You', own, true, !apart && paired(), !apart) + (apart ? skyCard(other, theirs, false, false, false) : '');
+  const line = other && paired() ? apartLine(apart ? a : null, apart ? b : null, other) : '';
   // Only redrawn when something on it has changed, so a tap on it is never lost to a redraw.
-  if (html !== skiesShown) { skiesBox.innerHTML = html; skiesShown = html; }
+  if (html + line !== skiesShown) { skiesBox.innerHTML = html + line; skiesShown = html + line; }
   skiesBox.classList.toggle('one', !apart);
 };
 skiesBox?.addEventListener('click', async (e) => {

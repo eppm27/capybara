@@ -111,7 +111,7 @@ const checkInbox = async () => {
     if (!data.same) { inboxVer = Number.isSafeInteger(data.ver) ? data.ver : null; inboxFullAt = Date.now(); }
     const { last, spin, who, key, moods: fresh, together: both, notes, outfits: dressed, news: count } = data;
     if (Number.isFinite(count)) news = count;
-    if (data.weathers) { forecasts = data.weathers; renderSkies(); }
+    if (data.weathers) { forecasts = data.weathers; nearBy = data.near || null; renderSkies(); }
     if (data.stops) takeStops(data.stops);
     if (data.onways) { onways = data.onways; renderTrips(); }
     if (data.flights) { takeFlights(data.flights); renderTrips(); }
