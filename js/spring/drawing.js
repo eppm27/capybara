@@ -84,6 +84,12 @@ const AODAI = {
   Jonny: { main: '#9db7f0', deep: '#6d8bd6', print: '#f2c94c', trim: '#f2c94c', sleeve: 'rgba(157,183,240,.88)', cuff: 'rgba(242,201,76,.95)' },
   Ellis: { main: '#ffd773', deep: '#e3aa3e', print: '#ffb3c8', mid: '#e0577c', bud: '#f48aa8', twig: '#a8774e', trim: '#fffaf0', sleeve: 'rgba(255,215,115,.88)', cuff: 'rgba(255,250,240,.95)' },
 };
+// Burmese dress. Jonny: a longyi (paso) checked in soft sea-green, under a crisp cream taikpon jacket.
+// Ellis: a pink htamein woven with acheik waves, a fitted cream eingyi blouse and a sheer pink shawl.
+const MYANMAR = {
+  Jonny: { check: '#9fd2c2', band: 'rgba(78,150,130,.4)', line: 'rgba(255,255,255,.5)', jacket: '#fbf4e6', deep: '#dccbb0', sleeve: 'rgba(251,244,230,.92)', cuff: 'rgba(220,203,176,.95)', leg: 'rgba(159,210,194,.85)', legCuff: 'rgba(95,168,148,.9)' },
+  Ellis: { main: '#ffb3c9', deep: '#ee7fa2', cream: '#fff4e6', gold: '#ffd36e', blouse: '#fff8f2', lace: '#efc9cf', shawl: 'rgba(255,205,222,.5)', shawlEdge: 'rgba(238,127,162,.75)', sleeve: 'rgba(255,248,242,.92)', cuff: 'rgba(239,201,207,.95)', leg: 'rgba(255,179,201,.85)', legCuff: 'rgba(238,127,162,.9)' },
+};
 // Jonny's brocade: a little gold ring with a dot in it.
 const medallion = (x, y, r, col) => {
   ctx.strokeStyle = col; ctx.lineWidth = Math.max(0.9, r * 0.32); ellipse(ctx, x, y, r, r); ctx.stroke();
@@ -268,6 +274,74 @@ const wornOnBody = (kind, her, wc) => {
     ctx.fillStyle = 'rgba(60,40,30,.14)'; rrect(ctx, -26, -18, 9, 38, 4.5); ctx.fill();
     ctx.fillStyle = A.main; rrect(ctx, -27, -19.5, 9, 39, 4.5); ctx.fill();
     ctx.strokeStyle = A.trim; ctx.lineWidth = 1.6; rrect(ctx, -27, -19.5, 9, 39, 4.5); ctx.stroke();
+  } else if (kind === 'longyi') {
+    // Jonny's Burmese clothes: a longyi checked in soft sea-green wrapped round his hips, and a crisp
+    // cream taikpon jacket over his shoulders and back, its hem rounded over the longyi, with a
+    // stand-up collar.
+    const M = MYANMAR.Jonny;
+    ctx.save(); clipBody();
+    ctx.fillStyle = M.check; ctx.fillRect(-112, -50, 70, 100);
+    ctx.fillStyle = M.band;
+    for (let x = -110; x < -42; x += 11) ctx.fillRect(x, -50, 4.5, 100);
+    for (let y = -49; y < 50; y += 11) ctx.fillRect(-112, y, 70, 4.5);
+    ctx.strokeStyle = M.line; ctx.lineWidth = 0.7; ctx.beginPath();
+    for (let x = -102; x < -42; x += 11) { ctx.moveTo(x, -50); ctx.lineTo(x, 50); }
+    for (let y = -41; y < 50; y += 11) { ctx.moveTo(-112, y); ctx.lineTo(-42, y); }
+    ctx.stroke();
+    const jacket = (dx) => { ctx.beginPath(); ctx.moveTo(20, -50); ctx.lineTo(-48 + dx, -50); ctx.quadraticCurveTo(-60 + dx, 0, -48 + dx, 50); ctx.lineTo(20, 50); ctx.closePath(); };
+    ctx.fillStyle = 'rgba(60,40,30,.14)'; jacket(-2); ctx.fill();
+    ctx.fillStyle = M.jacket; jacket(0); ctx.fill();
+    ctx.strokeStyle = 'rgba(200,180,150,.4)'; ctx.lineWidth = 1.2;
+    for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(-30, s * 15); ctx.quadraticCurveTo(-42, s * 19, -53, s * 16); ctx.stroke(); }
+    ctx.strokeStyle = M.deep; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-26, 0); ctx.lineTo(-55, 0); ctx.stroke();
+    const g = ctx.createRadialGradient(-38, -14, 2, -38, -14, 30);
+    g.addColorStop(0, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; jacket(0); ctx.fill();
+    ctx.strokeStyle = M.deep; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(-48, -50); ctx.quadraticCurveTo(-60, 0, -48, 50); ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = 'rgba(60,40,30,.14)'; rrect(ctx, -26, -18, 9, 38, 4.5); ctx.fill();
+    ctx.fillStyle = M.jacket; rrect(ctx, -27, -19.5, 9, 39, 4.5); ctx.fill();
+    ctx.strokeStyle = M.deep; ctx.lineWidth = 1.4; rrect(ctx, -27, -19.5, 9, 39, 4.5); ctx.stroke();
+  } else if (kind === 'htamein') {
+    // Ellis's Burmese clothes: a pink htamein wrapped round her hips, woven with acheik, the rippling
+    // wave pattern, in cream, deep pink and gold; a fitted cream eingyi blouse with a lacy hem; and a
+    // sheer pink shawl draped round her shoulders, its ends falling back along her sides.
+    const M = MYANMAR.Ellis;
+    ctx.save(); clipBody();
+    ctx.fillStyle = M.main; ctx.fillRect(-112, -50, 132, 100);
+    for (let i = 0; i < 5; i++) {
+      const x0 = -104 + i * 9.5;
+      for (const [col, w, off] of [[M.deep, 3.4, 0], [M.cream, 1.4, 0], [M.gold, 0.9, 3.4]]) {
+        ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath();
+        for (let y = -50; y <= 50; y += 2) { const x = x0 + off + Math.sin(y * 0.4 + i * 1.6) * 3.2; ctx[y === -50 ? 'moveTo' : 'lineTo'](x, y); }
+        ctx.stroke();
+      }
+    }
+    const blouse = (dx) => { ctx.beginPath(); ctx.moveTo(20, -50); ctx.lineTo(-44 + dx, -50); ctx.quadraticCurveTo(-53 + dx, 0, -44 + dx, 50); ctx.lineTo(20, 50); ctx.closePath(); };
+    ctx.fillStyle = 'rgba(60,40,30,.12)'; blouse(-2); ctx.fill();
+    ctx.fillStyle = M.blouse; blouse(0); ctx.fill();
+    // The lacy hem: a scalloped edge and a row of little eyelets.
+    ctx.strokeStyle = M.lace; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-44, -50); ctx.quadraticCurveTo(-53, 0, -44, 50); ctx.stroke();
+    ctx.fillStyle = M.lace;
+    for (let y = -40; y <= 40; y += 5) { const u = (y + 50) / 100; ellipse(ctx, -41 - 18 * u * (1 - u), y, 0.8, 0.8); ctx.fill(); }
+    // The shawl, sheer over everything: across her shoulders and down along both sides.
+    const shawl = () => {
+      ctx.beginPath(); ctx.moveTo(-14, -50); ctx.quadraticCurveTo(-46, 0, -14, 50); ctx.lineTo(-30, 50);
+      ctx.quadraticCurveTo(-36, 0, -30, -50); ctx.closePath();
+      for (const s of [-1, 1]) { ctx.moveTo(-22, s * 50); ctx.quadraticCurveTo(-46, s * 36, -72, s * 46); ctx.lineTo(-72, s * 50); ctx.closePath(); }
+    };
+    ctx.fillStyle = M.shawl; shawl(); ctx.fill();
+    ctx.strokeStyle = M.shawlEdge; ctx.lineWidth = 0.9; ctx.setLineDash([1.4, 2.4]);
+    ctx.beginPath(); ctx.moveTo(-14, -50); ctx.quadraticCurveTo(-46, 0, -14, 50); ctx.stroke();
+    for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(-22, s * 50); ctx.quadraticCurveTo(-46, s * 36, -72, s * 46); ctx.stroke(); }
+    ctx.setLineDash([]);
+    const g = ctx.createRadialGradient(-40, -14, 2, -40, -14, 30);
+    g.addColorStop(0, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(-112, -50, 132, 100);
+    ctx.restore();
+    ctx.fillStyle = 'rgba(60,40,30,.14)'; rrect(ctx, -26, -18, 9, 38, 4.5); ctx.fill();
+    ctx.fillStyle = M.blouse; rrect(ctx, -27, -19.5, 9, 39, 4.5); ctx.fill();
+    ctx.strokeStyle = M.lace; ctx.lineWidth = 1.4; rrect(ctx, -27, -19.5, 9, 39, 4.5); ctx.stroke();
   } else if (kind === 'trunks') {
     // Jonny's board shorts: shorter than his pyjamas, sea-green with a sunny stripe down each side,
     // little white hibiscus flowers, a waistband and a lace-up tie in his colour.
@@ -452,6 +526,8 @@ const legWear = (kind, her, hind, side) => {
   else if (kind === 'jumper' && !hind) { const j = JUMPER[her ? 'Ellis' : 'Jonny']; sleeve(j.sleeve, j.cuff, 8); }
   else if (kind === 'lunartop' && !hind) sleeve(LUNAR_TOP.sleeve, LUNAR_TOP.cuff, 8);
   else if (kind === 'aodai' && !hind) { const A = AODAI[her ? 'Ellis' : 'Jonny']; sleeve(A.sleeve, A.cuff, 9); }
+  // Long jacket or blouse sleeves in front; behind, the longyi or htamein falls to the ankles.
+  else if (kind === 'longyi' || kind === 'htamein') { const M = MYANMAR[her ? 'Ellis' : 'Jonny']; if (hind) sleeve(M.leg, M.legCuff, 6); else sleeve(M.sleeve, M.cuff, 9); }
   else if (kind === 'aodai') {
     // The áo dài's wide white silk trousers on the back feet: soft and rounded, with a curved hem
     // the toes peep out from, seen through the water like the feet are.
@@ -552,24 +628,40 @@ const capyHead = (c, t) => {
     ctx.beginPath(); ctx.moveTo(1.75, -20); ctx.lineTo(1.75, 20); ctx.stroke();
   }
   ctx.fillStyle = '#5a3a26'; rrect(ctx, 33, -10, 7, 20, 3.5); ctx.fill();
+  // Closed while snuggled or napping, and squeezed shut at the top of a lift; open to watch the pot,
+  // play a game or between reps. Jonny is the dreamy one: his are shut the rest of the time, except
+  // for a moment when something nice happens (a tap, a heart), then they drift closed again.
+  // How open they are eases toward that, quickly opening and gently closing (snapping shut for a lift),
+  // so they never jump from one to the other.
+  const busy = c.snug && (activity === 'cook' || activity === 'gym' || activity === 'game');
+  const wake = c.eyes !== 'closed' || busy ? 1 : clamp((c.happy - 0.05) / 0.35, 0, 1);
+  const want = lift >= 0.7 || (c.snug && !busy) ? 0 : wake;
+  const since = clamp(t - (c.eyeAt ?? t), 0, 0.1); c.eyeAt = t;
+  if (c.eyeOpen == null) c.eyeOpen = want;
+  const speed = want > c.eyeOpen ? 8 : lift >= 0.7 ? 14 : 2.6;
+  c.eyeOpen += (want - c.eyeOpen) * (1 - Math.exp(-speed * since));
+  // The open eye fades in over the sleepy closed curve as it opens, and back out as it closes.
+  const shown = clamp((c.eyeOpen - 0.08) / 0.32, 0, 1);
+  // A quick, natural blink every seven seconds or so.
+  const local = (t + c.phase) % 7;
+  const blink = local < 0.16 ? 1 - Math.sin((local / 0.16) * Math.PI) * 0.9 : 1;
   for (const s of [-1, 1]) {
     ctx.fillStyle = `rgba(255,140,170,${0.5 + 0.4 * c.happy})`;
     ellipse(ctx, 19, s * 17, 5 + c.happy * 1.5, 3.2); ctx.fill();
-    // Closed while snuggled or napping, and squeezed shut at the top of a lift; open to watch the pot,
-    // play a game or between reps. Jonny is the dreamy one: his are shut the rest of the time, except
-    // for a moment when something nice happens (a tap, a heart), then they drift closed again.
-    const busy = c.snug && (activity === 'cook' || activity === 'gym' || activity === 'game');
-    const wake = c.eyes !== 'closed' || busy ? 1 : clamp((c.happy - 0.05) / 0.25, 0, 1);
-    if (wake < 0.2 || lift >= 0.7 || (c.snug && !busy)) {
+    ctx.save();
+    if (shown < 1) {
+      ctx.globalAlpha *= 1 - shown;
       ctx.strokeStyle = '#3e2818'; ctx.lineWidth = 2.2;
       ctx.beginPath(); ctx.moveTo(7, s * 13.5); ctx.quadraticCurveTo(11, s * 16.5, 15, s * 13.5); ctx.stroke();
-    } else {
-      // A quick, natural blink every seven seconds or so.
-      const local = (t + c.phase) % 7;
-      const open = (local < 0.16 ? 1 - Math.sin((local / 0.16) * Math.PI) * 0.9 : 1) * wake;
-      ctx.fillStyle = '#2e1d12'; ellipse(ctx, 11, s * 14.5, 2.8, 2.8 * open); ctx.fill();
-      if (open > 0.6) { ctx.fillStyle = '#fff'; ellipse(ctx, 12, s * 14.5 - 1, 0.9, 0.9); ctx.fill(); }
+      ctx.restore(); ctx.save();
     }
+    if (shown > 0) {
+      const open = Math.max(0.15, c.eyeOpen) * blink;
+      ctx.globalAlpha *= shown;
+      ctx.fillStyle = '#2e1d12'; ellipse(ctx, 11, s * 14.5, 2.8, 2.8 * open); ctx.fill();
+      if (open > 0.45) { ctx.globalAlpha *= clamp((open - 0.45) / 0.3, 0, 1); ctx.fillStyle = '#fff'; ellipse(ctx, 12, s * 14.5 - 1, 0.9, 0.9); ctx.fill(); }
+    }
+    ctx.restore();
   }
   if (activity === 'gym' && c.snug) {
     // A little dumbbell held overhead: it looks bigger as it comes up toward us, and its shadow falls further away.

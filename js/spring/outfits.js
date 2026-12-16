@@ -465,6 +465,47 @@ const wornOnHead = (kind, tag) => {
       ctx.fillStyle = 'rgba(255,255,255,.32)'; ellipse(ctx, top.x - 2.8, top.y - 2.6, 2.4, 1.6, -0.6); ctx.fill();
       if (s > 0) plumBlossom(top.x + 4, top.y + 4.5, 4.6, '#fff6f1', LUNAR_TOP.gold);
     }
+  } else if (kind === 'gaungbaung') {
+    // Jonny's gaung baung: soft peach silk wrapped round his head, its folds running across the top,
+    // tied at his left with its flap fanning out to the side.
+    const x = -8;
+    shade(x, 0, 15, 15);
+    const top = column(x, 0, 4.5, 14.5, 14, '#f2b386', '#e6a173');
+    // The roll of cloth round the edge, twisted as it was wrapped, and the crown inside it a shade deeper.
+    ctx.fillStyle = '#ffd3b0'; ellipse(ctx, top.x, top.y, 14, 14); ctx.fill();
+    ctx.fillStyle = '#f7bd92'; ellipse(ctx, top.x + 0.6, top.y + 0.6, 8.4, 8.4); ctx.fill();
+    ctx.save(); ellipse(ctx, top.x + 0.6, top.y + 0.6, 8.4, 8.4); ctx.clip();
+    ctx.strokeStyle = 'rgba(214,138,92,.5)'; ctx.lineWidth = 1;
+    for (const d of [-5, 0, 5]) { ctx.beginPath(); ctx.moveTo(top.x + d - 5, top.y - 9); ctx.lineTo(top.x + d + 5, top.y + 9); ctx.stroke(); }
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(214,138,92,.5)'; ctx.lineWidth = 1.1;
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU + 0.2; ctx.beginPath(); ctx.moveTo(top.x + Math.cos(a) * 9.2, top.y + Math.sin(a) * 9.2); ctx.quadraticCurveTo(top.x + Math.cos(a + 0.2) * 11.8, top.y + Math.sin(a + 0.2) * 11.8, top.x + Math.cos(a + 0.42) * 13.6, top.y + Math.sin(a + 0.42) * 13.6); ctx.stroke(); }
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(top.x, top.y, 11.6, 3.4, 4.9); ctx.stroke();
+    // The knot at his left, and the end of the cloth fanning up out of it past his ear.
+    const flap = () => {
+      ctx.beginPath(); ctx.moveTo(top.x - 5, top.y - 11); ctx.quadraticCurveTo(top.x - 9.5, top.y - 19, top.x - 6, top.y - 24);
+      ctx.quadraticCurveTo(top.x - 1, top.y - 27.5, top.x + 4, top.y - 24); ctx.quadraticCurveTo(top.x + 6.5, top.y - 18, top.x + 4, top.y - 11); ctx.closePath();
+    };
+    ctx.fillStyle = 'rgba(60,40,30,.16)'; ctx.save(); ctx.translate(1.2, 1.6); flap(); ctx.fill(); ctx.restore();
+    ctx.fillStyle = '#ffc79c'; flap(); ctx.fill();
+    ctx.strokeStyle = 'rgba(214,138,92,.5)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(top.x - 0.5, top.y - 12); ctx.quadraticCurveTo(top.x - 1.5, top.y - 19, top.x - 1, top.y - 25.5); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; ellipse(ctx, top.x - 4.5, top.y - 21, 1.6, 3, 0.3); ctx.fill();
+    ctx.strokeStyle = '#e6a173'; ctx.lineWidth = 1.1; flap(); ctx.stroke();
+    ctx.fillStyle = '#f2b386'; ellipse(ctx, top.x - 0.5, top.y - 11, 4.2, 3); ctx.fill();
+    ctx.strokeStyle = '#e6a173'; ctx.lineWidth = 0.9; ellipse(ctx, top.x - 0.5, top.y - 11, 4.2, 3); ctx.stroke();
+  } else if (kind === 'padauk') {
+    // Ellis's padauk: sprigs of the little golden flowers that bloom for Thingyan, tucked behind her
+    // ears, a big one on the right and a little one on the left, with their green leaves.
+    for (const [s, k] of [[1, 1], [-1, 0.7]]) {
+      ctx.fillStyle = '#8cc084';
+      for (const [lx, ly, a] of [[-20, 15, -0.6], [-23, 21, 0.3], [-16, 24, 1.1]]) { ellipse(ctx, -12 + (lx + 12) * k, s * (20 + (ly - 20) * k), 4.6 * k, 2 * k, s * a); ctx.fill(); }
+      for (const [fx, fy, r] of [[-12, 15, 2.8], [-16, 18, 3], [-12, 21, 2.6], [-19, 14, 2.4], [-19.5, 21.5, 2.6], [-23, 17.5, 2.3], [-15, 24.5, 2.2], [-9, 18, 2.2]]) {
+        const x = -12 + (fx + 12) * k, y = s * (20 + (fy - 20) * k);
+        ctx.fillStyle = 'rgba(60,40,30,.15)'; ellipse(ctx, x + 0.6, y + 0.8, r * k, r * k); ctx.fill();
+        plumBlossom(x, y, r * k * 1.05, '#ffcf3a', '#f29d0b');
+      }
+    }
   } else if (kind === 'nonla') {
     // A conical hat (nón lá): a wide palm-leaf cone over the whole head, its rings and ribs running up
     // to the tip, which leans toward us a little, and a painted band in their colour.
@@ -557,6 +598,27 @@ const wornOnFace = (kind, tag) => {
       }
       ctx.fillStyle = '#fff'; ellipse(ctx, 24.5, s * 22, 0.9, 0.9); ctx.fill(); ellipse(ctx, 16.5, s * 15.5, 0.7, 0.7); ctx.fill();
     }
+  } else if (kind === 'thanaka') {
+    // Thanaka, the soft yellow paste for keeping cool in the sun: a round patch on each cheek and a
+    // stripe down the nose. Jonny's are plain brushed circles; Ellis's are pressed with a leaf.
+    const paste = (alpha) => `rgba(244,224,160,${alpha})`;
+    for (const s of [-1, 1]) {
+      ctx.fillStyle = paste(0.35); ellipse(ctx, 20, s * 18, 6.2, 5.4); ctx.fill();
+      ctx.fillStyle = paste(0.72); ellipse(ctx, 20, s * 18, 5, 4.4); ctx.fill();
+      if (her) {
+        // A leaf pressed into the paste: its outline, a midrib and veins.
+        ctx.save(); ctx.translate(20, s * 18); ctx.rotate(s * -0.5);
+        ctx.strokeStyle = 'rgba(196,158,80,.7)'; ctx.lineWidth = 0.8;
+        ctx.beginPath(); ctx.moveTo(-4, 0); ctx.quadraticCurveTo(0, -3, 4, 0); ctx.quadraticCurveTo(0, 3, -4, 0); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-4, 0); ctx.lineTo(4, 0);
+        for (const v of [-1.6, 0.4, 2.2]) { ctx.moveTo(v, 0); ctx.lineTo(v + 1.2, -1.5); ctx.moveTo(v, 0); ctx.lineTo(v + 1.2, 1.5); }
+        ctx.stroke(); ctx.restore();
+      } else {
+        ctx.strokeStyle = 'rgba(214,186,110,.55)'; ctx.lineWidth = 0.8;
+        for (const k of [-2, 0, 2]) { ctx.beginPath(); ctx.moveTo(16.5, s * 18 + k); ctx.quadraticCurveTo(20, s * 18 + k - 0.8, 23.5, s * 18 + k); ctx.stroke(); }
+      }
+    }
+    ctx.fillStyle = paste(0.8); rrect(ctx, 21, -2, 10, 4, 2); ctx.fill();
   } else if (kind === 'sleepmask') {
     // A sleep mask to go with the pyjamas, in the same colours: two soft lobes over the eyes with
     // sleepy closed eyes stitched on, piped round the edge, on a strap round the back of the head,
@@ -1226,6 +1288,166 @@ const outfitIcon = (key, tag, t) => {
     ctx.restore();
     ctx.strokeStyle = '#c49a52'; ctx.lineWidth = 1.2; cone(); ctx.stroke();
     ctx.fillStyle = '#f6e3b4'; ellipse(ctx, 0, -17, 1.6, 1.6); ctx.fill();
+    return;
+  }
+  if (key === 'longyi') {
+    // Jonny's Burmese clothes from the front: the checked longyi down to his ankles, knotted at the
+    // waist, under a cream taikpon jacket with long sleeves, a stand-up collar and buttons down the front.
+    const M = MYANMAR.Jonny;
+    const sarong = () => { ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(9, 0); ctx.quadraticCurveTo(10.6, 11, 10, 21.5); ctx.quadraticCurveTo(0, 23, -10, 21.5); ctx.quadraticCurveTo(-10.6, 11, -9, 0); ctx.closePath(); };
+    ctx.fillStyle = 'rgba(60,40,30,.12)'; ctx.save(); ctx.translate(1, 1.5); sarong(); ctx.fill(); ctx.restore();
+    ctx.fillStyle = M.check; sarong(); ctx.fill();
+    ctx.save(); sarong(); ctx.clip();
+    ctx.fillStyle = M.band; for (let x = -10; x < 11; x += 5) ctx.fillRect(x, 0, 2.2, 24); for (let y = 1; y < 24; y += 5) ctx.fillRect(-11, y, 22, 2.2);
+    ctx.strokeStyle = M.line; ctx.lineWidth = 0.5; ctx.beginPath();
+    for (let x = -6.5; x < 11; x += 5) { ctx.moveTo(x, 0); ctx.lineTo(x, 24); } for (let y = 4.5; y < 24; y += 5) { ctx.moveTo(-11, y); ctx.lineTo(11, y); }
+    ctx.stroke(); ctx.restore();
+    ctx.strokeStyle = '#5fa894'; ctx.lineWidth = 1; sarong(); ctx.stroke();
+    // The fold that falls from the knot.
+    ctx.strokeStyle = 'rgba(78,150,130,.7)'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(2.5, 7); ctx.quadraticCurveTo(3.6, 14, 2.8, 22); ctx.stroke();
+    const jacket = () => {
+      ctx.beginPath(); ctx.moveTo(-4.5, -17.5); ctx.lineTo(4.5, -17.5); ctx.lineTo(10.5, -15.2); ctx.quadraticCurveTo(14, -13.5, 14.8, -9.5); ctx.lineTo(17.5, 7);
+      ctx.lineTo(13.2, 8); ctx.lineTo(10.6, -2.5); ctx.quadraticCurveTo(10.4, 1.5, 10.8, 5); ctx.quadraticCurveTo(0, 6.6, -10.8, 5); ctx.quadraticCurveTo(-10.4, 1.5, -10.6, -2.5);
+      ctx.lineTo(-13.2, 8); ctx.lineTo(-17.5, 7); ctx.lineTo(-14.8, -9.5); ctx.quadraticCurveTo(-14, -13.5, -10.5, -15.2); ctx.closePath();
+    };
+    ctx.fillStyle = 'rgba(60,40,30,.12)'; ctx.save(); ctx.translate(1, 1.5); jacket(); ctx.fill(); ctx.restore();
+    ctx.fillStyle = M.jacket; jacket(); ctx.fill();
+    ctx.save(); jacket(); ctx.clip();
+    ctx.fillStyle = M.cuff; ctx.fillRect(11.5, 5, 8, 3.2); ctx.fillRect(-19.5, 5, 8, 3.2);
+    ctx.fillStyle = 'rgba(255,255,255,.6)'; ellipse(ctx, -6, -9, 3.6, 2.2, -0.4); ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = '#c9b391'; ctx.lineWidth = 1.1; jacket(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, -15.5); ctx.lineTo(0, 6.4); ctx.stroke();
+    for (const y of [-11.5, -6, -0.5]) { ctx.fillStyle = '#c9b391'; ellipse(ctx, 1.9, y, 1, 1); ctx.fill(); }
+    // The knot at the waist, peeping out under the jacket.
+    ctx.fillStyle = '#86c3b0'; ellipse(ctx, 2.4, 7, 3.2, 2.4); ctx.fill();
+    ctx.strokeStyle = '#5fa894'; ctx.lineWidth = 0.9; ellipse(ctx, 2.4, 7, 3.2, 2.4); ctx.stroke();
+    ctx.fillStyle = M.jacket; rrect(ctx, -4.5, -20, 9, 3.8, 1.8); ctx.fill();
+    ctx.strokeStyle = '#c9b391'; ctx.lineWidth = 1; rrect(ctx, -4.5, -20, 9, 3.8, 1.8); ctx.stroke();
+    return;
+  }
+  if (key === 'htamein') {
+    // Ellis's Burmese clothes from the front: a fitted cream eingyi blouse with long sleeves and its
+    // opening to the side, a pink htamein to her ankles woven with acheik waves, and a sheer pink shawl
+    // over her shoulders.
+    const M = MYANMAR.Ellis;
+    const sarong = () => { ctx.beginPath(); ctx.moveTo(-8.5, 0); ctx.lineTo(8.5, 0); ctx.quadraticCurveTo(9.6, 12, 8.6, 21.5); ctx.quadraticCurveTo(0, 22.8, -8.6, 21.5); ctx.quadraticCurveTo(-9.6, 12, -8.5, 0); ctx.closePath(); };
+    ctx.fillStyle = 'rgba(60,40,30,.12)'; ctx.save(); ctx.translate(1, 1.5); sarong(); ctx.fill(); ctx.restore();
+    ctx.fillStyle = M.main; sarong(); ctx.fill();
+    ctx.save(); sarong(); ctx.clip();
+    for (const [y0, i] of [[9.5, 0], [14, 1], [18.5, 2]]) {
+      for (const [col, w, off] of [[M.deep, 2.2, 0], [M.cream, 0.9, 0], [M.gold, 0.6, 1.9]]) {
+        ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath();
+        for (let x = -11; x <= 11; x += 1) { const y = y0 + off + Math.sin(x * 0.75 + i * 1.6) * 1.4; ctx[x === -11 ? 'moveTo' : 'lineTo'](x, y); }
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+    ctx.strokeStyle = M.deep; ctx.lineWidth = 1; sarong(); ctx.stroke();
+    const blouse = () => {
+      ctx.beginPath(); ctx.moveTo(-4, -17.5); ctx.lineTo(4, -17.5); ctx.lineTo(10, -15.2); ctx.quadraticCurveTo(13.5, -13.5, 14.2, -9.5); ctx.lineTo(16.8, 7);
+      ctx.lineTo(12.6, 8); ctx.lineTo(10, -2.5); ctx.quadraticCurveTo(9.4, 0.5, 9.8, 2.8); ctx.quadraticCurveTo(0, 4.6, -9.8, 2.8); ctx.quadraticCurveTo(-9.4, 0.5, -10, -2.5);
+      ctx.lineTo(-12.6, 8); ctx.lineTo(-16.8, 7); ctx.lineTo(-14.2, -9.5); ctx.quadraticCurveTo(-13.5, -13.5, -10, -15.2); ctx.closePath();
+    };
+    ctx.fillStyle = 'rgba(60,40,30,.12)'; ctx.save(); ctx.translate(1, 1.5); blouse(); ctx.fill(); ctx.restore();
+    ctx.fillStyle = M.blouse; blouse(); ctx.fill();
+    ctx.save(); blouse(); ctx.clip();
+    ctx.fillStyle = M.cuff; ctx.fillRect(11, 5, 8, 3.2); ctx.fillRect(-19, 5, 8, 3.2);
+    ctx.restore();
+    ctx.strokeStyle = M.lace; ctx.lineWidth = 1.1; blouse(); ctx.stroke();
+    ctx.fillStyle = M.lace; for (let x = -7.5; x <= 7.5; x += 2.5) { ellipse(ctx, x, 2.4 + 0.9 * (1 - (x / 9.8) ** 2) - 1.4, 0.55, 0.55); ctx.fill(); }
+    // The opening across to her side, with little gold buttons.
+    ctx.beginPath(); ctx.moveTo(0.5, -15.5); ctx.quadraticCurveTo(2.5, -10.5, 9.6, -8.5); ctx.stroke();
+    ctx.fillStyle = M.gold; for (const [x, y] of [[2.6, -11.8], [5.6, -9.6], [8.2, -8.7]]) { ellipse(ctx, x, y, 0.85, 0.85); ctx.fill(); }
+    // The sheer shawl over both shoulders, falling down in front.
+    const shawl = (s) => { ctx.beginPath(); ctx.moveTo(s * 4, -17); ctx.quadraticCurveTo(s * 12, -16, s * 13, -9); ctx.quadraticCurveTo(s * 15, 4, s * 13.5, 15); ctx.lineTo(s * 9.5, 14); ctx.quadraticCurveTo(s * 10.6, 3, s * 9, -8); ctx.quadraticCurveTo(s * 8, -13, s * 2.5, -14.5); ctx.closePath(); };
+    for (const s of [-1, 1]) {
+      ctx.fillStyle = M.shawl; shawl(s); ctx.fill();
+      ctx.strokeStyle = M.shawlEdge; ctx.lineWidth = 0.8; ctx.setLineDash([1, 1.6]); shawl(s); ctx.stroke(); ctx.setLineDash([]);
+    }
+    ctx.fillStyle = M.blouse; rrect(ctx, -4, -20, 8, 3.6, 1.8); ctx.fill();
+    ctx.strokeStyle = M.lace; ctx.lineWidth = 1; rrect(ctx, -4, -20, 8, 3.6, 1.8); ctx.stroke();
+    return;
+  }
+  if (key === 'gaungbaung') {
+    // Jonny's gaung baung from the front: soft peach silk wrapped round the head in folds, tied at the
+    // side with its flap fanning up and out.
+    ctx.translate(1, 3);
+    // On the top of his head, so it reads as something worn: his ears, his sleepy eyes and pink cheeks.
+    ctx.fillStyle = '#b98a5e'; ctx.beginPath(); ctx.ellipse(0, 14, 17, 15, 0, Math.PI, TAU); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#a8794f'; ellipse(ctx, -14, 4, 3.4, 4.2, -0.5); ctx.fill(); ellipse(ctx, 14, 4, 3.4, 4.2, 0.5); ctx.fill();
+    for (const s of [-1, 1]) {
+      ctx.strokeStyle = '#3e2818'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(s * 6 - 2, 9); ctx.quadraticCurveTo(s * 6, 10.9, s * 6 + 2, 9); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,140,170,.75)'; ellipse(ctx, s * 10.5, 12, 2.4, 1.5); ctx.fill();
+    }
+    // The crown, then the twisted roll of cloth round its foot, then the fan of cloth from the knot.
+    const crown = () => { ctx.beginPath(); ctx.ellipse(0, -2, 13, 11, 0, Math.PI, TAU); ctx.closePath(); };
+    ctx.fillStyle = 'rgba(60,40,30,.12)'; ctx.save(); ctx.translate(1, 1.5); crown(); ctx.fill(); ctx.restore();
+    ctx.fillStyle = '#f7bd92'; crown(); ctx.fill();
+    ctx.save(); crown(); ctx.clip();
+    ctx.strokeStyle = 'rgba(214,138,92,.5)'; ctx.lineWidth = 1;
+    for (const d of [-8, -2, 4, 10]) { ctx.beginPath(); ctx.moveTo(d - 5, -13); ctx.lineTo(d + 2, -1); ctx.stroke(); }
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; ellipse(ctx, 4, -9, 4, 2, 0.3); ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = '#e6a173'; ctx.lineWidth = 1; crown(); ctx.stroke();
+    const roll = () => rrect(ctx, -17, -4, 34, 8.5, 4.25);
+    ctx.fillStyle = 'rgba(60,40,30,.12)'; ctx.save(); ctx.translate(1, 1.5); roll(); ctx.fill(); ctx.restore();
+    ctx.fillStyle = '#ffd3b0'; roll(); ctx.fill();
+    ctx.save(); roll(); ctx.clip();
+    ctx.strokeStyle = 'rgba(214,138,92,.55)'; ctx.lineWidth = 1.1;
+    for (let x = -16; x <= 16; x += 4.2) { ctx.beginPath(); ctx.moveTo(x - 1.5, -4); ctx.quadraticCurveTo(x + 1, 0, x + 2.5, 4.5); ctx.stroke(); }
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-14, -1.8); ctx.lineTo(14, -1.8); ctx.stroke();
+    ctx.restore();
+    ctx.strokeStyle = '#e6a173'; ctx.lineWidth = 1; roll(); ctx.stroke();
+    const flap = () => { ctx.beginPath(); ctx.moveTo(-10, -3); ctx.quadraticCurveTo(-18, -6, -20.5, -13); ctx.quadraticCurveTo(-20, -19.5, -14, -18.5); ctx.quadraticCurveTo(-9.5, -15, -7, -6); ctx.closePath(); };
+    ctx.fillStyle = 'rgba(60,40,30,.12)'; ctx.save(); ctx.translate(1, 1.5); flap(); ctx.fill(); ctx.restore();
+    ctx.fillStyle = '#ffc79c'; flap(); ctx.fill();
+    ctx.strokeStyle = 'rgba(214,138,92,.5)'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(-9, -4); ctx.quadraticCurveTo(-15, -9, -16.5, -17); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; ellipse(ctx, -17, -11, 1.3, 2.6, 0.4); ctx.fill();
+    ctx.strokeStyle = '#e6a173'; ctx.lineWidth = 1; flap(); ctx.stroke();
+    ctx.fillStyle = '#f2b386'; ellipse(ctx, -9.5, -2, 3.6, 3); ctx.fill();
+    ctx.strokeStyle = '#e6a173'; ctx.lineWidth = 0.8; ellipse(ctx, -9.5, -2, 3.6, 3); ctx.stroke();
+    return;
+  }
+  if (key === 'padauk') {
+    // A sprig of padauk: little golden flowers in clusters along a twig, with green leaves.
+    ctx.strokeStyle = '#8a9e5a'; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-14, 18); ctx.quadraticCurveTo(-5, 6, 5, -7); ctx.moveTo(-3, 3); ctx.quadraticCurveTo(4, 1, 11, -3); ctx.stroke();
+    for (const [x, y, a] of [[-10, 11, -0.9], [-1, 9, 0.4], [-6, 1, -1.5], [8, 3, 0.2]]) {
+      ctx.fillStyle = '#8cc084'; ellipse(ctx, x, y, 6, 2.5, a); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * 5, y - Math.sin(a) * 5); ctx.lineTo(x + Math.cos(a) * 5, y + Math.sin(a) * 5); ctx.stroke();
+    }
+    for (const [x, y, r] of [[5, -8, 3.6], [10, -4, 3.2], [1, -12.5, 3.2], [8.5, -13, 3], [13.5, -9.5, 2.6], [-2.5, -6, 2.8], [5, -17, 2.6], [13, -15.5, 2.2], [12, -1, 2.4], [-5, -1.5, 2.2]]) {
+      ctx.fillStyle = 'rgba(60,40,30,.13)'; ellipse(ctx, x + 0.7, y + 1, r, r); ctx.fill();
+      plumBlossom(x, y, r * 1.05, '#ffcf3a', '#f29d0b');
+    }
+    return;
+  }
+  if (key === 'thanaka') {
+    // Thanaka on a little capybara face: a round patch on each cheek and a stripe down the nose,
+    // brushed plain for Jonny and pressed with a leaf for Ellis.
+    // A capybara's face: long and boxy, little ears up top, and a broad muzzle.
+    ctx.fillStyle = '#a8794f'; for (const s of [-1, 1]) { ellipse(ctx, s * 10.5, -14.5, 3.2, 3.8, s * 0.3); ctx.fill(); }
+    ctx.fillStyle = '#b98a5e'; rrect(ctx, -14, -16, 28, 33, 13); ctx.fill();
+    ctx.fillStyle = '#ad7f55'; rrect(ctx, -11.5, 4, 23, 12, 6); ctx.fill();
+    ctx.fillStyle = '#5a3a26'; rrect(ctx, -6, 6.5, 12, 3.2, 1.6); ctx.fill();
+    ctx.strokeStyle = 'rgba(90,58,38,.5)'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(0, 9.7); ctx.lineTo(0, 12.5); ctx.stroke();
+    const paste = (alpha) => `rgba(244,224,160,${alpha})`;
+    ctx.fillStyle = paste(0.85); rrect(ctx, -1.8, -14, 3.6, 16, 1.8); ctx.fill();
+    for (const s of [-1, 1]) {
+      ctx.fillStyle = paste(0.45); ellipse(ctx, s * 9.5, 1.5, 5.2, 4.8); ctx.fill();
+      ctx.fillStyle = paste(0.9); ellipse(ctx, s * 9.5, 1.5, 4.3, 3.9); ctx.fill();
+      if (her) {
+        ctx.save(); ctx.translate(s * 9.5, 1.5); ctx.rotate(s * 0.6);
+        ctx.strokeStyle = 'rgba(196,158,80,.75)'; ctx.lineWidth = 0.6;
+        ctx.beginPath(); ctx.moveTo(-3, 0); ctx.quadraticCurveTo(0, -2.2, 3, 0); ctx.quadraticCurveTo(0, 2.2, -3, 0); ctx.moveTo(-3, 0); ctx.lineTo(3, 0); ctx.stroke(); ctx.restore();
+      } else {
+        ctx.strokeStyle = 'rgba(214,186,110,.6)'; ctx.lineWidth = 0.6;
+        for (const k of [-1.6, 0, 1.6]) { ctx.beginPath(); ctx.moveTo(s * 9.5 - 3, 1.5 + k); ctx.quadraticCurveTo(s * 9.5, 0.9 + k, s * 9.5 + 3, 1.5 + k); ctx.stroke(); }
+      }
+      if (her) { ctx.fillStyle = '#2e1d12'; ellipse(ctx, s * 6.5, -7, 1.5, 1.6); ctx.fill(); ctx.fillStyle = '#fff'; ellipse(ctx, s * 6.5 + 0.5, -7.5, 0.5, 0.5); ctx.fill(); }
+      else { ctx.strokeStyle = '#3e2818'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(s * 6.5 - 2, -7.5); ctx.quadraticCurveTo(s * 6.5, -5.6, s * 6.5 + 2, -7.5); ctx.stroke(); }
+    }
     return;
   }
   if (key === 'aodai') {

@@ -2,20 +2,20 @@
 import { redis, reply } from '../_lib/core.js';
 
 // What each one can wear from their own wardrobe: one thing on the head, one on the face, one at the
-// neck, and one outfit (pyjamas, swimwear, a Christmas jumper, a Lunar New Year top, qipao or áo dài, a
-// graduation gown or wedding clothes).
+// neck, and one outfit (pyjamas, swimwear, a Christmas jumper, a Lunar New Year top, qipao, áo dài,
+// Burmese longyi or htamein, a graduation gown or wedding clothes).
 const WARDROBES = {
   Jonny: {
-    head: ['beanie', 'cap', 'bucket', 'chef', 'headphones', 'souwester', 'umbrella', 'earmuffs', 'santa', 'antlers', 'witch', 'party', 'mortarboard', 'tophat', 'luckycap', 'nonla'],
-    face: ['sunglasses', 'specs', 'snorkel', 'goggles', 'sleepmask'],
+    head: ['beanie', 'cap', 'bucket', 'chef', 'headphones', 'souwester', 'umbrella', 'earmuffs', 'santa', 'antlers', 'witch', 'party', 'mortarboard', 'tophat', 'luckycap', 'nonla', 'gaungbaung'],
+    face: ['sunglasses', 'specs', 'snorkel', 'goggles', 'thanaka', 'sleepmask'],
     neck: ['bowtie', 'scarf', 'lei', 'swimring', 'lights'],
-    body: ['pjs', 'trunks', 'jumper', 'lunartop', 'aodai', 'gradgown', 'tux'],
+    body: ['pjs', 'trunks', 'jumper', 'lunartop', 'aodai', 'longyi', 'gradgown', 'tux'],
   },
   Ellis: {
-    head: ['bow', 'sunhat', 'beret', 'crown', 'bunny', 'umbrella', 'earmuffs', 'bobble', 'santa', 'antlers', 'witch', 'party', 'mortarboard', 'tiara', 'buns', 'nonla'],
-    face: ['hearts', 'specs', 'snorkel', 'goggles', 'stars', 'sleepmask'],
+    head: ['bow', 'sunhat', 'beret', 'crown', 'bunny', 'umbrella', 'earmuffs', 'bobble', 'santa', 'antlers', 'witch', 'party', 'mortarboard', 'tiara', 'buns', 'nonla', 'padauk'],
+    face: ['hearts', 'specs', 'snorkel', 'goggles', 'stars', 'thanaka', 'sleepmask'],
     neck: ['pearls', 'scarf', 'lei', 'swimring', 'lights'],
-    body: ['pjs', 'swimsuit', 'jumper', 'qipao', 'aodai', 'gradgown', 'gown'],
+    body: ['pjs', 'swimsuit', 'jumper', 'qipao', 'aodai', 'htamein', 'gradgown', 'gown'],
   },
 };
 
