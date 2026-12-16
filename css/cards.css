@@ -150,11 +150,16 @@
 .trips .updated{margin-top:8px;font-size:11px;color:var(--soft)}
 .trips .ontime{color:light-dark(#2f8a5f,#8fe0b5);font-weight:600}
 .trips li.off .time{text-decoration:line-through;opacity:.55}
-.trips .omw{position:relative;width:38px;min-height:38px;padding:0;border-radius:50%;background:transparent;box-shadow:inset 0 0 0 1.5px var(--line);color:light-dark(var(--me-ink),var(--me));display:grid;place-items:center;transition:transform .15s ease}
-.trips .omw svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;overflow:visible}
+/* The on-my-way heart: soft in your colour, then full with a shine once tapped (deeper on a light screen,
+   where the pastel alone washes out). */
+.trips .omw{position:relative;width:38px;min-height:38px;padding:0;border-radius:50%;background:transparent;box-shadow:none;display:grid;place-items:center;transition:transform .15s ease,background .2s ease}
+.trips .omw svg{width:22px;height:22px;overflow:visible}
+.trips .omw .h{fill:light-dark(color-mix(in srgb,color-mix(in srgb,var(--me) 80%,var(--me-ink)) 60%,transparent),color-mix(in srgb,var(--me) 72%,transparent));transition:fill .2s ease}
+.trips .omw .s{fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;opacity:.45}
 .trips .omw:active{transform:scale(.88)}
-.trips .omw[aria-pressed=true]{background:var(--me);box-shadow:none;color:var(--me-ink)}
-.trips .omw[aria-pressed=true] svg{fill:currentColor}
+.trips .omw[aria-pressed=true]{background:light-dark(color-mix(in srgb,var(--me) 45%,transparent),color-mix(in srgb,var(--me) 24%,transparent))}
+.trips .omw[aria-pressed=true] .h{fill:light-dark(color-mix(in srgb,var(--me) 80%,var(--me-ink)),var(--me))}
+.trips .omw[aria-pressed=true] .s{opacity:.9}
 .trips .omw:disabled{opacity:.28}
 .trips .omw[aria-pressed=true]:disabled{opacity:.7}
 /* Just picked: the heart gives a little thump, and two tiny hearts float up out of it. */

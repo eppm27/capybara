@@ -432,6 +432,57 @@ const wornOnHead = (kind, tag) => {
       ctx.fillStyle = '#fffaf2'; ellipse(ctx, -12, s * 22, 4.2, 3.6); ctx.fill();
       ctx.fillStyle = 'rgba(255,255,255,.55)'; ellipse(ctx, -16, s * 22 - 4, 2.4, 1.2); ctx.fill();
     }
+  } else if (kind === 'luckycap') {
+    // Jonny's Lunar New Year cap: a little round silk cap in six red panels with a gold band, a red
+    // knot on top and a gold coin at the front.
+    const x = -7;
+    shade(x, 0, 15, 15);
+    const top = column(x, 0, 3.5, 14.5, 13.5, LUNAR_TOP.gold, '#dcae38');
+    ctx.fillStyle = LUNAR_TOP.main; ellipse(ctx, top.x, top.y, 13.5, 13.5); ctx.fill();
+    ctx.strokeStyle = LUNAR_TOP.deep; ctx.lineWidth = 1;
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + 0.3; ctx.beginPath(); ctx.moveTo(top.x, top.y); ctx.lineTo(top.x + Math.cos(a) * 13.5, top.y + Math.sin(a) * 13.5); ctx.stroke(); }
+    const g = ctx.createRadialGradient(top.x - 4, top.y - 5, 1, top.x, top.y, 14);
+    g.addColorStop(0, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ellipse(ctx, top.x, top.y, 13.5, 13.5); ctx.fill();
+    ctx.fillStyle = LUNAR_TOP.gold; ellipse(ctx, x + 14, 0, 2.6, 2.6); ctx.fill();
+    ctx.fillStyle = LUNAR_TOP.deep; rrect(ctx, x + 13.2, -0.8, 1.6, 1.6, 0.4); ctx.fill();
+    ctx.fillStyle = 'rgba(60,40,30,.2)'; ellipse(ctx, top.x + 0.8, top.y + 1, 3.6, 3.6); ctx.fill();
+    ctx.fillStyle = '#c8414c'; ellipse(ctx, top.x, top.y, 3.6, 3.6); ctx.fill();
+    ctx.strokeStyle = '#e8737c'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.arc(top.x, top.y, 2, 0.4, 4.4); ctx.stroke();
+  } else if (kind === 'buns') {
+    // Ellis's Lunar New Year buns: two round buns up on top of her head, between her ears and back from
+    // her eyes, each a coil of red silk ringed in gold, gold tassels trailing back, and a plum blossom
+    // pinned in one.
+    for (const s of [-1, 1]) {
+      const bx = -12, by = s * 13.5, r = 7.2;
+      ctx.strokeStyle = LUNAR_TOP.gold; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
+      for (const d of [-1.6, 1.6]) { ctx.beginPath(); ctx.moveTo(bx - 5, by + d); ctx.quadraticCurveTo(bx - 13, by + d * 1.6 + s * 3, bx - 19, by + d * 1.2 + s * 6); ctx.stroke(); }
+      ctx.fillStyle = LUNAR_TOP.gold; ellipse(ctx, bx - 19.5, by + s * 6, 1.7, 1.7); ctx.fill();
+      shade(bx, by, r + 0.5, r + 0.5);
+      const top = column(bx, by, 4.5, r + 0.6, r, LUNAR_TOP.gold, '#dcae38');
+      ctx.fillStyle = LUNAR_TOP.main; ellipse(ctx, top.x, top.y, r, r); ctx.fill();
+      bunCoil(top.x, top.y, r, 'rgba(140,28,44,.42)');
+      ctx.fillStyle = 'rgba(255,255,255,.32)'; ellipse(ctx, top.x - 2.8, top.y - 2.6, 2.4, 1.6, -0.6); ctx.fill();
+      if (s > 0) plumBlossom(top.x + 4, top.y + 4.5, 4.6, '#fff6f1', LUNAR_TOP.gold);
+    }
+  } else if (kind === 'nonla') {
+    // A conical hat (nón lá): a wide palm-leaf cone over the whole head, its rings and ribs running up
+    // to the tip, which leans toward us a little, and a painted band in their colour.
+    const x = -8, R = 22, h = 9;
+    const tip = { x: x + hatUp.x * h, y: hatUp.y * h };
+    const ring = (f) => ellipse(ctx, x + (tip.x - x) * (1 - f), tip.y * (1 - f), R * f, R * f);
+    shade(x, 0, R, R);
+    ctx.fillStyle = '#ead29a'; ellipse(ctx, x, 0, R, R); ctx.fill();
+    const g = ctx.createRadialGradient(tip.x - 5, tip.y - 5, 1, tip.x, tip.y, R * 1.1);
+    g.addColorStop(0, '#fff4d4'); g.addColorStop(1, 'rgba(234,210,154,0)');
+    ctx.fillStyle = g; ellipse(ctx, x, 0, R, R); ctx.fill();
+    ctx.strokeStyle = 'rgba(176,138,72,.32)'; ctx.lineWidth = 0.8;
+    for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU; ctx.beginPath(); ctx.moveTo(tip.x, tip.y); ctx.lineTo(x + Math.cos(a) * R, Math.sin(a) * R); ctx.stroke(); }
+    ctx.strokeStyle = 'rgba(176,138,72,.45)'; ctx.lineWidth = 0.9;
+    for (const f of [0.84, 0.66, 0.3, 0.14]) { ring(f); ctx.stroke(); }
+    ctx.strokeStyle = wc.main; ctx.lineWidth = 2.6; ring(0.48); ctx.stroke();
+    ctx.strokeStyle = '#c49a52'; ctx.lineWidth = 1.6; ellipse(ctx, x, 0, R, R); ctx.stroke();
+    ctx.fillStyle = '#f6e3b4'; ellipse(ctx, tip.x, tip.y, 1.8, 1.8); ctx.fill();
   } else if (kind === 'sunhat') {
     // A wide straw brim resting on the crown, a ribbon round the crown with a little white flower;
     // the eyes, out at the sides, peek out from under the brim.
@@ -1062,9 +1113,9 @@ const outfitIcon = (key, tag, t) => {
     return;
   }
   if (key === 'lunartop') {
-    // A Lunar New Year top: red with a gold stand-up collar, gold knot buttons down the front, gold
-    // cuffs and hem, and little plum blossoms.
-    const L = LUNAR_TOP[her ? 'Ellis' : 'Jonny'];
+    // Jonny's Lunar New Year top: red with a gold stand-up collar, gold knot buttons down the front,
+    // gold cuffs and hem, and little plum blossoms.
+    const L = LUNAR_TOP;
     const body = () => {
       ctx.beginPath(); ctx.moveTo(-7, -17); ctx.lineTo(7, -17); ctx.lineTo(17, -11); ctx.lineTo(20, 9); ctx.lineTo(14, 10.5); ctx.lineTo(11, -2);
       ctx.lineTo(11, 17); ctx.lineTo(-11, 17); ctx.lineTo(-11, -2); ctx.lineTo(-14, 10.5); ctx.lineTo(-20, 9); ctx.lineTo(-17, -11); ctx.closePath();
@@ -1083,6 +1134,137 @@ const outfitIcon = (key, tag, t) => {
       ctx.strokeStyle = L.gold; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(-3.6, y); ctx.lineTo(3.6, y); ctx.stroke();
       ctx.fillStyle = L.gold; ellipse(ctx, 0, y, 1.5, 1.5); ctx.fill();
     }
+    return;
+  }
+  if (key === 'qipao') {
+    // Ellis's qipao, matching Jonny's top: red, fitted, with little cap sleeves, a gold stand-up
+    // collar, the curved gold opening across the front closed with gold knots, a slit at the hem, and
+    // gold blossoms.
+    const Q = QIPAO;
+    const dress = () => {
+      ctx.beginPath(); ctx.moveTo(-5, -17); ctx.lineTo(5, -17); ctx.lineTo(12, -14); ctx.quadraticCurveTo(15.5, -11, 14, -7); ctx.lineTo(8.6, -6.5);
+      ctx.quadraticCurveTo(6.4, 0, 8, 4); ctx.lineTo(10, 19); ctx.lineTo(-10, 19); ctx.lineTo(-8, 4); ctx.quadraticCurveTo(-6.4, 0, -8.6, -6.5);
+      ctx.lineTo(-14, -7); ctx.quadraticCurveTo(-15.5, -11, -12, -14); ctx.closePath();
+    };
+    ctx.fillStyle = 'rgba(60,40,30,.12)'; ctx.save(); ctx.translate(1, 1.5); dress(); ctx.fill(); ctx.restore();
+    ctx.fillStyle = Q.main; dress(); ctx.fill();
+    ctx.save(); dress(); ctx.clip();
+    plumBlossom(-3.5, 3, 3.6, Q.bloom, Q.mid); plumBlossom(4.5, 12, 3.2, Q.bloom, Q.mid); plumBlossom(-9.5, -11, 2.6, Q.bloom, Q.mid);
+    ctx.fillStyle = Q.gold; for (const [x, y] of [[3, -1], [-6, 9], [6, 16], [-1, -7]]) { ellipse(ctx, x, y, 0.7, 0.7); ctx.fill(); }
+    ctx.fillStyle = 'rgba(255,255,255,.2)'; ellipse(ctx, -4, -9, 3.5, 2.2, -0.3); ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = Q.deep; ctx.lineWidth = 1.3; dress(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(7.2, 19); ctx.lineTo(6.4, 12.5); ctx.stroke();
+    ctx.strokeStyle = Q.trim; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(0, -15.5); ctx.quadraticCurveTo(2, -9.5, 9, -8.5); ctx.stroke();
+    // Two round knot buttons on the opening (frog loops are too fine to read this small).
+    for (const u of [0.38, 0.8]) {
+      const x = 2 * (1 - u) * u * 2 + u * u * 9, y = (1 - u) ** 2 * -15.5 + 2 * (1 - u) * u * -9.5 + u * u * -8.5;
+      ctx.fillStyle = Q.deep; ellipse(ctx, x + 0.3, y + 0.4, 1.5, 1.5); ctx.fill();
+      ctx.fillStyle = Q.knot; ellipse(ctx, x, y, 1.5, 1.5); ctx.fill();
+    }
+    ctx.fillStyle = Q.trim; rrect(ctx, -5, -19.8, 10, 4, 2); ctx.fill();
+    ctx.strokeStyle = Q.deep; ctx.lineWidth = 1; rrect(ctx, -5, -19.8, 10, 4, 2); ctx.stroke();
+    return;
+  }
+  if (key === 'luckycap') {
+    // Jonny's cap from the front: a red silk dome in panels on a gold band, a red knot on top and a
+    // gold coin at the front.
+    ctx.translate(0, 6);
+    ctx.fillStyle = 'rgba(60,40,30,.12)'; ctx.beginPath(); ctx.ellipse(1, 1.5, 16, 15, 0, Math.PI, TAU); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = LUNAR_TOP.main; ctx.beginPath(); ctx.ellipse(0, 0, 16, 15, 0, Math.PI, TAU); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = LUNAR_TOP.deep; ctx.lineWidth = 1;
+    for (const x of [-9, 0, 9]) { ctx.beginPath(); ctx.moveTo(0, -15); ctx.quadraticCurveTo(x * 1.1, -8, x * 1.25, 0); ctx.stroke(); }
+    ctx.fillStyle = 'rgba(255,255,255,.25)'; ellipse(ctx, -6, -9, 4, 2.4, -0.5); ctx.fill();
+    ctx.fillStyle = LUNAR_TOP.gold; rrect(ctx, -16.5, -3.5, 33, 5, 2.5); ctx.fill();
+    ctx.fillStyle = LUNAR_TOP.gold; ellipse(ctx, 0, -7.5, 3, 3); ctx.fill();
+    ctx.fillStyle = LUNAR_TOP.deep; rrect(ctx, -0.9, -8.4, 1.8, 1.8, 0.4); ctx.fill();
+    ctx.fillStyle = '#c8414c'; ellipse(ctx, 0, -18, 3.8, 3.8); ctx.fill();
+    ctx.strokeStyle = '#e8737c'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.arc(0, -18, 2.1, 0.4, 4.4); ctx.stroke();
+    return;
+  }
+  if (key === 'buns') {
+    // Ellis's buns from the front, on the top of a little capybara head: two red silk bun covers with
+    // gold ribbons, gold tassels hanging down at the sides and a plum blossom.
+    ctx.translate(0, 3);
+    ctx.fillStyle = '#b98a5e'; ctx.beginPath(); ctx.ellipse(0, 14, 17, 15, 0, Math.PI, TAU); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#a8794f'; ellipse(ctx, -14, 2, 3.4, 4.2, -0.5); ctx.fill(); ellipse(ctx, 14, 2, 3.4, 4.2, 0.5); ctx.fill();
+    // Her eyes and rosy cheeks peeking out under the buns.
+    for (const s of [-1, 1]) {
+      ctx.fillStyle = '#2e1d12'; ellipse(ctx, s * 6, 9.5, 1.5, 1.6); ctx.fill();
+      ctx.fillStyle = '#fff'; ellipse(ctx, s * 6 + 0.5, 9, 0.5, 0.5); ctx.fill();
+      ctx.fillStyle = 'rgba(255,140,170,.75)'; ellipse(ctx, s * 10.5, 12, 2.4, 1.5); ctx.fill();
+    }
+    for (const s of [-1, 1]) {
+      const x = s * 9.5;
+      ctx.strokeStyle = LUNAR_TOP.gold; ctx.lineWidth = 1.4;
+      for (const d of [0, 2]) { ctx.beginPath(); ctx.moveTo(x + s * 6, -3); ctx.quadraticCurveTo(x + s * (8.6 + d), 1.5, x + s * (8.6 + d), 7); ctx.stroke(); }
+      ctx.fillStyle = LUNAR_TOP.gold; ellipse(ctx, x + s * 9.6, 8, 1.8, 1.8); ctx.fill();
+      ctx.fillStyle = 'rgba(60,40,30,.14)'; ellipse(ctx, x + 1, -4, 8, 8); ctx.fill();
+      ctx.fillStyle = LUNAR_TOP.main; ellipse(ctx, x, -5.5, 8, 8); ctx.fill();
+      // The coil of the bun, curving round it, and a gold band where it sits on the head.
+      ctx.strokeStyle = 'rgba(140,28,44,.42)'; ctx.lineWidth = 1.1; ctx.lineCap = 'round';
+      for (const [w, h] of [[5.6, 6.2], [3, 3.4]]) { ctx.beginPath(); ctx.ellipse(x + 0.4, -6.2, w, h, 0, Math.PI * 1.05, Math.PI * 2.25); ctx.stroke(); }
+      ctx.strokeStyle = LUNAR_TOP.gold; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 7.6, -3); ctx.quadraticCurveTo(x, -0.5, x + 7.6, -3); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.3)'; ellipse(ctx, x - 3, -9.5, 2.6, 1.7, -0.5); ctx.fill();
+    }
+    plumBlossom(14, -12, 4.6, '#fff6f1', LUNAR_TOP.gold);
+    return;
+  }
+  if (key === 'nonla') {
+    // The conical hat from the side: a wide, shallow cone with its rings, a band in their colour and
+    // the ribbon that ties under the chin.
+    ctx.translate(0, 5);
+    const cone = () => { ctx.beginPath(); ctx.moveTo(-22, 3); ctx.lineTo(0, -17); ctx.lineTo(22, 3); ctx.quadraticCurveTo(0, 8, -22, 3); ctx.closePath(); };
+    ctx.strokeStyle = wc.main; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(-12, 5); ctx.quadraticCurveTo(0, 21, 12, 5); ctx.stroke();
+    ctx.fillStyle = 'rgba(60,40,30,.12)'; ctx.save(); ctx.translate(1, 1.5); cone(); ctx.fill(); ctx.restore();
+    ctx.fillStyle = '#ead29a'; cone(); ctx.fill();
+    ctx.save(); cone(); ctx.clip();
+    ctx.fillStyle = '#f6e3b4'; ctx.beginPath(); ctx.moveTo(0, -17); ctx.lineTo(-22, 3); ctx.lineTo(-5, 6); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(176,138,72,.45)'; ctx.lineWidth = 0.9;
+    for (const y of [-11, -5, 1]) { ctx.beginPath(); ctx.moveTo(-24, y + 2); ctx.quadraticCurveTo(0, y + 5.5, 24, y + 2); ctx.stroke(); }
+    ctx.fillStyle = wc.main; ctx.beginPath(); ctx.moveTo(-24, -6); ctx.quadraticCurveTo(0, -2.5, 24, -6); ctx.lineTo(24, -3.4); ctx.quadraticCurveTo(0, 0.2, -24, -3.4); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = '#c49a52'; ctx.lineWidth = 1.2; cone(); ctx.stroke();
+    ctx.fillStyle = '#f6e3b4'; ellipse(ctx, 0, -17, 1.6, 1.6); ctx.fill();
+    return;
+  }
+  if (key === 'aodai') {
+    // An áo dài: a fitted silk top with long sleeves and a stand-up collar, slit at the waist into a
+    // long front panel over wide white trousers that show at the sides and below the hem, and the opening from the collar across to the side.
+    // Jonny's is periwinkle with gold brocade rings and a gold collar, Ellis's yellow with a peach blossom branch.
+    const A = AODAI[her ? 'Ellis' : 'Jonny'];
+    ctx.translate(0, -1);
+    // Wide white silk trousers, flaring to the floor: they show through the side slits and below the hem.
+    const pants = () => {
+      ctx.beginPath(); ctx.moveTo(-7, -1); ctx.lineTo(7, -1); ctx.quadraticCurveTo(10, 9, 12.5, 22.5); ctx.lineTo(1.6, 22.5); ctx.lineTo(0, 15);
+      ctx.lineTo(-1.6, 22.5); ctx.lineTo(-12.5, 22.5); ctx.quadraticCurveTo(-10, 9, -7, -1); ctx.closePath();
+    };
+    ctx.fillStyle = '#fffdf9'; pants(); ctx.fill();
+    ctx.strokeStyle = '#d8c8b4'; ctx.lineWidth = 1; pants(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(190,170,150,.45)'; ctx.lineWidth = 0.8;
+    ctx.beginPath(); ctx.moveTo(-9.5, 8); ctx.quadraticCurveTo(-9.5, 16, -8.5, 22); ctx.moveTo(9.5, 8); ctx.quadraticCurveTo(9.5, 16, 8.5, 22); ctx.stroke();
+    const dress = () => {
+      ctx.beginPath(); ctx.moveTo(-4.5, -17.5); ctx.lineTo(4.5, -17.5); ctx.lineTo(10.5, -15.2); ctx.quadraticCurveTo(14, -13.5, 14.8, -9.5); ctx.lineTo(17.5, 7);
+      ctx.lineTo(13.2, 8); ctx.lineTo(10.4, -4.5); ctx.quadraticCurveTo(6.8, -2.5, 6.8, 1); ctx.quadraticCurveTo(7.2, 10, 7.8, 18); ctx.quadraticCurveTo(0, 19.4, -7.8, 18); ctx.quadraticCurveTo(-7.2, 10, -6.8, 1);
+      ctx.quadraticCurveTo(-6.8, -2.5, -10.4, -4.5); ctx.lineTo(-13.2, 8); ctx.lineTo(-17.5, 7); ctx.lineTo(-14.8, -9.5); ctx.quadraticCurveTo(-14, -13.5, -10.5, -15.2); ctx.closePath();
+    };
+    ctx.fillStyle = 'rgba(60,40,30,.12)'; ctx.save(); ctx.translate(1, 1.5); dress(); ctx.fill(); ctx.restore();
+    ctx.fillStyle = A.main; dress(); ctx.fill();
+    ctx.save(); dress(); ctx.clip();
+    if (her) peachBranch([[-6, 17.5], [-3, 11], [2, 4], [5, -4]], [[-4.5, 13, 2.8], [1, 6, 3.2], [5, -3, 2.6], [-9.5, -9, 2.2], [10, -11, 2]], [[-5.5, 16.5], [3.5, 11], [-1, 1]], A, 0.9);
+    else {
+      for (const [x, y] of [[-3.5, 3], [3.5, 10], [-2.5, 15], [-9, -9], [9.5, -10], [2.5, -5]]) medallion(x, y, 1.9, A.print);
+    }
+    ctx.fillStyle = A.cuff; ctx.fillRect(11.5, 5, 8, 3.5); ctx.fillRect(-19.5, 5, 8, 3.5);
+    const g = ctx.createLinearGradient(-12, -18, 10, 10);
+    g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255,.28)'); g.addColorStop(0.58, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(-20, -20, 40, 42);
+    ctx.restore();
+    ctx.strokeStyle = A.deep; ctx.lineWidth = 1.1; dress(); ctx.stroke();
+    ctx.strokeStyle = A.trim; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(1, -15.5); ctx.quadraticCurveTo(3, -11, 10.4, -9.5); ctx.stroke();
+    ctx.fillStyle = A.deep; for (const [x, y] of [[3.2, -12.2], [6.8, -10.2]]) { ellipse(ctx, x, y, 0.9, 0.9); ctx.fill(); }
+    ctx.fillStyle = her ? A.main : A.trim; rrect(ctx, -4.5, -20, 9, 3.8, 1.8); ctx.fill();
+    ctx.strokeStyle = her ? A.trim : A.deep; ctx.lineWidth = 1; rrect(ctx, -4.5, -20, 9, 3.8, 1.8); ctx.stroke();
     return;
   }
   if (key === 'beanie') {

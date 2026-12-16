@@ -56,7 +56,7 @@ const pearBody = (f) => {
   ctx.restore();
 };
 
-// Pyjamas, swimwear, the Christmas jumper, the Lunar New Year top, the graduation gown and wedding clothes, worn on the back. Each is drawn over the fur, clipped to the body,
+// Pyjamas, swimwear, the Christmas jumper, the Lunar New Year top and qipao, the graduation gown and wedding clothes, worn on the back. Each is drawn over the fur, clipped to the body,
 // with anything that trails (tails, a train, a veil) outside it.
 const moon = (x, y, r, col, base) => {
   ctx.fillStyle = col; ellipse(ctx, x, y, r, r); ctx.fill();
@@ -73,17 +73,41 @@ const JUMPER = {
   Jonny: { main: '#5e8a6a', band: '#f3ead9', zig: '#d1544a', flake: '#fffaf2', sleeve: 'rgba(94,138,106,.8)', cuff: 'rgba(243,234,217,.9)' },
   Ellis: { main: '#e3646f', band: '#fff4ec', zig: '#7fb08a', flake: '#fffaf2', sleeve: 'rgba(227,100,111,.8)', cuff: 'rgba(255,244,236,.9)' },
 };
-// The Lunar New Year tops: red silk with gold, little gold plum blossoms for Jonny and pale pink
-// ones for Ellis.
-const LUNAR_TOP = {
-  Jonny: { main: '#d9545b', deep: '#b13c45', gold: '#f2c94c', bloom: '#ffd98a', sleeve: 'rgba(217,84,91,.82)', cuff: 'rgba(242,201,76,.95)' },
-  Ellis: { main: '#ee6677', deep: '#c84a5c', gold: '#f2c94c', bloom: '#ffe1e8', sleeve: 'rgba(238,102,119,.82)', cuff: 'rgba(242,201,76,.95)' },
+// For Lunar New Year: Jonny's top is red silk with gold and little gold plum blossoms; Ellis's
+// qipao matches it, with big gold blossoms, gold piping and gold knots.
+const LUNAR_TOP = { main: '#d9545b', deep: '#b13c45', gold: '#f2c94c', bloom: '#ffd98a', sleeve: 'rgba(217,84,91,.82)', cuff: 'rgba(242,201,76,.95)' };
+// Ellis's qipao matches Jonny's top: the same red, gold trim and gold blossoms.
+const QIPAO = { main: LUNAR_TOP.main, deep: LUNAR_TOP.deep, trim: LUNAR_TOP.gold, bloom: LUNAR_TOP.bloom, mid: LUNAR_TOP.gold, knot: LUNAR_TOP.gold, knotMid: LUNAR_TOP.deep, gold: '#ffe08a' };
+// For Tết, an áo dài each, in soft silk: Jonny's periwinkle blue with gold brocade rings and gold
+// trim, Ellis's sunny yellow with a branch of pink hoa đào (peach blossom), the northern Tết flower, and white trim.
+const AODAI = {
+  Jonny: { main: '#9db7f0', deep: '#6d8bd6', print: '#f2c94c', trim: '#f2c94c', sleeve: 'rgba(157,183,240,.88)', cuff: 'rgba(242,201,76,.95)' },
+  Ellis: { main: '#ffd773', deep: '#e3aa3e', print: '#ffb3c8', mid: '#e0577c', bud: '#f48aa8', twig: '#a8774e', trim: '#fffaf0', sleeve: 'rgba(255,215,115,.88)', cuff: 'rgba(255,250,240,.95)' },
+};
+// Jonny's brocade: a little gold ring with a dot in it.
+const medallion = (x, y, r, col) => {
+  ctx.strokeStyle = col; ctx.lineWidth = Math.max(0.9, r * 0.32); ellipse(ctx, x, y, r, r); ctx.stroke();
+  ctx.fillStyle = col; ellipse(ctx, x, y, r * 0.32, r * 0.32); ctx.fill();
+};
+// Ellis's peach blossom branch: a thin twig with little sprigs, pink blossoms along it and a few buds.
+const peachBranch = (pts, blooms, buds, A, w = 1.6) => {
+  ctx.strokeStyle = A.twig; ctx.lineWidth = w; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); ctx.bezierCurveTo(pts[1][0], pts[1][1], pts[2][0], pts[2][1], pts[3][0], pts[3][1]); ctx.stroke();
+  for (const [x, y, r] of blooms) plumBlossom(x, y, r, A.print, A.mid);
+  ctx.fillStyle = A.bud; for (const [x, y] of buds) { ellipse(ctx, x, y, w > 1 ? 1.8 : 1.2, w > 1 ? 1.8 : 1.2); ctx.fill(); }
 };
 // A little plum blossom: five round petals and a middle.
 const plumBlossom = (x, y, r, petal, mid) => {
   ctx.fillStyle = petal;
   for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU - Math.PI / 2; ellipse(ctx, x + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.55, r * 0.45, r * 0.45); ctx.fill(); }
   ctx.fillStyle = mid; ellipse(ctx, x, y, r * 0.3, r * 0.3); ctx.fill();
+};
+// The coil of a hair bun, seen from above: a soft spiral in from its edge.
+const bunCoil = (x, y, r, col) => {
+  ctx.strokeStyle = col; ctx.lineWidth = Math.max(0.8, r * 0.12); ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (let i = 0; i <= 40; i++) { const th = (i / 40) * TAU * 1.6, rr = r * (0.82 - (i / 40) * 0.66); ctx[i ? 'lineTo' : 'moveTo'](x + Math.cos(th + 0.6) * rr, y + Math.sin(th + 0.6) * rr); }
+  ctx.stroke();
 };
 // Swimwear: sea-green board shorts with sunny side stripes for Jonny, a coral bikini with white dots for Ellis.
 const SWIM = {
@@ -160,7 +184,7 @@ const wornOnBody = (kind, her, wc) => {
   } else if (kind === 'lunartop') {
     // A Lunar New Year top over the back: red silk with little plum blossoms, a gold band at the hem,
     // a soft sheen, gold knot buttons down the middle and a stand-up collar edged in gold.
-    const L = LUNAR_TOP[her ? 'Ellis' : 'Jonny'];
+    const L = LUNAR_TOP;
     ctx.save(); clipBody();
     ctx.fillStyle = L.main; ctx.fillRect(-84, -50, 104, 100);
     ctx.fillStyle = L.gold; ctx.fillRect(-84, -50, 6, 100);
@@ -180,6 +204,70 @@ const wornOnBody = (kind, her, wc) => {
     ctx.fillStyle = 'rgba(60,40,30,.14)'; rrect(ctx, -26, -18, 9, 38, 4.5); ctx.fill();
     ctx.fillStyle = L.main; rrect(ctx, -27, -19.5, 9, 39, 4.5); ctx.fill();
     ctx.strokeStyle = L.gold; ctx.lineWidth = 1.5; rrect(ctx, -27, -19.5, 9, 39, 4.5); ctx.stroke();
+  } else if (kind === 'qipao') {
+    // Ellis's qipao, long over her whole back and matching Jonny's top: red with big gold plum
+    // blossoms and little gold dots, piped in gold all round, a gold stand-up collar, and the curved
+    // opening sweeping from the collar down to her side, closed with three gold knots.
+    const Q = QIPAO;
+    ctx.save(); clipBody();
+    ctx.fillStyle = Q.main; ctx.fillRect(-112, -50, 132, 100);
+    for (const [x, y, r] of [[-44, -18, 6.2], [-70, -8, 5.6], [-62, 20, 5], [-84, 14, 4], [-66, -28, 4.2], [-36, 0, 4]]) plumBlossom(x, y, r, Q.bloom, Q.mid);
+    ctx.fillStyle = Q.gold; for (const [x, y] of [[-55, -26], [-80, -2], [-50, 6], [-86, -14], [-76, 28], [-32, -22]]) { ellipse(ctx, x, y, 1, 1); ctx.fill(); }
+    const g = ctx.createRadialGradient(-44, -14, 2, -44, -14, 36);
+    g.addColorStop(0, 'rgba(255,255,255,.24)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(-112, -50, 132, 100);
+    ctx.restore();
+    ctx.strokeStyle = Q.trim; ctx.lineWidth = 2.2; pearBody(0.94); ctx.stroke();
+    ctx.lineWidth = 1.8; ctx.lineCap = 'round';
+    const P = [[-26, 4], [-30, 18], [-40, 24], [-54, 29]];
+    ctx.beginPath(); ctx.moveTo(...P[0]); ctx.bezierCurveTo(...P[1], ...P[2], ...P[3]); ctx.stroke();
+    // Three round knot buttons spaced along the opening.
+    for (const u of [0.22, 0.52, 0.82]) {
+      const at = (i) => (1 - u) ** 3 * P[0][i] + 3 * (1 - u) ** 2 * u * P[1][i] + 3 * (1 - u) * u * u * P[2][i] + u ** 3 * P[3][i];
+      const x = at(0), y = at(1);
+      ctx.fillStyle = Q.deep; ellipse(ctx, x + 0.5, y + 0.7, 2.5, 2.5); ctx.fill();
+      ctx.fillStyle = Q.knot; ellipse(ctx, x, y, 2.5, 2.5); ctx.fill();
+      ctx.fillStyle = Q.knotMid; ellipse(ctx, x, y, 0.95, 0.95); ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(60,40,30,.14)'; rrect(ctx, -26, -18, 9, 38, 4.5); ctx.fill();
+    ctx.fillStyle = Q.trim; rrect(ctx, -27, -19.5, 9, 39, 4.5); ctx.fill();
+    ctx.strokeStyle = Q.deep; ctx.lineWidth = 1.5; rrect(ctx, -27, -19.5, 9, 39, 4.5); ctx.stroke();
+  } else if (kind === 'aodai') {
+    // An áo dài in soft silk over the whole back (the white trousers show on the back feet): a side slit
+    // curving in from each hip as a thin line in the same colour, with a light edge where the back panel
+    // lies over it, a silky sheen, a stand-up collar and the opening from the collar across to the side,
+    // trimmed in gold (Jonny) or white (Ellis).
+    const A = AODAI[her ? 'Ellis' : 'Jonny'];
+    ctx.save(); clipBody();
+    ctx.fillStyle = A.main; ctx.fillRect(-112, -50, 132, 100);
+    // Each slit starts just outside the body, so it comes in from the side with no corner.
+    const slit = (k, d) => {
+      ctx.moveTo(-30, k * (36 - d)); ctx.quadraticCurveTo(-44, k * (24 - d), -60, k * (23 - d));
+      ctx.bezierCurveTo(-80, k * (23.2 - d), -96, k * (23 - d), -112, k * (22.5 - d));
+    };
+    ctx.lineCap = 'round';
+    ctx.globalAlpha = 0.55; ctx.strokeStyle = A.deep; ctx.lineWidth = 1.1; ctx.beginPath(); slit(-1, 0); slit(1, 0); ctx.stroke();
+    ctx.globalAlpha = 0.5; ctx.strokeStyle = '#fff'; ctx.lineWidth = 0.9; ctx.beginPath(); slit(-1, 1.3); slit(1, 1.3); ctx.stroke();
+    ctx.globalAlpha = 1;
+    if (her) {
+      peachBranch([[-100, -14], [-82, -4], [-62, 8], [-30, 10]], [[-90, -9, 5.4], [-70, 4, 6.2], [-48, 10, 5.2], [-33, 9, 4.2], [-58, -10, 4.6], [-40, -22, 4.8]], [[-80, -14], [-62, 16], [-28, 2], [-46, 24]], A);
+      ctx.strokeStyle = A.twig; ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.moveTo(-66, 6); ctx.quadraticCurveTo(-62, -4, -58, -10); ctx.moveTo(-46, 10); ctx.quadraticCurveTo(-42, -10, -40, -22); ctx.stroke();
+      plumBlossom(-58, -10, 4.6, A.print, A.mid); plumBlossom(-40, -22, 4.8, A.print, A.mid);
+    } else {
+      for (const [x, y] of [[-34, -22], [-34, 22], [-46, 0], [-60, -14], [-60, 14], [-74, 0], [-88, -12], [-88, 12], [-100, 0]]) medallion(x, y, 3.2, A.print);
+      ctx.fillStyle = A.print; for (const [x, y] of [[-40, -11], [-40, 11], [-53, -7], [-53, 7], [-67, -7], [-67, 7], [-81, -6], [-81, 6], [-94, -6], [-94, 6]]) { ellipse(ctx, x, y, 0.8, 0.8); ctx.fill(); }
+    }
+    const g = ctx.createLinearGradient(-90, -40, -30, 30);
+    g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.45, 'rgba(255,255,255,.22)'); g.addColorStop(0.6, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(-112, -50, 132, 100);
+    ctx.restore();
+    ctx.lineCap = 'round'; ctx.strokeStyle = A.trim; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(-26, 6); ctx.quadraticCurveTo(-28, 16, -36, 24); ctx.stroke();
+    for (const [x, y] of [[-27.4, 13], [-31.5, 20]]) { ctx.fillStyle = A.deep; ellipse(ctx, x, y, 1.5, 1.5); ctx.fill(); }
+    ctx.fillStyle = 'rgba(60,40,30,.14)'; rrect(ctx, -26, -18, 9, 38, 4.5); ctx.fill();
+    ctx.fillStyle = A.main; rrect(ctx, -27, -19.5, 9, 39, 4.5); ctx.fill();
+    ctx.strokeStyle = A.trim; ctx.lineWidth = 1.6; rrect(ctx, -27, -19.5, 9, 39, 4.5); ctx.stroke();
   } else if (kind === 'trunks') {
     // Jonny's board shorts: shorter than his pyjamas, sea-green with a sunny stripe down each side,
     // little white hibiscus flowers, a waistband and a lace-up tie in his colour.
@@ -362,7 +450,20 @@ const legWear = (kind, her, hind, side) => {
   else if (kind === 'trunks' && hind) sleeve(SWIM.Jonny.leg, SWIM.Jonny.cuff, 1);
   else if (kind === 'gradgown') sleeve('rgba(47,43,54,.78)', hind ? 'rgba(47,43,54,.85)' : 'rgba(58,53,68,.9)', 9);
   else if (kind === 'jumper' && !hind) { const j = JUMPER[her ? 'Ellis' : 'Jonny']; sleeve(j.sleeve, j.cuff, 8); }
-  else if (kind === 'lunartop' && !hind) { const l = LUNAR_TOP[her ? 'Ellis' : 'Jonny']; sleeve(l.sleeve, l.cuff, 8); }
+  else if (kind === 'lunartop' && !hind) sleeve(LUNAR_TOP.sleeve, LUNAR_TOP.cuff, 8);
+  else if (kind === 'aodai' && !hind) { const A = AODAI[her ? 'Ellis' : 'Jonny']; sleeve(A.sleeve, A.cuff, 9); }
+  else if (kind === 'aodai') {
+    // The áo dài's wide white silk trousers on the back feet: soft and rounded, with a curved hem
+    // the toes peep out from, seen through the water like the feet are.
+    const s = side;
+    ctx.fillStyle = 'rgba(255,252,246,.62)';
+    ctx.beginPath(); ctx.moveTo(-7.5, -s * 7);
+    ctx.quadraticCurveTo(-10.5, s, -9, s * 7.6); ctx.quadraticCurveTo(-8.2, s * 10.2, -4.6, s * 10);
+    ctx.quadraticCurveTo(0, s * 11.2, 4.6, s * 10); ctx.quadraticCurveTo(8.2, s * 10.2, 9, s * 7.6);
+    ctx.quadraticCurveTo(10.5, s, 7.5, -s * 7); ctx.quadraticCurveTo(0, -s * 9.5, -7.5, -s * 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(226,210,190,.75)'; ctx.lineWidth = 1.4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-6.6, s * 8.6); ctx.quadraticCurveTo(0, s * 10.2, 6.6, s * 8.6); ctx.stroke();
+  }
 };
 
 const capyUnderwater = (c, t) => {
@@ -454,14 +555,18 @@ const capyHead = (c, t) => {
   for (const s of [-1, 1]) {
     ctx.fillStyle = `rgba(255,140,170,${0.5 + 0.4 * c.happy})`;
     ellipse(ctx, 19, s * 17, 5 + c.happy * 1.5, 3.2); ctx.fill();
-    // Closed while snuggled or napping, and squeezed shut at the top of a lift; open to watch the pot or between reps.
-    if (c.eyes === 'closed' || lift >= 0.7 || (c.snug && activity !== 'cook' && activity !== 'gym' && activity !== 'game')) {
+    // Closed while snuggled or napping, and squeezed shut at the top of a lift; open to watch the pot,
+    // play a game or between reps. Jonny is the dreamy one: his are shut the rest of the time, except
+    // for a moment when something nice happens (a tap, a heart), then they drift closed again.
+    const busy = c.snug && (activity === 'cook' || activity === 'gym' || activity === 'game');
+    const wake = c.eyes !== 'closed' || busy ? 1 : clamp((c.happy - 0.05) / 0.25, 0, 1);
+    if (wake < 0.2 || lift >= 0.7 || (c.snug && !busy)) {
       ctx.strokeStyle = '#3e2818'; ctx.lineWidth = 2.2;
       ctx.beginPath(); ctx.moveTo(7, s * 13.5); ctx.quadraticCurveTo(11, s * 16.5, 15, s * 13.5); ctx.stroke();
     } else {
       // A quick, natural blink every seven seconds or so.
       const local = (t + c.phase) % 7;
-      const open = local < 0.16 ? 1 - Math.sin((local / 0.16) * Math.PI) * 0.9 : 1;
+      const open = (local < 0.16 ? 1 - Math.sin((local / 0.16) * Math.PI) * 0.9 : 1) * wake;
       ctx.fillStyle = '#2e1d12'; ellipse(ctx, 11, s * 14.5, 2.8, 2.8 * open); ctx.fill();
       if (open > 0.6) { ctx.fillStyle = '#fff'; ellipse(ctx, 12, s * 14.5 - 1, 0.9, 0.9); ctx.fill(); }
     }

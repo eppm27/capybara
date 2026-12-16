@@ -2,20 +2,20 @@
 import { redis, reply } from '../_lib/core.js';
 
 // What each one can wear from their own wardrobe: one thing on the head, one on the face, one at the
-// neck, and one outfit (pyjamas, swimwear, a Christmas jumper, a Lunar New Year top, a graduation gown
-// or wedding clothes).
+// neck, and one outfit (pyjamas, swimwear, a Christmas jumper, a Lunar New Year top, qipao or áo dài, a
+// graduation gown or wedding clothes).
 const WARDROBES = {
   Jonny: {
-    head: ['beanie', 'cap', 'bucket', 'chef', 'headphones', 'souwester', 'umbrella', 'earmuffs', 'santa', 'antlers', 'witch', 'party', 'mortarboard', 'tophat'],
+    head: ['beanie', 'cap', 'bucket', 'chef', 'headphones', 'souwester', 'umbrella', 'earmuffs', 'santa', 'antlers', 'witch', 'party', 'mortarboard', 'tophat', 'luckycap', 'nonla'],
     face: ['sunglasses', 'specs', 'snorkel', 'goggles', 'sleepmask'],
     neck: ['bowtie', 'scarf', 'lei', 'swimring', 'lights'],
-    body: ['pjs', 'trunks', 'jumper', 'lunartop', 'gradgown', 'tux'],
+    body: ['pjs', 'trunks', 'jumper', 'lunartop', 'aodai', 'gradgown', 'tux'],
   },
   Ellis: {
-    head: ['bow', 'sunhat', 'beret', 'crown', 'bunny', 'umbrella', 'earmuffs', 'bobble', 'santa', 'antlers', 'witch', 'party', 'mortarboard', 'tiara'],
+    head: ['bow', 'sunhat', 'beret', 'crown', 'bunny', 'umbrella', 'earmuffs', 'bobble', 'santa', 'antlers', 'witch', 'party', 'mortarboard', 'tiara', 'buns', 'nonla'],
     face: ['hearts', 'specs', 'snorkel', 'goggles', 'stars', 'sleepmask'],
     neck: ['pearls', 'scarf', 'lei', 'swimring', 'lights'],
-    body: ['pjs', 'swimsuit', 'jumper', 'lunartop', 'gradgown', 'gown'],
+    body: ['pjs', 'swimsuit', 'jumper', 'qipao', 'aodai', 'gradgown', 'gown'],
   },
 };
 

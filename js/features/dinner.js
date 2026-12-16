@@ -1,5 +1,5 @@
 // ---------- Dinner: a capsule machine, opened from the Dinner card under the spring ----------
-// Leave out what you don't feel like, turn the handle, and open the capsule that drops out: a recipe
+// Pick what you feel like, turn the handle, and open the capsule that drops out: a recipe
 // for two. Picking it tells the other phone what's for dinner, the card shows it on both, the
 // capybaras cook it in the corner, and once it's made it's counted as made together. `look` is which
 // of the corner's dishes it's drawn as; anything over 45 minutes (or left overnight) is `slow`.
@@ -203,9 +203,10 @@ const gName = document.getElementById('gacha-name'), gMeta = document.getElement
 const gNeed = document.getElementById('gacha-need'), gSteps = document.getElementById('gacha-steps');
 const gBack = document.getElementById('gacha-back'), gGo = document.getElementById('gacha-go');
 const gCardNote = document.getElementById('gacha-card-note'), gNeedN = document.getElementById('gacha-need-n');
-// What's left out stays left out on this phone.
-const gOut = new Set((() => { try { return JSON.parse(saved.get('gachaOut')) || []; } catch { return []; } })());
-const inMachine = () => RECIPES.filter((r) => !r.tags.some((tag) => gOut.has(tag)));
+// Pick the kinds you feel like (none picked: anything), and "Quick ones" to leave out the slow ones.
+// A dish comes out if it's any of the kinds picked. What's picked stays picked on this phone.
+const gPick = (() => { try { const v = JSON.parse(saved.get('gachaPick')) || {}; return { kinds: new Set(Array.isArray(v.kinds) ? v.kinds : []), quick: v.quick === true }; } catch { return { kinds: new Set(), quick: false }; } })();
+const inMachine = () => RECIPES.filter((r) => (!gPick.kinds.size || r.tags.some((tag) => gPick.kinds.has(tag))) && !(gPick.quick && r.tags.includes('slow')));
 // rest → wind (a finger turning the knob) or turn (it turns itself, after a tap or a half-done wind)
 // → drop (a capsule tumbles out) → wait (tap it) → open. A wind let go too early goes back.
 const gTurnFor = 1.1, gBackFor = 0.35, gDropFor = 0.75, gOpenFor = 0.55;
@@ -219,13 +220,13 @@ const gCount = () => {
   gTags.classList.toggle('busy', busy);
   gBox.setAttribute('aria-label', gState.phase === 'wait' ? 'Open the capsule' : 'Turn the capsule machine');
   if (busy) { gNote.textContent = gState.phase === 'wait' ? 'Tap the capsule to open it' : '\u00a0'; return; }
-  gNote.textContent = !n ? 'Everything’s left out' : `Turn the knob · ${n} ${n === 1 ? 'dish' : 'dishes'} inside${made ? ` · ${made} made together` : ''}`;
+  gNote.textContent = !n ? 'Nothing in there fits that' : `Turn the knob · ${n} ${n === 1 ? 'dish' : 'dishes'} inside${made ? ` · ${made} made together` : ''}`;
 };
 const renderGachaTags = () => {
   gTags.replaceChildren(...GACHA_TAGS.map(([tag, label]) => {
     const b = document.createElement('button');
-    b.type = 'button'; b.textContent = label; b.dataset.tag = tag;
-    b.setAttribute('aria-pressed', String(!gOut.has(tag)));
+    b.type = 'button'; b.textContent = tag === 'slow' ? 'Quick ones' : label; b.dataset.tag = tag;
+    b.setAttribute('aria-pressed', String(tag === 'slow' ? gPick.quick : gPick.kinds.has(tag)));
     return b;
   }));
   gCount();
@@ -234,8 +235,9 @@ gTags.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-tag]');
   if (!b || gState.phase !== 'rest') return;
   const tag = b.dataset.tag;
-  if (gOut.has(tag)) gOut.delete(tag); else gOut.add(tag);
-  saved.set('gachaOut', JSON.stringify([...gOut]));
+  if (tag === 'slow') gPick.quick = !gPick.quick;
+  else if (gPick.kinds.has(tag)) gPick.kinds.delete(tag); else gPick.kinds.add(tag);
+  saved.set('gachaPick', JSON.stringify({ kinds: [...gPick.kinds], quick: gPick.quick }));
   renderGachaTags();
 });
 const sizeBox = (canvas, w, h) => {

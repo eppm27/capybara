@@ -8,18 +8,18 @@ const WARDROBES = {
   Jonny: [
     ['beanie', 'head', 'cold snow mild'], ['cap', 'head', 'hot mild'], ['bucket', 'head', 'hot mild rain'], ['chef', 'head', 'any'],
     ['headphones', 'head', 'any'], ['souwester', 'head', 'rain'], ['umbrella', 'head', 'rain'], ['earmuffs', 'head', 'cold snow'],
-    ['santa', 'head', 'any'], ['antlers', 'head', 'any'], ['witch', 'head', 'any'], ['party', 'head', 'any'], ['mortarboard', 'head', 'any'], ['tophat', 'head', 'any'],
+    ['santa', 'head', 'any'], ['antlers', 'head', 'any'], ['witch', 'head', 'any'], ['party', 'head', 'any'], ['mortarboard', 'head', 'any'], ['tophat', 'head', 'any'], ['luckycap', 'head', 'any'], ['nonla', 'head', 'hot mild rain'],
     ['sunglasses', 'face', 'hot mild'], ['specs', 'face', 'any'], ['snorkel', 'face', 'hot'], ['goggles', 'face', 'snow'], ['sleepmask', 'face', 'any'],
     ['bowtie', 'neck', 'any'], ['scarf', 'neck', 'cold snow rain'], ['lei', 'neck', 'hot'], ['swimring', 'neck', 'hot'], ['lights', 'neck', 'any'],
-    ['pjs', 'body', 'any'], ['trunks', 'body', 'hot'], ['jumper', 'body', 'any'], ['lunartop', 'body', 'any'], ['gradgown', 'body', 'any'], ['tux', 'body', 'any'],
+    ['pjs', 'body', 'any'], ['trunks', 'body', 'hot'], ['jumper', 'body', 'any'], ['lunartop', 'body', 'any'], ['aodai', 'body', 'any'], ['gradgown', 'body', 'any'], ['tux', 'body', 'any'],
   ],
   Ellis: [
     ['bow', 'head', 'any'], ['sunhat', 'head', 'hot'], ['beret', 'head', 'mild cold'], ['crown', 'head', 'hot mild'], ['bunny', 'head', 'mild'],
     ['umbrella', 'head', 'rain'], ['earmuffs', 'head', 'cold snow'], ['bobble', 'head', 'cold snow'],
-    ['santa', 'head', 'any'], ['antlers', 'head', 'any'], ['witch', 'head', 'any'], ['party', 'head', 'any'], ['mortarboard', 'head', 'any'], ['tiara', 'head', 'any'],
+    ['santa', 'head', 'any'], ['antlers', 'head', 'any'], ['witch', 'head', 'any'], ['party', 'head', 'any'], ['mortarboard', 'head', 'any'], ['tiara', 'head', 'any'], ['buns', 'head', 'any'], ['nonla', 'head', 'hot mild rain'],
     ['hearts', 'face', 'hot mild'], ['specs', 'face', 'any'], ['snorkel', 'face', 'hot'], ['goggles', 'face', 'snow'], ['stars', 'face', 'any'], ['sleepmask', 'face', 'any'],
     ['pearls', 'neck', 'any'], ['scarf', 'neck', 'cold snow rain'], ['lei', 'neck', 'hot'], ['swimring', 'neck', 'hot'], ['lights', 'neck', 'any'],
-    ['pjs', 'body', 'any'], ['swimsuit', 'body', 'hot'], ['jumper', 'body', 'any'], ['lunartop', 'body', 'any'], ['gradgown', 'body', 'any'], ['gown', 'body', 'any'],
+    ['pjs', 'body', 'any'], ['swimsuit', 'body', 'hot'], ['jumper', 'body', 'any'], ['qipao', 'body', 'any'], ['aodai', 'body', 'any'], ['gradgown', 'body', 'any'], ['gown', 'body', 'any'],
   ],
 };
 // Plain cream bubbles in the picker, so each one's own colours stand out on them.
@@ -37,14 +37,14 @@ try { outfits = JSON.parse(saved.get('outfits') || '{}') || {}; } catch {}
 // What's put on stays on until it's changed, except a few things that tidy themselves away:
 //  - pyjamas and the sleep mask come off at 9 in the morning where the wearer is;
 //  - the festive things stay till their season's over (the Christmas ones till Boxing Day is done,
-//    the witch's hat till Halloween is, the Lunar New Year top till the Lantern Festival is); put on any other time, they come off at midnight, like the
+//    the witch's hat till Halloween is, the Lunar New Year clothes and hats till the Lantern Festival is); put on any other time, they come off at midnight, like the
 //    party hat;
 //  - rain and cold things come off once the weather where the wearer is stops calling for them.
 // Only their own wardrobe counts.
 const MORNING_HOUR = 9;
 // Each season as [month from 0, first day, last day].
 const FESTIVE_DAYS = { christmas: [11, 1, 26], halloween: [9, 15, 31] };
-const SEASONAL = { santa: 'christmas', antlers: 'christmas', lights: 'christmas', jumper: 'christmas', witch: 'halloween', lunartop: 'lunar' };
+const SEASONAL = { santa: 'christmas', antlers: 'christmas', lights: 'christmas', jumper: 'christmas', witch: 'halloween', lunartop: 'lunar', qipao: 'lunar', aodai: 'lunar', luckycap: 'lunar', buns: 'lunar' };
 const nextMorning = () => { const d = new Date(); d.setHours(MORNING_HOUR, 0, 0, 0); if (d <= new Date()) d.setDate(d.getDate() + 1); return d.getTime(); };
 const nextMidnight = () => { const d = new Date(); d.setHours(24, 0, 0, 0); return d.getTime(); };
 // Lunar New Year moves every year, so its season is worked out from its date (in festivals.js, read
@@ -160,10 +160,10 @@ const choose = (spot) => {
 const WEAR_NAMES = {
   beanie: 'Beanie', cap: 'Cap', bucket: 'Bucket hat', chef: "Chef's hat", headphones: 'Headphones', souwester: 'Rain hat',
   umbrella: 'Umbrella', earmuffs: 'Earmuffs', santa: 'Christmas hat', antlers: 'Antlers', witch: "Witch's hat", party: 'Party hat', mortarboard: 'Graduation cap',
-  tophat: 'Top hat', bow: 'Bow', sunhat: 'Sun hat', beret: 'Beret', crown: 'Flower crown', bunny: 'Bunny ears', bobble: 'Bobble hat',
+  tophat: 'Top hat', nonla: 'Conical hat', luckycap: 'Lucky cap', buns: 'Lucky buns', bow: 'Bow', sunhat: 'Sun hat', beret: 'Beret', crown: 'Flower crown', bunny: 'Bunny ears', bobble: 'Bobble hat',
   tiara: 'Tiara', sunglasses: 'Sunglasses', specs: 'Round glasses', goggles: 'Ski goggles', hearts: 'Heart glasses',
   stars: 'Star stickers', sleepmask: 'Sleep mask', snorkel: 'Snorkel mask', bowtie: 'Bow tie', scarf: 'Scarf', lei: 'Flower necklace', swimring: 'Swim ring',
-  pearls: 'Pearls', lights: 'Christmas lights', pjs: 'Pyjamas', trunks: 'Board shorts', swimsuit: 'Bikini', jumper: 'Christmas jumper', lunartop: 'Lunar New Year top', gradgown: 'Graduation gown', tux: 'Wedding suit', gown: 'Wedding dress',
+  pearls: 'Pearls', lights: 'Christmas lights', pjs: 'Pyjamas', trunks: 'Board shorts', swimsuit: 'Bikini', jumper: 'Christmas jumper', lunartop: 'Lunar New Year top', qipao: 'Qipao', aodai: 'Áo dài', gradgown: 'Graduation gown', tux: 'Wedding suit', gown: 'Wedding dress',
 };
 const SLOT_NAMES = { head: 'On the head', face: 'On the face', neck: 'Round the neck', body: 'To wear' };
 const wearDialog = document.getElementById('wear');
