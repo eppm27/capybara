@@ -50,7 +50,9 @@ upright phone a box slides up from the bottom.
     fetch again; otherwise they keep what they have for up to three minutes.
 - `dev/`: trying it on this computer (not deployed). `SPRING_PIN=1234 node dev/server.mjs` runs the
   spring with an in-memory store, and `SPRING_PIN=1234 node dev/check.mjs` goes through the server's
-  actions against it. Use a made-up code.
+  actions against it. Use a made-up code. `node dev/names.mjs` reads every script without running it
+  and says where a name is used that nothing sets up, a name is set up twice, a file uses one from a
+  later file as it loads, or the list in `index.html` and `SHELL` in `sw.js` don't match.
 
 ## Adding a feature
 
@@ -64,4 +66,5 @@ upright phone a box slides up from the bottom.
 ## Rules
 
 - Never push without asking first.
+- Run `node dev/names.mjs` before every commit; it must say "All names are set up".
 - Keys and the code live only in Vercel's settings and the untracked `.env.local`; never in the repo.
