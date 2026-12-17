@@ -363,7 +363,8 @@ await check('taking them off; two always stay', async () => {
 console.log('How far apart');
 await check('nothing until both have said where they are', async () => {
   assert.equal((await call({ action: 'near', token: E, lat: -33.8731, lon: 151.2065 })).status, 200);
-  assert.equal((await call({ action: 'inbox', token: J })).near, null);
+  assert.deepEqual((await call({ action: 'inbox', token: J })).near, { mine: false, theirs: true });
+  assert.deepEqual((await call({ action: 'inbox', token: E })).near, { mine: true, theirs: false });
 });
 await check('then only the distance, never the place', async () => {
   await call({ action: 'near', token: J, lat: -33.8915, lon: 151.2767 });

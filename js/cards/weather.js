@@ -258,6 +258,12 @@ const apartLine = (a, b, other) => {
   } else if (a && b) {
     const km = kmBetween(a, b);
     words = `About ${roundKm(km, km < 1000 ? 50 : 100)} km apart`;
+  } else if (nearBy && nearBy.mine && !nearBy.theirs) {
+    words = `Waiting for ${other}'s phone`;
+  } else if (!locationOff && myForecast) {
+    // This phone hasn't said where it is yet: a tap shares it now. (With no weather yet, the weather's
+    // own button finds where you are and shares it too.)
+    words = '<button type="button" class="nearask" data-ask-near>Show how far apart we are</button>';
   } else return '';
   return `<p class="apart">${capyFace(me)}<span>${words}</span>${capyFace(other)}</p>`;
 };
@@ -293,6 +299,14 @@ skiesBox?.addEventListener('click', async (e) => {
   const tip = e.target.closest('[data-tip-wear]');
   if (tip) { const item = (WARDROBES[me] || []).find((i) => i.key === tip.dataset.tipWear); if (item) { toggleOutfit(item); renderSkies(); } return; }
   if (e.target.closest('[data-ask-town]')) { openTown(); return; }
+  const ask = e.target.closest('[data-ask-near]');
+  if (ask) {
+    ask.disabled = true; ask.textContent = 'Looking…';
+    await shareHere();
+    lastLook = 0; inboxFullAt = 0; await checkInbox();
+    skiesShown = ''; renderSkies();
+    return;
+  }
   if (!e.target.closest('[data-ask-place]')) return;
   e.target.closest('button').disabled = true;
   await findPlace();

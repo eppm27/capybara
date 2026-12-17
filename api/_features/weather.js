@@ -62,11 +62,13 @@ export const actions = {
 export const inbox = {
   reads: () => [['GET', 'weather:Jonny'], ['GET', 'weather:Ellis'], ['GET', 'weather:near:Jonny'], ['GET', 'weather:near:Ellis']],
   // How far apart you are goes out as just the distance, and when the older of the two was found.
-  shape: ([jonny, ellis, nearJonny, nearEllis]) => {
+  // Until both have one, just whose is still to come.
+  shape: ([jonny, ellis, nearJonny, nearEllis], who) => {
     const a = nearJonny ? JSON.parse(nearJonny) : null, b = nearEllis ? JSON.parse(nearEllis) : null;
+    const mine = who === 'Jonny' ? a : b, theirs = who === 'Jonny' ? b : a;
     return {
       weathers: { Jonny: jonny ? JSON.parse(jonny) : null, Ellis: ellis ? JSON.parse(ellis) : null },
-      near: a && b ? { km: Math.round(kmBetween(a, b) * 10) / 10, at: Math.min(a.at, b.at) } : null,
+      near: a && b ? { km: Math.round(kmBetween(a, b) * 10) / 10, at: Math.min(a.at, b.at) } : { mine: Boolean(mine), theirs: Boolean(theirs) },
     };
   },
 };
