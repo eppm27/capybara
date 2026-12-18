@@ -360,24 +360,5 @@ await check('taking them off; two always stay', async () => {
   assert.equal(few.error, 'few');
 });
 
-console.log('How far apart');
-await check('nothing until both have said where they are', async () => {
-  assert.equal((await call({ action: 'near', token: E, lat: -33.8731, lon: 151.2065 })).status, 200);
-  assert.deepEqual((await call({ action: 'inbox', token: J })).near, { mine: false, theirs: true });
-  assert.deepEqual((await call({ action: 'inbox', token: E })).near, { mine: true, theirs: false });
-});
-await check('then only the distance, never the place', async () => {
-  await call({ action: 'near', token: J, lat: -33.8915, lon: 151.2767 });
-  const r = await call({ action: 'inbox', token: E });
-  assert.ok(r.near && r.near.km > 5 && r.near.km < 8, `got ${r.near?.km} km`);
-  assert.ok(Number.isFinite(r.near.at));
-  assert.deepEqual(Object.keys(r.near).sort(), ['at', 'km']);
-  assert.ok(!JSON.stringify(r).includes('151.28'), 'the other one’s spot isn’t sent');
-});
-await check('a made-up place is turned away', async () => {
-  assert.equal((await call({ action: 'near', token: E, lat: 200, lon: 0 })).status, 400);
-  assert.equal((await call({ action: 'near', token: E, lat: '1', lon: 2 })).status, 400);
-});
-
 console.log(failed ? `\n${failed} broke, ${passed} fine` : `\nAll ${passed} fine`);
 process.exit(failed ? 1 : 0);

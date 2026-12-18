@@ -571,7 +571,6 @@ const draw = (t) => {
   holdHeart(t);
   for (const z of zs) sleepyZ(z);
   drawPaws(t);
-  drawCloseBy(t);
   drawFestivalTop(t);
   drawFlowerDrop(t);
   for (const sp of sparkles) sparkle(sp);

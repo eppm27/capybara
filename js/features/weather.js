@@ -14,34 +14,18 @@ const weatherOf = (code) => {
 };
 let rain = [], splashes = [], nextRain = 0, flashAt = -9, nextFlash = 0, rumbleAt = -9;
 const place = () => { try { return JSON.parse(saved.get('place') || 'null'); } catch { return null; } };
-// Where you are to about 1 km, for how far apart you are when you're close. The server only ever tells
-// the other phone the distance, never the place.
-const shareNear = (pos) => {
-  if (!paired()) return Promise.resolve();
-  return api('near', { lat: Math.round(pos.coords.latitude * 100) / 100, lon: Math.round(pos.coords.longitude * 100) / 100 }).catch(() => {});
-};
-// Tapped on the card: looks once and shares it (a tap is when an iPhone is happy to ask). A town picked
-// by hand stays as it is for the weather.
-const shareHere = () => new Promise((resolve) => {
-  if (!navigator.geolocation) { resolve(false); return; }
-  navigator.geolocation.getCurrentPosition(async (pos) => { await shareNear(pos); resolve(true); }, (err) => {
-    if (err && err.code === 1) { locationOff = true; renderSkies(); }
-    resolve(false);
-  }, { enableHighAccuracy: false, maximumAge: 10 * 60e3, timeout: 20000 });
-});
 const findPlace = () => new Promise((resolve) => {
   if (!navigator.geolocation) { resolve(null); return; }
   saved.set('placeAsked', String(Date.now()));
   navigator.geolocation.getCurrentPosition((pos) => {
     const p = { lat: Math.round(pos.coords.latitude * 10) / 10, lon: Math.round(pos.coords.longitude * 10) / 10, at: Date.now() };
     saved.set('place', JSON.stringify(p));
-    shareNear(pos);
     resolve(p);
   }, (err) => {
     // Turned down (iPhones can't always say so beforehand): the card offers picking a town instead.
     if (err && err.code === 1) { locationOff = true; renderSkies(); }
     resolve(null);
-  }, { enableHighAccuracy: false, maximumAge: 10 * 60e3, timeout: 20000 });
+  }, { enableHighAccuracy: false, maximumAge: 6 * 3600e3, timeout: 20000 });
 });
 
 let weatherAt = 0;
@@ -57,11 +41,9 @@ const checkWeather = async () => {
   // Only asks the person once a day at most; once allowed, it just looks again now and then.
   // Some iPhones can't say whether location is allowed; once it's been given, it's looked at again
   // every six hours or so all the same, rather than staying wherever it was first found.
-  // Allowed and paired, it looks again when the app's opened (at most every quarter of an hour), so
-  // how far apart you are is up to date: the same low-power look, no GPS, and never while it's closed.
-  const old = p && Date.now() - p.at > (state === 'granted' && paired() ? 15 * 60e3 : 6 * 3600e3);
+  const old = p && Date.now() - p.at > 6 * 3600e3;
   // An iPhone often says "ask" even once it's been allowed: then it's looked at again every six hours
-  // or so too, rather than never (or tap the card to share it now).
+  // or so too, rather than never.
   const allowed = state === 'granted' || ((state === null || state === 'prompt') && p && Date.now() - askedAt > 6 * 3600e3);
   if ((allowed && (!p || old)) || (!p && Date.now() - askedAt > 864e5)) p = (await findPlace()) || p;
   if (!p) return;
