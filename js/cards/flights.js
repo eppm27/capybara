@@ -58,7 +58,7 @@ const openFly = () => {
   flyDay = localDay(); flyGo.disabled = false; flyHint();
   showCal(false); showFlyDay(); hideLegs();
   // Already on some: say which, as this one is added to them.
-  const on = airLists[me].filter(flyShowing);
+  const on = travel.flights(me).filter(flyShowing);
   flyNow.hidden = !on.length;
   const nums = on.map((f) => `<b>${esc(f.number)}</b>`);
   if (on.length === 1) flyNow.innerHTML = `You\u2019re on ${nums[0]} to ${esc(on[0].to.city || on[0].to.iata || '?')}.`;
@@ -116,9 +116,8 @@ const addFlight = async (leg) => {
   flyNote.classList.remove('bad'); flyNote.textContent = 'Looking it up\u2026';
   try {
     const data = await api('flight', { number, date: flyDay, ...(leg ? { leg } : {}) });
-    takeFlights({ ...airLists, [me]: data.flights || [...airLists[me], data.flight] });
+    travel.setFlights(data.flights || [...travel.flights(me), data.flight]);
     flyDialog.close(); flyNumber.value = ''; hideLegs();
-    renderTrips();
     // A little cheer from your capybara.
     const c = capyNamed(me);
     if (c) for (let i = 0; i < 8; i++) hearts.push({ ...viewAt(c, rand(-16, 16), -6), vx: rand(-16, 16), age: -i * 0.12 });
@@ -137,14 +136,23 @@ flyForm.addEventListener('submit', (e) => { e.preventDefault(); addFlight(null);
 const takeFlightOff = async (id) => {
   try {
     const data = await api('flight', { number: null, id });
-    takeFlights({ ...airLists, [me]: data.flights || airLists[me].filter((f) => flightKey(f) !== id) });
-    flyOpen[id] = false; renderTrips();
+    travel.setFlights(data.flights || travel.flights(me).filter((f) => flightKey(f) !== id));
+    setFlightOpen(id, false);
   }
   catch { /* stays as it was; the next look at the inbox says how it is */ }
 };
 // A card like the trips': who, the flight, where to and when it lands, how far along (a little plane
 // riding the bar), and, opened up, the terminals, gates and baggage belt. Yours can be taken off.
-const flyOpen = {};
+const flyOpen = (() => {
+  try { return new Set(JSON.parse(saved.get('flights.open') || '[]')); } catch { return new Set(); }
+})();
+const setFlightOpen = (id, open) => {
+  // Keep only current flight ids, even after a trip drops off the board.
+  const active = [...travel.flights('Jonny'), ...travel.flights('Ellis')].map(flightKey);
+  for (const key of flyOpen) if (!active.includes(key)) flyOpen.delete(key);
+  if (open) flyOpen.add(id); else flyOpen.delete(id);
+  saved.set('flights.open', JSON.stringify([...flyOpen]));
+};
 const flyCard = (name, f, mine) => {
   const now = Date.now(), c = capyNamed(name), colour = c ? c.tag : 'var(--pink)', ink = c ? c.tagInk : 'var(--pink-ink)';
   const late = Math.round((f.arr.at - f.arr.sched) / 60e3), depLate = Math.round((f.dep.at - f.dep.sched) / 60e3);
@@ -155,7 +163,7 @@ const flyCard = (name, f, mine) => {
     : f.phase === 'flying' ? `${stayLeft(f.arr.at - now)} left`
     : f.phase === 'boarding' ? 'boarding'
     : f.dep.at - now < 60 * 60e3 ? `in ${Math.max(1, minsUntil(f.dep.at))} min` : flyClock(f.dep.at);
-  const open = !!flyOpen[flightKey(f)];
+  const open = flyOpen.has(flightKey(f));
   const place = (p) => esc(p.city || p.iata || '?');
   const where = (m) => [m.terminal ? `T${esc(m.terminal.replace(/^T/i, ''))}` : '', m.gate ? `gate ${esc(m.gate)}` : ''].filter(Boolean).join(' · ');
   const sub = open ? `<div class="sub fly">
@@ -175,15 +183,15 @@ const flyCard = (name, f, mine) => {
 };
 // Shown from when it's added until an hour after it lands (or two after a cancelled one would have left).
 const flyShowing = (f) => f && f.dep && f.arr && Date.now() < (f.phase === 'cancelled' ? f.dep.sched + 2 * 3600e3 : Math.max(f.arr.at, f.arr.sched) + 60 * 60e3);
-// The flights have their own place, under the weather.
+// Flights appear just above the weather.
 const flightsBox = document.getElementById('flights');
 let flightsShown = '';
 const renderFlights = () => {
   if (!flightsBox) return;
   const other = me === 'Jonny' ? 'Ellis' : me === 'Ellis' ? 'Jonny' : null;
   const html = !paired() ? '' : [
-    ...(other ? airLists[other].filter(flyShowing).map((f) => flyCard(other, f, false)) : []),
-    ...(me ? airLists[me].filter(flyShowing).map((f) => flyCard(me, f, true)) : []),
+    ...(other ? travel.flights(other).filter(flyShowing).map((f) => flyCard(other, f, false)) : []),
+    ...(me ? travel.flights(me).filter(flyShowing).map((f) => flyCard(me, f, true)) : []),
   ].join('');
   if (html === flightsShown) return;
   flightsShown = html; flightsBox.innerHTML = html; flightsBox.hidden = !html;
@@ -192,7 +200,7 @@ flightsBox?.addEventListener('click', (e) => {
   const off = e.target.closest('[data-fly-off]');
   if (off) { takeFlightOff(off.dataset.flyOff); return; }
   const fc = e.target.closest('[data-fly-card]');
-  if (fc) { flyOpen[fc.dataset.flyCard] = !flyOpen[fc.dataset.flyCard]; renderFlights(); }
+  if (fc) { setFlightOpen(fc.dataset.flyCard, !flyOpen.has(fc.dataset.flyCard)); renderFlights(); }
 });
 
 // ---------- The suitcase on the rocks, which opens the flight box ----------

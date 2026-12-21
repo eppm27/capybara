@@ -588,7 +588,9 @@ const capyUnderwater = (c, t) => {
 
 const capyHead = (c, t) => {
   ctx.save();
-  ctx.translate(c.x, c.y); ctx.rotate(c.a); ctx.scale(c.k, c.k);
+  ctx.translate(c.x, c.y);
+  idleSpring.lean(c);
+  ctx.rotate(c.a); ctx.scale(c.k, c.k);
   // The water only meets the head round the front: behind it is the back.
   ctx.save(); ctx.beginPath(); ctx.rect(-4, -70, 120, 140); ctx.clip();
   waterline(10, 30, 24, t, c.phase);
@@ -781,7 +783,7 @@ const planePath = (g, r) => {
   g.closePath();
 };
 const travelTicket = (c, t) => {
-  const w = onways[c.name], st = tickets[c.name] || (tickets[c.name] = {});
+  const w = travel.way(c.name), st = tickets[c.name] || (tickets[c.name] = {});
   const air = airTicket(c.name);
   if (!air && (!w || !w.from)) { st.key = null; return; }
   const live = air ? null : liveWay(w);

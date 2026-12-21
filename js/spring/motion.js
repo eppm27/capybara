@@ -43,7 +43,7 @@ const update = (t, dt) => {
   }
   // They settle together while busy in a corner, and cuddle whenever the spring has been quiet for a
   // while, or there's a storm.
-  if (activity || (!capys.some((c) => c.goal) && (t - lastTouch > CUDDLE_AFTER || weather.kind === 'storm' || pawsNow(t)))) {
+  if (idleSpring.cuddle(t) && !capys.some((c) => c.goal)) {
     if (!pair) pair = makePair();
   } else {
     pair = null;
@@ -261,11 +261,8 @@ const update = (t, dt) => {
     }
   }
   falling = falling.filter((f) => f.age < f.life);
-  for (let i = 0; i < steam.length; i++) {
-    const p = steam[i];
-    p.age += dt; p.x += (p.vx + sky.wind * 30) * dt; p.y += p.vy * dt;
-    if (p.age > p.life) steam[i] = newPuff(false);
-  }
+  idleSpring.moveSteam(dt);
+  idleSpring.visit(t);
   for (const h of hearts) { h.age += dt; if (h.age > 0) { h.y += dt * (h.sink ? 16 : -34); h.x += h.vx * dt; } }
   for (const f of flights) { f.age += dt; f.y -= dt * (40 + f.age * 420); f.x += Math.sin(f.age * 7 + f.wob) * dt * 30; }
   flights = flights.filter((f) => f.y > -60);
@@ -285,17 +282,7 @@ const update = (t, dt) => {
     f.x = clamp(f.x + Math.cos(t * f.speed + f.phase) * dt * 14, 110, VW - 110);
     f.y = clamp(f.y + Math.sin(t * f.speed * 1.3 + f.phase * 2) * dt * 10, 100, 500);
   }
-  if (t > nextLightCheck) {
-    goalLight = targetLight();
-    checkGoodnight();
-    party = celebration();
-    checkChristmas();
-    checkNewYear(t);
-    checkFestivals(t);
-    const { days } = timeTogether();
-    specialDay = homeNow().getDate() === TOGETHER_DAY.d || (days > 0 && days % 100 === 0);
-    nextLightCheck = t + 1;
-  }
+  if (t > nextLightCheck) followClock(t);
   light = mixLight(light, goalLight, Math.min(1, dt * 1.5));
   if (basketHeld && t > basketUntil) basketHeld = 0;
   if (specialDay && t > signHeartAt) {
@@ -517,6 +504,7 @@ const draw = (t) => {
   drawWardrobe(t);
   drawSuitcase(t);
   drawBunting(t);
+  idleSpring.drawVisitor(t);
   drawClouds();
   drawMist(t);
   // Evening and night: a veil over everything already drawn, then lantern light and fireflies on top.

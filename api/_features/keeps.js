@@ -33,6 +33,15 @@ export const memoryOf = (keeps, now = Date.now()) => {
 };
 
 export const actions = {
+  // One snapshot, independent of the page or filter open on this phone. Only
+  // the book and the collections this person can already see in the app.
+  keepsBackup: async ({ who, res }) => {
+    const [list, pressed, secrets] = await redis(
+      ['LRANGE', KEEPS, 0, KEEPS_MAX - 1], ['SMEMBERS', `pressed:${who}`], ['SMEMBERS', 'flowers:secrets']
+    );
+    const book = { version: 1, savedAt: new Date().toISOString(), for: who, keeps: list.map((row) => JSON.parse(row)), pressed, secrets };
+    return reply(res, 200, { ok: true, book });
+  },
   // Asked once a day by each phone, for the Keepsakes card.
   keepsMemory: async ({ res }) => {
     const [list] = await redis(['LRANGE', KEEPS, 0, KEEPS_MAX - 1]);

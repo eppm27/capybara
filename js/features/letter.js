@@ -3,7 +3,7 @@ const letterDialog = document.getElementById('letter');
 const letterFrame = document.getElementById('letter-frame');
 // The card loads quietly once the spring is up, so tapping the letter doesn't stall while it loads.
 const loadCard = () => {
-  if (letterFrame.getAttribute('src') !== 'card.html') letterFrame.setAttribute('src', 'card.html');
+  if (!document.hidden && letterFrame.getAttribute('src') !== 'card.html') letterFrame.setAttribute('src', 'card.html');
 };
 // (The spring's code can start after the page has finished loading, so it doesn't wait for that then.)
 if (document.readyState === 'complete') setTimeout(loadCard, 1500);

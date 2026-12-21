@@ -40,10 +40,10 @@ const SEASONS = {
   winter: { floater: 'flower', colours: ['#ffd3e0', '#fff4f8', '#ffb7cd'], rim: ['#ffd3e0', '#ffffff', '#ffb7cd'], moss: ['#a7c99a', '#93b78a'], falling: 'snow', every: 0.09, steam: 1.6 },
 };
 const seasonAsked = new URLSearchParams(location.search).get('season');
-const seasonName = SEASONS[seasonAsked] ? seasonAsked : SEASON_OF_MONTH[new Date().getMonth()];
-const season = SEASONS[seasonName];
-const FLOWER_COLORS = season.rim;
+const currentSeason = () => SEASONS[seasonAsked] ? seasonAsked : SEASON_OF_MONTH[new Date().getMonth()];
+let seasonName = currentSeason(), season = SEASONS[seasonName];
 const buildRim = () => {
+  const FLOWER_COLORS = season.rim;
   rim.width = scene.width;
   rim.height = scene.height;
   const r = rim.getContext('2d');

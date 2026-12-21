@@ -49,17 +49,57 @@
   </div>
 </div>
 
-<!-- Below the spring on an upright phone, in order of how soon they matter: right now (someone on the
-     way, a flight in the air), then today (weather, dinner, flowers), then trains when you need them. -->
-<section class="below" aria-label="On the way, flights, weather, cooking, flowers, trains and memories">
-  <div class="onways" id="onway" hidden></div>
-  <div class="flights" id="flights" hidden></div>
-  <div class="skies" id="skies"></div>
-  <div class="card trips" id="trips"></div>
-  <div class="flowers" id="flowers" hidden></div>
-  <div class="dinners" id="dinner" hidden></div>
-  <div class="keepsakes" id="keeps-card" hidden></div>
+<section class="below" aria-label="Our cards">
+  <p id="pending" role="status" hidden></p>
+  <div class="groups">
+    <button type="button" id="customise" aria-label="Cards and sound" aria-haspopup="dialog">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/>
+      </svg>
+    </button>
+    <section class="group">
+      <h2><button type="button" aria-controls="right-now" aria-expanded="true">Right now</button></h2>
+      <div class="stack" id="right-now">
+        <div class="onways" id="onway" hidden></div>
+        <div class="flights" id="flights" hidden></div>
+        <div class="skies" id="skies"></div>
+        <div class="card trips" id="trips"></div>
+      </div>
+    </section>
+    <section class="group">
+      <h2><button type="button" aria-controls="today" aria-expanded="true">Today</button></h2>
+      <div class="stack" id="today">
+        <div class="flowers" id="flowers" hidden></div>
+        <div class="dinners" id="dinner" hidden></div>
+      </div>
+    </section>
+    <section class="group">
+      <h2><button type="button" aria-controls="ours" aria-expanded="true">Ours</button></h2>
+      <div class="stack" id="ours">
+        <div class="keepsakes" id="keeps-card" hidden></div>
+      </div>
+    </section>
+    <p class="no-cards" hidden>Choose cards for this phone</p>
+  </div>
 </section>
+
+<dialog id="preferences" class="box" aria-labelledby="preferences-title" tabindex="-1">
+  <h2 id="preferences-title">Cards and sound</h2>
+  <p>Just for this phone</p>
+  <label class="listen">Spring sounds<input type="checkbox" id="sound"></label>
+  <p id="sound-note" role="status">Water, bamboo and a patter when it rains</p>
+  <fieldset>
+    <legend>Show these cards</legend>
+    <label>On my way<input type="checkbox" value="onway"></label>
+    <label>Flights<input type="checkbox" value="flights"></label>
+    <label>Weather<input type="checkbox" value="skies"></label>
+    <label>Trains and buses<input type="checkbox" value="trips"></label>
+    <label>Flowers<input type="checkbox" value="flowers"></label>
+    <label>Dinner<input type="checkbox" value="dinner"></label>
+    <label>Keepsakes<input type="checkbox" value="keeps-card"></label>
+  </fieldset>
+  <form method="dialog"><button class="go">Done</button></form>
+</dialog>
 
 <dialog id="letter" aria-label="Love letter" tabindex="-1">
   <button type="button" id="letter-close" class="close" aria-label="Back to the spring"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -263,7 +303,12 @@
     <div class="page-head secrets-head"><b>Secret bouquets</b><span id="pressed-secret-count"></span></div>
     <ul class="secrets" id="pressed-secrets"></ul>
   </section>
-  <div class="row"><button type="button" class="go" id="keeps-done">Close</button></div>
+  <p id="backup-note" role="status"></p>
+  <div class="row">
+    <button type="button" class="later" id="backup">Back up book</button>
+    <a id="save-book" hidden>Save JSON</a>
+    <button type="button" class="go" id="keeps-done">Close</button>
+  </div>
 </dialog>
 
 <dialog id="town" class="box" aria-labelledby="town-title" tabindex="-1">
@@ -342,20 +387,24 @@
     'js/spring/setup.js',
     'js/spring/water.js',
     'js/spring/rocks.js',
+    'js/spring/light.js',
     'js/spring/capybaras.js',
     'js/spring/corners.js',
     'js/spring/mandarins.js',
     'js/spring/drawing.js',
     'js/spring/outfits.js',
     'js/spring/dishes.js',
+    'js/spring/idle.js',
     'js/spring/motion.js',
     'js/spring/screen.js',
     'js/app/boxes.js',
     'js/features/letter.js',
     'js/app/api.js',
+    'js/app/sound.js',
     'js/app/outbox.js',
     'js/features/moods.js',
     'js/features/goodnight.js',
+    'js/cards/travel.js',
     'js/app/sync.js',
     'js/features/hearts.js',
     'js/features/lucky.js',
@@ -375,6 +424,7 @@
     'js/cards/onway.js',
     'js/cards/flights.js',
     'js/cards/keeps.js',
+    'js/cards/groups.js',
     'js/cards/start.js',
     'js/app/pairing.js',
     'js/spring/touch.js',

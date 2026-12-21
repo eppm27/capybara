@@ -30,7 +30,13 @@ const findPlace = () => new Promise((resolve) => {
 
 let weatherAt = 0;
 const checkWeather = async () => {
-  if (WEATHER_PREVIEWS[weatherAsked]) { weather = weatherOf(WEATHER_PREVIEWS[weatherAsked]); goalLight = targetLight(); return; }
+  if (WEATHER_PREVIEWS[weatherAsked]) {
+    weather = weatherOf(WEATHER_PREVIEWS[weatherAsked]);
+    goalLight = targetLight();
+    springSound.rain();
+    if (reduce) { light = goalLight; draw(now()); }
+    return;
+  }
   let p = place(), state = null;
   try { state = (await navigator.permissions.query({ name: 'geolocation' })).state; } catch {}
   if (state) locationOff = state === 'denied';
@@ -53,11 +59,11 @@ const fetchWeather = async (p) => {
   try {
     // Now, for the spring's own weather, and today and tomorrow for the card below it.
     const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=weather_code,temperature_2m,apparent_temperature,is_day,wind_gusts_10m`
-      + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max,sunset'
+      + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max,sunrise,sunset'
       + '&hourly=temperature_2m,apparent_temperature,precipitation_probability,uv_index,wind_gusts_10m,weather_code,is_day&timezone=auto&forecast_days=8');
     const data = await res.json(), cur = data.current, code = cur.weather_code;
     weatherAt = Date.now();
-    if (data.daily) takeForecast(data);
+    if (data.daily) { daylight.take(data); takeForecast(data); }
     if (tempAsked === null && Number.isFinite(cur.temperature_2m)) airTemp = cur.temperature_2m;
     weather = weatherOf(code);
     if (!skyAsked) {
@@ -66,6 +72,8 @@ const fetchWeather = async (p) => {
         sun: day && code <= 1, hot: day && cur.temperature_2m >= 30 };
     }
     goalLight = targetLight();
+    springSound.rain();
+    if (reduce) { light = goalLight; draw(now()); }
   } catch {}
 };
 const startWeather = () => {
@@ -74,10 +82,6 @@ const startWeather = () => {
 };
 setTimeout(startWeather, 3500);
 setInterval(() => { if (document.visibilityState === 'visible') checkWeather(); }, 15 * 60 * 1000);
-// Opened again after a while: what it's like outside now, not when it was last open.
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && weatherAt && Date.now() - weatherAt > 10 * 60 * 1000) checkWeather();
-});
 const updateWeather = (t, dt) => {
   for (const c of clouds) { c.x += c.v * dt; if (c.x > VW + 300) { c.x = -300; c.y = rand(120, 480); } }
   for (const m of mist) { m.x += m.v * dt; if (m.x - m.r > VW) { m.x = -m.r; m.y = rand(60, 560); } }

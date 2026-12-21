@@ -1,11 +1,13 @@
 // Closing or putting the spring away here means this phone is no longer there.
 const leave = () => {
+  inboxRequest++;
+  lastLook = inboxFullAt = 0;
   if (!paired()) return;
   try {
     fetch('api/spring', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'leave', token }) }).catch(() => {});
   } catch {}
 };
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { leave(); lastLook = 0; inboxFullAt = 0; } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); });
 addEventListener('pagehide', leave);
 // While it's open it checks in now and then, which is also how each phone knows the other is there.
 setInterval(() => { if (document.visibilityState === 'visible') checkInbox(); }, 20000);
@@ -51,70 +53,23 @@ const receiveLove = (from, at) => {
 let lastLook = 0, notesSeenOnce = false, news = null;
 // Which version of everything this phone has: the server sends it all again only when that's changed,
 // or every few minutes all the same (some things simply run out with time).
-let inboxVer = null, inboxFullAt = 0;
+let inboxVer = null, inboxFullAt = 0, inboxRequest = 0;
 const INBOX_FULL_MS = 3 * 60e3;
-// Whichever trip each of you said you're on (see "On my way" with the trains).
-let onways = { Jonny: null, Ellis: null };
-// And the flights either of you has lined up (see "Flights" with the trains), soonest first; the
-// pond shows the next one up.
-let airLists = { Jonny: [], Ellis: [] };
-const flightKey = (f) => f.id || `${f.number}:${f.date}`;
-const takeFlights = (all) => {
-  for (const name of ['Jonny', 'Ellis']) {
-    const v = all[name], list = (Array.isArray(v) ? v : []).filter((f) => f && f.dep && f.arr);
-    airLists[name] = list.sort((a, b) => a.dep.sched - b.dep.sched);
-  }
-};
-// The one up next: the first not yet down (or only just down), else whichever is still showing.
-const airNow = (name) => {
-  const showing = airLists[name].filter(flyShowing), now = Date.now();
-  return showing.find((f) => ['soon', 'boarding', 'flying'].includes(f.phase) || (f.phase === 'landed' && now - f.arr.at < 20 * 60e3)) || showing[0] || null;
-};
-// A little pastel plane, drawn like the weather pictures. Its two wings mirror each other,
-// one above the body and one below, so they lean the same way.
-const PLANE_ICON = '<svg viewBox="0 0 40 40" aria-hidden="true">'
-  // Drawn like the other little pictures: soft flat shapes, no outlines. A pink wing behind, a lilac
-  // one in front, round windows above a pink stripe, and a heart on the tail.
-  + '<path d="M2 29.5h4.5M4 33h5.5" stroke="#dccff8" stroke-width="1.8" stroke-linecap="round"/>'
-  + '<path d="M18 18.2 15.2 12.4c-.5-1.1.7-2 1.7-1.3l7.6 7.1z" fill="#f9c9da"/>'
-  + '<path d="M6.4 18.5 4.6 9.6c-.3-1.3 1.2-2.1 2.2-1.2l7.4 9.6z" fill="#f6b3cb"/>'
-  + '<path transform="translate(8.9 14.7) scale(.82) translate(-7.4 -12)" d="M7.4 13.6c-.9-.7-1.8-1.3-1.8-2.2 0-.6.4-1 1-1 .3 0 .6.2.8.5.2-.3.5-.5.8-.5.6 0 1 .4 1 1 0 .9-.9 1.5-1.8 2.2z" fill="#fff6f1"/>'
-  + '<rect x="4.5" y="16.8" width="31" height="10.4" rx="5.2" fill="#fffaff"/>'
-  + '<path d="M4.5 22.2h31c0 2.8-2.3 5-5.2 5H9.7c-2.9 0-5.2-2.2-5.2-5z" fill="#e6dafd"/>'
-  + '<path d="M4.6 22.2h30.8" stroke="#f6b3cb" stroke-width="1.7"/>'
-  + '<path d="M30.6 18.4c1.9.2 3.4 1.2 4 2.6h-4z" fill="#b9a3f5"/>'
-  + '<g fill="#b9a3f5"><circle cx="13.5" cy="20.4" r="1.35"/><circle cx="18" cy="20.4" r="1.35"/><circle cx="22.5" cy="20.4" r="1.35"/><circle cx="27" cy="20.4" r="1.35"/></g>'
-  + '<path d="M17 23.6 13.2 32.4c-.5 1.1.8 2 1.8 1.3l10.2-10.1z" fill="#c9b7f7"/>'
-  + '</svg>';
-// Up in the air right now (by the clock too, between one look at the flight and the next).
-const airborne = (name) => {
-  const f = airNow(name);
-  if (!f || !['soon', 'boarding', 'flying'].includes(f.phase)) return false;
-  const now = Date.now();
-  return f.phase === 'flying' ? now < f.arr.at + 30 * 60e3 : now > f.dep.at + 15 * 60e3 && now < f.arr.at;
-};
-// Flight times are in this phone's own time, with am/pm (and the day, when it isn't today).
-const flyClock = (ms, withDay = true) => {
-  const d = new Date(ms), time = d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }).replace(/\s+/g, '').toLowerCase();
-  return withDay && d.toDateString() !== new Date().toDateString() ? `${d.toLocaleDateString('en-AU', { weekday: 'short' })} ${time}` : time;
-};
-const stayLeft = (ms) => {
-  const m = Math.max(1, Math.round(ms / 60e3));
-  return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
-};
 const checkInbox = async () => {
-  if (!paired() || Date.now() - lastLook < 5000) return;
+  if (!paired() || document.hidden || Date.now() - lastLook < 5000) return;
   lastLook = Date.now();
+  const request = ++inboxRequest;
   try {
     const full = inboxVer === null || Date.now() - inboxFullAt > INBOX_FULL_MS;
     const data = await api('inbox', full ? {} : { ver: inboxVer });
+    // A request from before the phone slept can arrive after a fresher one.
+    if (request !== inboxRequest) return;
     if (!data.same) { inboxVer = Number.isSafeInteger(data.ver) ? data.ver : null; inboxFullAt = Date.now(); }
     const { last, spin, who, key, moods: fresh, together: both, notes, outfits: dressed, news: count } = data;
     if (Number.isFinite(count)) news = count;
     if (data.weathers) { forecasts = data.weathers; renderSkies(); }
     if (data.stops) takeStops(data.stops);
-    if (data.onways) { onways = data.onways; renderTrips(); }
-    if (data.flights) { takeFlights(data.flights); renderTrips(); }
+    if (data.onways || data.flights) travel.update(data);
     if (data.gacha) takeGacha(data.gacha);
     if (data.present) takePresent(data.present);
     if ('wishes' in data) takeWishes(data.wishes);
@@ -136,7 +91,7 @@ const checkInbox = async () => {
     if (spin && spin.by !== me && spin.at > Number(saved.get('seenSpin') || 0)) seeSpin(spin, document.visibilityState === 'visible' && Date.now() - spin.at < 20000);
     openTapped();
   } catch (err) {
-    if (err.reason === 'device') openPair();
+    if (request === inboxRequest && err.reason === 'device') openPair();
   }
 };
 // A notification that was tapped opens what it's about, once the inbox has it: the flowers, tonight's
@@ -151,7 +106,7 @@ const openTapped = () => {
   else if (t.kind === 'gacha' || t.kind === 'recipe') openGacha();
   else if (t.kind === 'flight' || t.kind === 'onway') {
     const card = document.getElementById(t.kind === 'flight' ? 'flights' : 'onway');
-    if (card && !card.hidden && card.offsetParent) card.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+    if (card) cardGroups.reveal(card);
   }
 };
 const tapOpens = (kind) => { tapped = { kind, at: Date.now() }; lastLook = 0; inboxFullAt = 0; checkInbox(); };
@@ -206,7 +161,6 @@ const resyncPush = () => {
   pushSynced = Date.now();
   syncPush().catch(() => {});
 };
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { checkInbox(); resyncPush(); } });
 if (paired()) {
   checkInbox();
   resyncPush();

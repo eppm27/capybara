@@ -1,3 +1,14 @@
+// The capsule machine's pick and what's been made together (see the machine, further down).
+let gacha = { pick: null, done: null, made: {}, got: [] };
+// Lunch or dinner, what's picked (or what was made) is over at 4am where it was picked.
+const tonight = (o) => (o && (!o.until || o.until > Date.now()) ? o : null);
+const nextFourAm = () => {
+  const d = new Date();
+  d.setHours(4, 0, 0, 0);
+  if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);
+  return d.getTime();
+};
+
 // ---------- Dinner: a capsule machine, opened from the Dinner card under the spring ----------
 // Pick what you feel like, turn the handle, and open the capsule that drops out: a recipe
 // for two. Picking it tells the other phone what's for dinner, the card shows it on both, the
@@ -592,11 +603,11 @@ const EMPTY_BOWL = `<span class="mini bowl" aria-hidden="true"><svg viewBox="0 0
   <path d="M8.5 7.5v3M7 9h3M33.5 3.5v2.4M32.3 4.7h2.4" stroke="#ffd36e" stroke-width="1.2" stroke-linecap="round"/>
 </svg></span>`;
 let dinnerShown = null, dinnerNote = '', dinnerNoteAt = 0, dinnerSure = 0;
-// Open until when (4am), or 0 when folded.
-let dinnerOpenTill = Number(saved.get('dinner.open')) || 0;
+// Keep the phone’s choice across dinners. Older versions saved a 4am expiry.
+let dinnerOpen = saved.get('dinner.open') === '1' || Number(saved.get('dinner.open')) > Date.now();
 const setDinnerOpen = (open) => {
-  dinnerOpenTill = open ? nextFourAm() : 0;
-  saved.set('dinner.open', String(dinnerOpenTill));
+  dinnerOpen = open;
+  saved.set('dinner.open', open ? '1' : '0');
   renderDinner();
 };
 const sayDinner = (text) => {
@@ -610,15 +621,16 @@ const renderDinner = () => {
   const got = r ? gacha.got.filter((i) => i < r.need.length).length : 0;
   const by = !r ? '' : got ? `${got === r.need.length ? 'Got everything' : `${got} of ${r.need.length} got`}`
     : pick.by === me ? 'You picked' : `${esc(pick.by)} picked`;
-  const open = dinnerOpenTill > Date.now(), shown = r || d, sure = dinnerSure > Date.now();
+  const open = dinnerOpen, shown = r || d, sure = dinnerSure > Date.now();
   const line = dinnerNote ? `<b>${esc(dinnerNote)}</b>`
+    : !open && shown ? esc(shown.name) + (d ? ' · made' : got ? ' · ' + by : '')
     : r ? by
     : d ? `Made today<i class="love" aria-hidden="true"></i>`
     : 'What are we having?';
-  // The dish on its plate shows folded too (tap it to open); open, the shopping list comes under it.
+  // Open, the shopping list comes under the dish.
   const plate = (dish, words) => {
     const inner = `<canvas class="dishpic" data-dish="${esc(dish.key)}" aria-hidden="true"></canvas><span class="words"><b>${esc(dish.name)}</b><span>${esc(words)}</span></span>`;
-    return open ? `<div class="sill plate">${inner}</div>` : `<button type="button" class="sill plate" data-dinner-fold>${inner}</button>`;
+    return `<div class="sill plate">${inner}</div>`;
   };
   const madeN = d ? (gacha.made[d.key] && gacha.made[d.key].n) || 0 : 0;
   let html = '';
@@ -635,14 +647,9 @@ const renderDinner = () => {
     } else if (open && d) {
       html += plate(d, madeN > 1 ? `Made together ${madeN} times` : 'Your first time making it')
         + '<div class="more"><button type="button" class="book" data-dinner="made-recipe">Recipe ›</button><button type="button" class="book" data-dinner="spin">Turn the knob ›</button></div>';
-    } else if (r) {
-      html += plate(r, dishFacts(r));
-    } else if (d) {
-      html += plate(d, madeN > 1 ? `Made together ${madeN} times` : 'Your first time making it');
-    } else {
-      // Nothing picked yet: the empty bowl shows folded too (tap it to turn the knob).
+    } else if (open) {
       html += `<button type="button" class="sill machine" data-dinner="spin">${EMPTY_BOWL}<span class="words"><b>Nothing picked yet</b><span>Turn the knob and see what comes out</span></span></button>`;
-      if (open) html += '<div class="more"><button type="button" class="book" data-dinner="spin">Turn the knob ›</button><button type="button" class="book" data-dinner="add">Add a recipe ›</button></div>';
+      html += '<div class="more"><button type="button" class="book" data-dinner="spin">Turn the knob ›</button><button type="button" class="book" data-dinner="add">Add a recipe ›</button></div>';
     }
     html += '</article>';
   }
@@ -650,11 +657,11 @@ const renderDinner = () => {
   dinnerShown = html; dinnerBox.innerHTML = html; dinnerBox.hidden = !html;
   for (const cv of dinnerBox.querySelectorAll('canvas[data-dish]')) { const dish = recipeOf(cv.dataset.dish); if (dish) paintDish(cv, dish, now(), 76); }
 };
-// The night's over while the app's open (or it's opened again the next day): fold it.
+// A meal still clears at 4am.
 setInterval(() => { if (document.visibilityState === 'visible') renderDinner(); }, 60 * 1000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') renderDinner(); });
+renderDinner();
 dinnerBox.addEventListener('click', async (e) => {
-  if (e.target.closest('[data-dinner-fold]')) { dinnerSure = 0; setDinnerOpen(!(dinnerOpenTill > Date.now())); return; }
+  if (e.target.closest('[data-dinner-fold]')) { dinnerSure = 0; setDinnerOpen(!dinnerOpen); return; }
   const tick = e.target.closest('[data-tick]');
   const pick = tonight(gacha.pick), r = pick && recipeOf(pick.recipe);
   if (tick && r) { tickNeed(r, Number(tick.dataset.tick), tick.getAttribute('aria-pressed') !== 'true', sayDinner); return; }
@@ -683,7 +690,7 @@ dinnerBox.addEventListener('click', async (e) => {
 });
 // What the server says: the pick, if there is one, and what's been made. While something's picked,
 // it's what's in the pot.
-takeGacha = (g) => {
+const takeGacha = (g) => {
   if (!g || typeof g !== 'object') return;
   if (Array.isArray(g.custom)) takeCustom(g.custom);
   gacha = {

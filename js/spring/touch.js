@@ -78,6 +78,7 @@ pond.addEventListener('click', (e) => {
 });
 pond.addEventListener('pointerdown', (e) => {
   const p = toPond(e), t = now();
+  idleSpring.stir(p);
   if (picker) {
     pickedAt = performance.now();
     const spot = pickAt(toView(p));
@@ -125,6 +126,7 @@ pond.addEventListener('pointerdown', (e) => {
 });
 let lastTrail = 0;
 pond.addEventListener('pointermove', (e) => {
+  if (!reduce && (e.buttons || e.pointerType === 'touch')) idleSpring.stir(toPond(e));
   // Sliding off a capybara lets go of it.
   if (hold && e.pointerId === hold.id && !hold.done) {
     const p = toPond(e);

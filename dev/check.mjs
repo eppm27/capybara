@@ -108,6 +108,17 @@ await check('a year ago, or a month ago, comes back as a memory', async () => {
   assert.equal(r.keep, null);
 });
 
+await check('backups include the whole stored book and only the requested collections', async () => {
+  assert.equal((await call({ action: 'keepsBackup' })).status, 401);
+  const { book } = await call({ action: 'keepsBackup', token: E });
+  const { keeps } = await call({ action: 'keeps', token: E });
+  const inbox = await call({ action: 'inbox', token: E });
+  assert.deepEqual(book.keeps, keeps);
+  assert.deepEqual(book.pressed.sort(), inbox.pressed.sort());
+  assert.deepEqual(book.secrets.sort(), inbox.secrets.sort());
+  assert.deepEqual(Object.keys(book).sort(), ['for', 'keeps', 'pressed', 'savedAt', 'secrets', 'version']);
+  assert.equal(book.for, 'Ellis');
+});
 console.log('Recipes');
 let key = null;
 await check('pasted words are sorted out', async () => {
@@ -358,6 +369,17 @@ await check('taking them off; two always stay', async () => {
   const few = await call({ action: 'dropStop', token: E, key: r.stops[0].key });
   assert.equal(few.status, 409);
   assert.equal(few.error, 'few');
+});
+
+await check('one backup covers multiple pages without opening unread boats or sealed wishes', async () => {
+  const entries = Array.from({ length: 74 }, (_, i) => ({ kind: 'note', at: Date.now() - i, text: 'Memory ' + i }));
+  await store(['LPUSH', 'keeps:all', ...entries.map((k) => JSON.stringify(k))],
+    ['HSET', 'notes:Ellis', 'waiting', JSON.stringify({ text: 'Not opened' })],
+    ['SET', 'wish:2099:Jonny', 'Still sealed']);
+  const { book } = await call({ action: 'keepsBackup', token: E });
+  assert.deepEqual(book.keeps.slice(0, entries.length), entries.reverse());
+  assert.ok(!JSON.stringify(book).includes('Not opened'));
+  assert.ok(!JSON.stringify(book).includes('Still sealed'));
 });
 
 console.log(failed ? `\n${failed} broke, ${passed} fine` : `\nAll ${passed} fine`);

@@ -46,16 +46,6 @@ let tray = 0, trayAt = null;
 // What they cook together: a different dish each time, in this order, remembered on this phone.
 // Each is drawn by its entry in DISH, further down.
 const DISHES = ['hotpot', 'ramen', 'dumplings', 'eggs', 'sushi', 'curry', 'friedrice', 'pumpkin', 'quesadilla', 'pizza'];
-// The capsule machine's pick and what's been made together (see the machine, further down).
-let gacha = { pick: null, done: null, made: {}, got: [] }, takeGacha = () => {};
-// Lunch or dinner, what's picked (or what was made) is over at 4am where it was picked.
-const tonight = (o) => (o && (!o.until || o.until > Date.now()) ? o : null);
-const nextFourAm = () => {
-  const d = new Date();
-  d.setHours(4, 0, 0, 0);
-  if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);
-  return d.getTime();
-};
 let dish = (() => { try { const d = localStorage.getItem('spring.dish'); return DISHES.includes(d) ? d : DISHES[0]; } catch { return DISHES[0]; } })();
 // How many mandarins are sitting in the basket, and until when they stay before it's tidied.
 let basketHeld = 0, basketUntil = 0;
@@ -76,51 +66,9 @@ const flies = Array.from({ length: 16 }, () => ({ x: rand(120, VW - 120), y: ran
 // Pond units per screen pixel, so the name tags stay readable at any size.
 let pondPerPx = 1;
 
-// ---------- Light: follows the real clock ----------
-const LIGHTS = {
-  morning: { tint: [1, 0.95, 0.9], sun: 0.85, veil: [255, 196, 180, 0.08], glow: 0, flies: 0 },
-  day: { tint: [1, 1, 1], sun: 1, veil: [255, 255, 255, 0], glow: 0, flies: 0 },
-  sunset: { tint: [1.26, 0.92, 0.8], sun: 0.8, veil: [246, 140, 120, 0.16], glow: 0.55, flies: 0.3 },
-  night: { tint: [0.4, 0.4, 0.66], sun: 0.3, veil: [34, 24, 70, 0.52], glow: 1, flies: 1 },
-};
-// The hour each light is at its fullest; in between, the light blends from one to the next.
-const DAY = [[0, 'night'], [5, 'night'], [7, 'morning'], [10, 'day'], [16.5, 'day'], [18.5, 'sunset'], [20, 'night'], [24, 'night']];
-const mixLight = (a, b, f) => {
-  const mix = (x, y) => x + (y - x) * f;
-  return { tint: a.tint.map((v, i) => mix(v, b.tint[i])), sun: mix(a.sun, b.sun), veil: a.veil.map((v, i) => mix(v, b.veil[i])), glow: mix(a.glow, b.glow), flies: mix(a.flies, b.flies) };
-};
-const clockLight = () => {
-  const d = new Date(), h = d.getHours() + d.getMinutes() / 60;
-  for (let i = 0; i < DAY.length - 1; i++) {
-    const [h0, k0] = DAY[i], [h1, k1] = DAY[i + 1];
-    if (h >= h0 && h < h1) {
-      const f = (h - h0) / (h1 - h0);
-      return mixLight(LIGHTS[k0], LIGHTS[k1], f * f * (3 - 2 * f));
-    }
-  }
-  return LIGHTS.night;
-};
-// Adding ?light=night (or morning, day, sunset) to the address previews that time of day.
-const preview = LIGHTS[new URLSearchParams(location.search).get('light')];
-// Real weather where this phone is (worked out further down): rain or a storm greys the light.
-let weather = { kind: null, strength: 0 };
-// The rest of the sky, for the spring to show too: how cloudy (0 to 1), fog, wind (0 to 1), sun, and a
-// hot day (30° or more). ?sky=cloudy (or fog, windy, hot) previews each.
-const skyAsked = new URLSearchParams(location.search).get('sky');
-let sky = { cloud: skyAsked === 'cloudy' ? 1 : 0, fog: skyAsked === 'fog', wind: skyAsked === 'windy' ? 1 : 0, sun: skyAsked === 'hot', hot: skyAsked === 'hot' };
-// The temperature outside, for dressing; ?temp=30 previews it.
-const tempAsked = new URLSearchParams(location.search).get('temp');
-let airTemp = tempAsked !== null && Number.isFinite(Number(tempAsked)) ? Number(tempAsked) : null;
-const GLOOM = { tint: [0.78, 0.83, 0.92], sun: 0.35, veil: [105, 118, 145, 0.24] };
-const weathered = (l) => (weather.kind
-  ? mixLight(l, { ...GLOOM, glow: l.glow, flies: 0 }, weather.kind === 'storm' ? 0.75 : (weather.kind === 'snow' ? 0.25 : 0.5) * weather.strength)
-  : l);
-const targetLight = () => weathered(preview || clockLight());
-let light = targetLight(), goalLight = light, nextLightCheck = 0;
-
 function newPuff(anyAge) {
   const life = rand(7, 12);
-  return { x: rand(80, VW - 80), y: rand(120, 560), r: rand(70, 130), vx: rand(4, 10), vy: rand(-12, -6), life, age: anyAge ? rand(0, life) : 0 };
+  return { x: rand(80, VW - 80), y: rand(120, 560), r: rand(70, 130), vx: rand(4, 10), vy: rand(-12, -6), gustX: 0, gustY: 0, life, age: anyAge ? rand(0, life) : 0 };
 }
 
 const addRipple = (x, y, s, t) => {

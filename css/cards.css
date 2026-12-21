@@ -13,6 +13,17 @@
 }
 .below .card{background:var(--card);border-radius:22px;padding:14px 15px;box-shadow:0 1px 0 var(--line),0 8px 20px -14px rgba(120,70,100,.4)}
 .below p,.below h2,.below ul{margin:0}
+.below .groups{position:relative;min-height:44px}
+.below .group[hidden],.below .stack > .tucked{display:none}
+.below .stack:not([hidden]){display:grid;gap:10px;padding-bottom:6px}
+.below .group h2{margin-right:46px}
+.below .group h2 button,.below #customise{display:flex;align-items:center;background:none;color:var(--ink);min-height:44px}
+.below .group h2 button{font:600 16px/1 Fredoka,Figtree,sans-serif;gap:10px;padding:0 8px;width:100%}
+.below .group h2 button::after{content:"";border:solid var(--soft);border-width:0 2px 2px 0;width:6px;height:6px;transform:rotate(-45deg)}
+.below .group h2 [aria-expanded=true]::after{transform:translateY(-2px) rotate(45deg)}
+.below #customise{position:absolute;right:0;top:0;justify-content:center;width:44px;padding:0}
+.below .no-cards{padding:10px 46px 10px 8px;font-size:14px}
+.below #pending{position:sticky;top:12px;z-index:2;pointer-events:none;justify-self:center;background:var(--mint);color:var(--mint-ink);border-radius:16px;padding:4px 12px;font-size:13px}
 .below .quiet{margin-top:8px;font-size:13px;line-height:1.35;color:var(--soft)}
 .skies{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .skies.one{grid-template-columns:1fr}
@@ -236,16 +247,12 @@
 .flowerbox .sill.empty .words{display:flex;flex-direction:column;gap:2px;min-width:0;text-align:left}
 .flowerbox .sill.empty b{font:600 14px/1.25 Fredoka,Figtree,sans-serif;color:var(--ink)}
 .flowerbox .sill.empty .words span{font:500 12.5px/1.3 Figtree,sans-serif;color:var(--soft)}
-/* Folded: a peek at the jar (or, with nothing in it, at today's meadow) under the line. */
+/* The open card shows today’s meadow until a bouquet arrives. */
 .flowerbox .sill.peek{justify-content:flex-start;align-items:center;gap:10px;width:calc(100% - 6px);min-height:0;padding:6px 10px 6px 8px;box-shadow:none;color:var(--ink);text-align:left}
-.flowerbox .peek .look{display:flex;align-items:center;gap:12px;flex:1;min-width:0;min-height:0;padding:0;border-radius:12px;background:none;box-shadow:none;color:var(--ink);text-align:left}
-.flowerbox .peek .art{flex:none;width:50px;height:63px}
-.flowerbox .peek .art svg{display:block;width:100%;height:100%}
 .flowerbox .peek .words{display:flex;flex-direction:column;gap:2px;min-width:0}
 .flowerbox .peek b{font:600 14px/1.25 Fredoka,Figtree,sans-serif;color:var(--ink);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
 .flowerbox .peek .words span{font:500 12.5px/1.3 Figtree,sans-serif;color:var(--soft)}
-.flowerbox .peek .words .thirsty{color:light-dark(#b0607e,#ffb3cc)}
-.flowerbox .peek .water{flex:none;min-height:34px;padding:0 13px;border-radius:999px;background:light-dark(#dff0fa,#2f4656);box-shadow:none;color:light-dark(#2d6a8e,#c4e6f8);font:600 13px/34px Figtree,sans-serif}
+.flowerbox .row .water{flex:none;min-height:34px;padding:0 13px;border-radius:999px;background:light-dark(#dff0fa,#2f4656);box-shadow:none;color:light-dark(#2d6a8e,#c4e6f8);font:600 13px/34px Figtree,sans-serif}
 .flowerbox .peek.meadow{padding:10px 14px 10px 10px}
 .flowerbox .peek .bunch{flex:none;display:flex;align-items:flex-end}
 .flowerbox .peek .bunch svg{display:block;width:30px;height:30px;margin-right:-7px}

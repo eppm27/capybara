@@ -1,6 +1,6 @@
 // ---------- On my way ----------
 // Tap a trip and the other one is told (with a notification) which train you're on and when you get
-// in; both phones show it under the trains until a little after it arrives. Tap it again to take it back.
+// in. Both phones show it first until a little after it arrives. Tap it again to take it back.
 const ONWAY_AFTER = 20 * 60e3;
 const onwayBox = document.getElementById('onway');
 let omwBusy = false, omwSaid = '', onwayShown = '', omwSure = 0;
@@ -10,10 +10,10 @@ const sameTrip = (w, j, from = trip.from, to = trip.to) => w && w.from === from 
 // hearts rest (tap yours again, or Cancel under the trains, to pick another).
 const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="h" d="M12 20.5C6.6 16.6 3 13.3 3 9.4 3 6.9 5 5 7.4 5c1.9 0 3.4 1.1 4.6 2.8C13.2 6.1 14.7 5 16.6 5 19 5 21 6.9 21 9.4c0 3.9-3.6 7.2-9 11.1z"/><path class="s" d="M6.4 10.4c-.2-1.6.7-2.9 2.2-3.1"/></svg>';
 let omwPopped = 0;
-const onATrip = () => { const w = onways[me]; if (!w || !w.from) return false; const live = liveWay(w); return !live.cancelled && live.arrives > Date.now(); };
+const onATrip = () => { const w = travel.way(me); if (!w || !w.from) return false; const live = liveWay(w); return !live.cancelled && live.arrives > Date.now(); };
 const omwButton = (j) => {
   if (!paired() || j.cancelled || j.arrives < Date.now()) return '';
-  const on = sameTrip(onways[me], j), resting = !on && onATrip();
+  const on = sameTrip(travel.way(me), j), resting = !on && onATrip();
   const c = capyNamed(me), colours = c ? `--me:${c.tag};--me-ink:${c.tagInk}` : '--me:var(--pink);--me-ink:var(--pink-ink)';
   const label = on ? `On my way on the ${clock(j.leaves)} (tap to take it back)` : resting ? 'On my way: you’re already on a train' : `On my way on the ${clock(j.leaves)}`;
   return `<button type="button" class="omw${on && omwPopped === j.leaves ? ' pop' : ''}" style="${colours}" data-omw="${j.leaves}" aria-pressed="${on}" aria-label="${label}" title="${on ? 'On my way' : resting ? 'Already on a train' : 'On my way'}"${omwBusy || resting ? ' disabled' : ''}>${HEART}</button>`;
@@ -49,11 +49,9 @@ const renderOnway = () => {
   if (!onwayBox) return;
   const other = me === 'Jonny' ? 'Ellis' : me === 'Ellis' ? 'Jonny' : null;
   const showing = (w) => w && (stopName(w.from, w.fromName)) && (stopName(w.to, w.toName)) && liveWay(w).arrives + ONWAY_AFTER > Date.now();
-  renderFlights();
-  renderDinner();
   const html = !paired() ? '' : [
-    other && showing(onways[other]) ? wayCard(other, onways[other], false) : '',
-    showing(onways[me]) ? wayCard(me, onways[me], true) : '',
+    other && showing(travel.way(other)) ? wayCard(other, travel.way(other), false) : '',
+    showing(travel.way(me)) ? wayCard(me, travel.way(me), true) : '',
     omwSaid ? `<p class="quiet">${omwSaid}</p>` : '',
   ].join('');
   if (html === onwayShown) return;
@@ -64,13 +62,13 @@ const renderOnway = () => {
 const sayOmw = (text) => { omwSaid = text; renderTrips(); setTimeout(() => { if (omwSaid === text) { omwSaid = ''; renderTrips(); } }, 5000); };
 const goOnWay = async (j) => {
   if (omwBusy) return;
-  const taking = !sameTrip(onways[me], j);
+  const taking = !sameTrip(travel.way(me), j);
   omwBusy = true; renderTrips();
   try {
     const data = await api('onway', {
       trip: taking ? { from: trip.from, to: trip.to, leaves: j.leaves, arrives: j.arrives, lines: j.rides.map((r) => ({ line: r.line, mode: r.mode })) } : null,
     });
-    onways = { ...onways, [me]: data.onway };
+    travel.setWay(data.onway);
     if (taking) { omwPopped = j.leaves; setTimeout(() => { if (omwPopped === j.leaves) { omwPopped = 0; renderTrips(); } }, 1000); }
   } catch (err) {
     sayOmw(err.reason === 'offline' ? 'No signal, so that didn’t send' : 'That didn’t send, try again');
@@ -79,7 +77,7 @@ const goOnWay = async (j) => {
 const stopOnWay = async () => {
   if (omwBusy) return;
   omwBusy = true; renderTrips();
-  try { await api('onway', { trip: null }); onways = { ...onways, [me]: null }; }
+  try { await api('onway', { trip: null }); travel.setWay(null); }
   catch (err) { sayOmw(err.reason === 'offline' ? 'No signal, so that didn’t send' : 'That didn’t send, try again'); }
   finally { omwBusy = false; renderTrips(); }
 };

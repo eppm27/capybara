@@ -1,7 +1,17 @@
 // ---------- With no signal: a heart, a mood, a note or the flowers' care waits here, and goes once it's back ----------
 const OUTBOX_MAX_AGE = 1000 * 60 * 60 * 24;
 const outbox = () => { try { return JSON.parse(saved.get('outbox') || '{}') || {}; } catch { return {}; } };
-const keepOutbox = (o) => saved.set('outbox', Object.keys(o).length ? JSON.stringify(o) : null);
+const showPending = (o) => {
+  const count = Object.values(o).reduce((n, item) => n + (Array.isArray(item) ? item.length : 1), 0);
+  const line = document.getElementById('pending');
+  line.hidden = !count;
+  line.textContent = count ? `${count} waiting to send` : '';
+};
+const keepOutbox = (o) => {
+  saved.set('outbox', Object.keys(o).length ? JSON.stringify(o) : null);
+  showPending(outbox());
+};
+showPending(outbox());
 const queue = (kind, item) => { const o = outbox(); o[kind] = item; keepOutbox(o); };
 let flushing = false;
 const flushOutbox = async () => {

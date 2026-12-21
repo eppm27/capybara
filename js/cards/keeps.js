@@ -1,8 +1,7 @@
 // ---------- Keepsakes ----------
 // The notes you've read, the flowers you've been given and the dinners you made, kept for good. The
 // book opens in a box (from the flowers card, or from here), with the pressed flowers as its second
-// page, and is fetched only then. The card only
-// shows on a day with a memory: something kept a year ago today, or a month ago today.
+// page, and is fetched only then. A memory from a year or month ago takes the place of its usual line.
 const keepsCard = document.getElementById('keeps-card');
 const keepsDialog = document.getElementById('keeps');
 const keepsList = document.getElementById('keeps-list');
@@ -32,9 +31,10 @@ const renderKeepsCard = () => {
   const today = dayString(homeNow());
   const memo = paired() && keepsMemo && keepsMemo.day === today && keepsMemo.keep ? keepsMemo : null;
   const line = memo && memoryLine(memo.keep);
-  const html = line
+  const html = paired()
     ? `<article class="card brief keepsakes"><button type="button" class="strip">`
-      + `${MEMORY_CLOCK}<span class="title">A ${memo.ago} ago</span><span class="detail">${line}</span><span class="side chev" aria-hidden="true">›</span></button></article>`
+      + `${MEMORY_CLOCK}<span class="title">${line ? 'A ' + memo.ago + ' ago' : 'Keepsakes'}</span>`
+      + `<span class="detail">${line || 'Our book and pressed flowers'}</span><span class="side chev" aria-hidden="true">›</span></button></article>`
     : '';
   if (html !== keepsShown) { keepsShown = html; keepsCard.innerHTML = html; keepsCard.hidden = !html; }
   // Asked once a day.
@@ -46,7 +46,6 @@ const renderKeepsCard = () => {
     }).catch(() => {}).finally(() => { keepsAsking = false; if (keepsMemo && keepsMemo.day === dayString(homeNow())) renderKeepsCard(); });
   }
 };
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') renderKeepsCard(); });
 // Left open past midnight, the new day's memory is asked for then.
 setInterval(() => { if (document.visibilityState === 'visible') renderKeepsCard(); }, 60e3);
 const keepDay = (at) => new Date(at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
@@ -170,4 +169,37 @@ keepsCard.addEventListener('click', (e) => { if (e.target.closest('.strip')) ope
 keepsOlder.addEventListener('click', () => loadKeeps(keepsHad.length));
 document.getElementById('keeps-done').addEventListener('click', () => keepsDialog.close());
 keepsDialog.addEventListener('click', (e) => { if (e.target === keepsDialog) keepsDialog.close(); });
+// A separate Save tap lets mobile browsers download from a user gesture.
+{
+  const prepare = document.getElementById('backup'), link = document.getElementById('save-book');
+  const note = document.getElementById('backup-note');
+  let request = 0;
+  prepare.addEventListener('click', async () => {
+    const id = ++request;
+    prepare.disabled = true;
+    note.textContent = 'Gathering our memories…';
+    try {
+      const { book } = await api('keepsBackup');
+      if (id !== request) return;
+      const blob = new Blob([JSON.stringify(book, null, 2)], { type: 'application/json' });
+      link.href = URL.createObjectURL(blob);
+      link.download = 'our-keepsakes-' + dayString(homeNow()) + '.json';
+      note.textContent = `${book.keeps.length} memories, your pressed flowers and secret bouquets. Keep this copy somewhere private.`;
+      link.hidden = false;
+      prepare.hidden = true;
+    } catch {
+      if (id === request) note.textContent = 'Couldn’t get the book. Try again when you’re online.';
+    } finally {
+      if (id === request) prepare.disabled = false;
+    }
+  });
+  keepsDialog.addEventListener('close', () => {
+    request++;
+    if (link.href) URL.revokeObjectURL(link.href);
+    link.removeAttribute('href');
+    link.hidden = true;
+    prepare.hidden = prepare.disabled = false;
+    note.textContent = '';
+  });
+}
 renderKeepsCard();

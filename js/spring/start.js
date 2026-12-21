@@ -4,11 +4,29 @@
 // 120. Frames are skipped evenly (every other one at 120, two in three at 90), so the capybaras glide
 // rather than stutter.
 const FRAME_MS = 1000 / 60;
-let last = performance.now(), resting = false, asked = false, slips = 0;
+let last = performance.now(), resting = false, frameId = null, slips = 0;
+// One clock for the moving spring, the still version and the first frame back.
+const followClock = (t) => {
+  goalLight = targetLight();
+  checkGoodnight();
+  party = celebration();
+  if (!party) partyGreeted = false;
+  checkChristmas();
+  checkNewYear(t);
+  checkFestivals(t);
+  const { days } = timeTogether();
+  specialDay = homeNow().getDate() === TOGETHER_DAY.d || (days > 0 && days % 100 === 0);
+  if (seasonName !== currentSeason()) {
+    seasonName = currentSeason();
+    season = SEASONS[seasonName];
+    buildRim();
+  }
+  nextLightCheck = t + 1;
+};
 // Asks for the next frame, once: however many things wake the spring at the same moment.
-const loop = () => { if (!asked && !reduce) { asked = true; requestAnimationFrame(frame); } };
+const loop = () => { if (frameId === null && !reduce && !parked && !document.hidden) frameId = requestAnimationFrame(frame); };
 const frame = (ms) => {
-  asked = false;
+  frameId = null;
   if (letterDialog.open) { resting = true; return; }
   if (ms - last < FRAME_MS - 4) { loop(); return; }
   const dt = Math.min(0.06, (ms - last) / 1000);
@@ -20,7 +38,7 @@ const frame = (ms) => {
 };
 // Back on screen after a while. A phone wipes what's drawn on an app left unseen, so the water, the
 // rocks and the soft shapes are drawn again, and the spring carries on moving and catches up on news.
-let hiddenAt = 0, parked = false, loseExt = null;
+let hiddenAt = 0, parked = false, loseExt = null, restoreTimer, cardTimer;
 // Still no water: start again on a new canvas, which the phone gives a fresh start.
 const freshWater = () => {
   const fresh = water.cloneNode(false);
@@ -35,42 +53,56 @@ const freshWater = () => {
 const park = () => {
   if (parked) return;
   parked = true;
+  hiddenAt = Date.now();
+  if (frameId !== null) cancelAnimationFrame(frameId);
+  frameId = null;
+  hold = null;
+  picker = null;
+  clearTimeout(restoreTimer);
+  clearTimeout(cardTimer);
+  restoring = false;
   try { loseExt = gl ? gl.getExtension('WEBGL_lose_context') : null; loseExt?.loseContext(); } catch { loseExt = null; }
   for (const c of [scene, water, rim]) { c.width = 1; c.height = 1; }
   if (!letterDialog.open) letterFrame.setAttribute('src', 'about:blank');
 };
-const unpark = () => {
-  if (!parked) return;
+const wakeUp = () => {
+  if (!parked || document.hidden) return;
   parked = false;
+  last = performance.now();
+  const slept = Date.now() - hiddenAt;
   if (loseExt) {
     // The water comes back on the same canvas; if the phone doesn't hand it back soon, a new one.
     restoring = true;
     try { loseExt.restoreContext(); } catch {}
     loseExt = null;
-    setTimeout(() => { if (restoring && !gl && !waterNever) { restoring = false; freshWater(); resize(); } }, 1500);
+    restoreTimer = setTimeout(() => {
+      if (restoring && !waterNever) { restoring = false; freshWater(); resize(); }
+    }, 1500);
+  } else if (!gl && !waterNever) {
+    freshWater();
   }
+  if (slept > 3000) sprites.forEach((paint) => paint());
+  followClock(now());
+  light = goalLight;
   resize();
-  setTimeout(loadCard, 1500);
-};
-const wakeUp = () => {
-  if (!gl && !waterNever && !restoring) freshWater();
-  sprites.forEach((paint) => paint());
-  resize();
+  fitSoon();
+  loop();
+  cardTimer = setTimeout(loadCard, 1500);
   checkInbox();
+  resyncPush();
   renderSkies();
+  renderFlowerCard();
+  renderDinner();
+  renderFlights();
+  renderKeepsCard();
   loadTrips();
   // The phone keeps an app asleep in the background, timers and all: look at the sky again if it's been a while.
   if (Date.now() - weatherAt > 10 * 60e3) checkWeather();
 };
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') { hiddenAt = performance.now(); park(); return; }
-  unpark();
-  if (performance.now() - hiddenAt > 3000) wakeUp();
-  loop();
-});
+document.addEventListener('visibilitychange', () => document.hidden ? park() : wakeUp());
 // Coming back to an app the phone had put away whole.
 addEventListener('pagehide', park);
-addEventListener('pageshow', (e) => { unpark(); if (e.persisted) { wakeUp(); loop(); } });
+addEventListener('pageshow', wakeUp);
 letterDialog.addEventListener('close', () => {
   // Shut out of sight, so the next visit starts from the front again.
   tellCard('shut');
@@ -79,7 +111,7 @@ letterDialog.addEventListener('close', () => {
   last = performance.now();
   loop();
 });
-loop();
+if (document.hidden) park(); else loop();
 // The opening screen goes once the fonts are in and the spring has drawn itself (a couple of
 // frames), and not before it's been seen for a moment, so it doesn't flash.
 const splash = document.getElementById('splash');
@@ -92,9 +124,11 @@ if (splash) {
     }, Math.max(0, 700 - performance.now())));
 }
 if (reduce) {
-  // Without motion, the light still follows the clock, a minute at a time.
+  // Without motion, the day and light still change, a minute at a time.
   setInterval(() => {
-    light = goalLight = targetLight();
+    if (parked || document.hidden) return;
+    followClock(now());
+    light = goalLight;
     draw(now());
   }, 60000);
 }

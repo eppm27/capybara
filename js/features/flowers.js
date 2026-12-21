@@ -508,7 +508,7 @@ const sayFlowers = (text, ms) => {
 // One line, tapped open to show the flowers: the ones you were given big, the ones you gave smaller
 // beside them, and under them the way to pick some and to the keepsakes (and the pressed flowers in them). It stays open or shut as
 // you left it, and opens by itself when new flowers arrive.
-let flowersOpen = saved.get('flowers.open') !== '0';
+let flowersOpen = saved.get('flowers.open') === '1';
 const setFlowersOpen = (open) => { flowersOpen = open; saved.set('flowers.open', open ? '1' : '0'); renderFlowerCard(); };
 const renderFlowerCard = () => {
   const other = me === 'Jonny' ? 'Ellis' : 'Jonny';
@@ -517,7 +517,7 @@ const renderFlowerCard = () => {
   let html = '';
   if (paired()) {
     const any = !!(got || gave), open = flowersOpen;
-    // The line only says whose they are: the rest is on the sill under it, open or folded.
+    const thirsty = got && inAJar(got) && bouquetThirsty(got) && canWater(got);
     const line = flowerNote ? `<b>${flowerNote}</b>`
       : got ? `<b>From ${esc(got.from)}</b>`
       : gave ? `Yours for ${esc(other)}`
@@ -532,6 +532,7 @@ const renderFlowerCard = () => {
       + `${FLOWER_ICON}<span class="title">Flowers</span><span class="detail">${line}</span>`
       + (quick ? '</button>' : `<span class="side chev">${turn}</span></button>`)
       + (quick ? `<button type="button" class="side chev fold" data-fold aria-expanded="false" aria-label="More">${turn}</button>` : '')
+      + (thirsty ? '<button type="button" class="water" data-water>Water</button>' : '')
       + '</div>';
     if (open && any) {
       html += '<div class="sill">';
@@ -550,29 +551,16 @@ const renderFlowerCard = () => {
           + `<span class="art">${jarSvg(gave)}</span><span class="who">Yours for ${esc(other)}</span><span class="stays">${keptHow(gave)}</span></button>`;
       }
       html += '</div>';
-    } else if (any) {
-      // Folded, a peek at the jar: the flowers small, their message, how long they'll last, and
-      // a Water button right there once they're thirsty.
-      const b = got || gave, mine = !!got;
-      const said = b.tag ? `“${esc(b.tag)}”` : esc(bouquetSays(b.stems));
-      const stays = !mine ? keptHow(b) : keptYet(b) ? keptWords(b) : 'Jar or wrapped?';
-      const thirsty = mine && inAJar(b) && bouquetThirsty(b);
-      html += `<div class="sill peek"><button type="button" class="look" data-jar="${mine ? me : other}" aria-label="${mine ? `From ${esc(b.from)}` : `Yours for ${esc(other)}`}: look closer">`
-        + `<span class="art">${jarSvg(b)}</span><span class="words"><b>${said}</b><span class="${thirsty ? 'thirsty' : ''}">${stays}</span></span></button>`
-        + (thirsty && canWater(b) ? '<button type="button" class="water" data-water>Water <span aria-hidden="true">💧</span></button>' : '')
-        + '</div>';
-    } else if (!open) {
-      // Folded, with nothing in the jar yet: what's out in today's meadow, to pick from.
+    } else if (open) {
       const out = meadowToday();
       if (out) {
         html += `<button type="button" class="sill peek meadow" data-flowers="pick" aria-label="${esc(out.line)}. Pick some for ${other}">`
           + `<span class="bunch">${out.kinds.map((k) => flowerSvg(k, 30)).join('')}</span>`
           + `<span class="words"><b>${esc(out.line)}</b><span>${esc(out.more)}</span></span></button>`;
+      } else {
+        html += `<div class="sill empty"><span class="art">${EMPTY_JAR}</span><span class="words"><b>The meadow’s empty today</b>`
+          + '<span>More flowers grow at midnight</span></span></div>';
       }
-    } else if (open) {
-      // Nothing picked yet today: the empty jar waiting on the sill, so the open card isn't bare.
-      html += `<button type="button" class="sill empty" data-flowers="pick" aria-label="The jar's empty today. Pick some for ${other}"><span class="art">${EMPTY_JAR}</span><span class="words"><b>The jar's empty today</b>`
-        + `<span>Flowers either of you pick sit here till midnight</span></span></button>`;
     }
     // Under it, quietly: picking some, and the keepsakes.
     if (open) html += `<div class="more"><button type="button" class="book" data-flowers="pick">Pick some for ${other} ›</button><button type="button" class="book" data-flowers="keeps">Keepsakes ›</button></div>`;

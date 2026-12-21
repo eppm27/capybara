@@ -7,13 +7,13 @@ const CACHE = 'spring-v2';
 const SHELL = [
   './', 'index.html', 'card.html', 'manifest.webmanifest', 'images/icon.svg', 'images/icon-180.png',
   'images/icon-192.png', 'images/icon-512.png', 'images/favicon.ico', 'css/base.css', 'css/cards.css', 'css/screen.css', 'css/boxes.css',
-  'js/spring/setup.js', 'js/spring/water.js', 'js/spring/rocks.js', 'js/spring/capybaras.js',
+  'js/spring/setup.js', 'js/spring/water.js', 'js/spring/rocks.js', 'js/spring/light.js', 'js/spring/capybaras.js',
   'js/spring/corners.js', 'js/spring/mandarins.js', 'js/spring/drawing.js', 'js/spring/outfits.js', 'js/spring/dishes.js',
-  'js/spring/motion.js', 'js/spring/screen.js', 'js/app/boxes.js', 'js/features/letter.js', 'js/app/api.js', 'js/app/outbox.js',
-  'js/features/moods.js', 'js/features/goodnight.js', 'js/app/sync.js', 'js/features/hearts.js',
+  'js/spring/idle.js', 'js/spring/motion.js', 'js/spring/screen.js', 'js/app/boxes.js', 'js/features/letter.js', 'js/app/api.js', 'js/app/sound.js', 'js/app/outbox.js',
+  'js/features/moods.js', 'js/features/goodnight.js', 'js/cards/travel.js', 'js/app/sync.js', 'js/features/hearts.js',
   'js/features/lucky.js', 'js/features/notes.js', 'js/features/flowers.js', 'js/features/hello.js', 'js/features/wardrobe.js',
   'js/features/dinner.js', 'js/features/recipes.js', 'js/features/party.js', 'js/features/christmas.js', 'js/features/newyear.js', 'js/features/festivals.js', 'js/features/weather.js', 'js/cards/weather.js',
-  'js/cards/trips.js', 'js/cards/onway.js', 'js/cards/flights.js', 'js/cards/keeps.js', 'js/cards/start.js', 'js/app/pairing.js',
+  'js/cards/trips.js', 'js/cards/onway.js', 'js/cards/flights.js', 'js/cards/keeps.js', 'js/cards/groups.js', 'js/cards/start.js', 'js/app/pairing.js',
   'js/spring/touch.js', 'js/spring/start.js',
 ];
 const FONTS = ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'];

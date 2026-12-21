@@ -122,8 +122,18 @@ const setupWater = () => {
 // floor stands in until the phone hands it back, and then the water is set up again (wakeUp, further
 // down, starts on a new one if it never is).
 const watchWater = () => {
-  water.addEventListener('webglcontextlost', (e) => { e.preventDefault(); gl = null; water.classList.add('flat'); });
-  water.addEventListener('webglcontextrestored', () => { restoring = false; setupWater(); if (gl) gl.viewport(0, 0, water.width, water.height); });
+  water.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    if (e.target !== water) return;
+    gl = null;
+    water.classList.add('flat');
+  });
+  water.addEventListener('webglcontextrestored', (e) => {
+    if (e.target !== water) return;
+    restoring = false;
+    setupWater();
+    if (gl && !document.hidden) resize();
+  });
 };
 setupWater();
 watchWater();

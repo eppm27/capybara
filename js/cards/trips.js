@@ -42,9 +42,9 @@ const TRIPS_STALE = 3 * 60e3;
 const tripKey = () => `${trip.from}:${trip.to}`;
 let allTrips = (() => { try { return JSON.parse(saved.get('trips.all') || 'null'); } catch { return null; } })();
 let tripsWhy = '', tripsAsked = 0, tripsAskedFor = '', tripsBusy = false;
-// Folded to one row each time the app opens; tapped open for the stations and the next few trips.
+// Each phone remembers whether to show the stations and next few trips.
 // Open, the stations are two buttons, From and To; tapping one shows a row of stops to pick from.
-let tripsOpen = false, legsOpen = null, tripsShown = '', tripsPick = null;
+let tripsOpen = saved.get('trips.open') === '1', legsOpen = null, tripsShown = '', tripsPick = null;
 const routeTrips = () => (allTrips && allTrips.routes[tripKey()]) || null;
 const upcoming = () => (routeTrips() || []).filter((j) => j.leaves > Date.now() - 30e3);
 // The last few that have left (in the past three quarters of an hour), shown faded above "now".
@@ -234,7 +234,8 @@ const loadTrips = async () => {
   const age = allTrips ? Date.now() - allTrips.at : Infinity;
   // A route that isn't here yet (just picked, or nobody's looked at it lately) is asked for at once.
   const missing = !routeTrips(), route = tripKey();
-  const stale = missing || (tripsOpen ? age > TRIPS_LIVE - 10e3 : age > TRIPS_STALE || (upcoming().length < 3 && age > 60e3));
+  const live = tripsOpen && tripsBox?.offsetParent;
+  const stale = missing || (live ? age > TRIPS_LIVE - 10e3 : age > TRIPS_STALE || (upcoming().length < 3 && age > 60e3));
   // Not more than every 20 seconds, even when something goes wrong (a new route aside).
   const tooSoon = Date.now() - tripsAsked < 20e3 && !(missing && tripsAskedFor !== route);
   if (!tripsBox || !paired() || document.visibilityState !== 'visible' || !stale || tripsBusy || tooSoon) { renderTrips(); return; }
@@ -248,7 +249,7 @@ const loadTrips = async () => {
     // The trips the server saved last come straight back; if they're old (the scheduler missed a
     // turn), they show while a refresh is asked for behind them.
     keep(await api('trips', { route }));
-    if (Date.now() - allTrips.at > (tripsOpen ? TRIPS_LIVE : 150e3)) {
+    if (Date.now() - allTrips.at > (live ? TRIPS_LIVE : 150e3)) {
       renderTrips();
       keep(await api('refresh', { route }));
     }
@@ -267,7 +268,14 @@ const chooseTrip = (next) => {
 tripsBox?.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b || b.disabled) return;
-  if (b.dataset.fold !== undefined) { tripsOpen = !tripsOpen; legsOpen = null; tripsPick = null; renderTrips(); if (tripsOpen) loadTrips(); return; }
+  if (b.dataset.fold !== undefined) {
+    tripsOpen = !tripsOpen;
+    saved.set('trips.open', tripsOpen ? '1' : null);
+    legsOpen = null; tripsPick = null;
+    renderTrips();
+    if (tripsOpen) loadTrips();
+    return;
+  }
   if (b.dataset.end) { tripsPick = tripsPick === b.dataset.end ? null : b.dataset.end; renderTrips(); return; }
   if (b.dataset.legs) { legsOpen = legsOpen === Number(b.dataset.legs) ? null : Number(b.dataset.legs); renderTrips(); return; }
   if (b.dataset.omw) { const j = (routeTrips() || []).find((x) => x.leaves === Number(b.dataset.omw)); if (j) goOnWay(j); return; }
