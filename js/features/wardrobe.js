@@ -3,7 +3,7 @@
 // the festive things in both: one thing on the head, one on the face, one at the neck and one to wear.
 // Each thing says what weather it suits (hot, mild, cold, rain or snow, or any); what suits today's
 // weather, and anything festive in its season, comes first.
-const WARDROBE = onLayout({ x: 46, y: 300, hit: 54 });
+const WARDROBE = onLayout({ x: 58, y: 300, hit: 60 });
 const WARDROBES = {
   Jonny: [
     ['beanie', 'head', 'cold snow mild'], ['cap', 'head', 'hot mild'], ['bucket', 'head', 'hot mild rain'], ['chef', 'head', 'any'],
@@ -179,6 +179,107 @@ const markWorn = () => {
   const worn = outfitOf(me);
   for (const b of wearRows.querySelectorAll('.item')) b.setAttribute('aria-pressed', String(worn[b.dataset.slot] === b.dataset.key));
 };
+
+// Try out a pair of costumes in a little spring of their own. These are
+// drawings only, so even a live inbox update leaves the preview alone.
+const festiveLooks = (() => {
+  const looks = [
+    ['lunar', 'Lunar New Year', 'luckycap', { head: 'luckycap', body: 'lunartop' }, { head: 'buns', body: 'qipao' }, '#ffe4ab'],
+    ['tet', 'Tết', 'nonla', { head: 'nonla', body: 'aodai' }, { head: 'bow', body: 'aodai' }, '#ffe6c5'],
+    ['valentine', 'Valentine’s', 'hearts', { neck: 'bowtie', head: 'tophat', body: 'tux' }, { face: 'hearts', neck: 'pearls', head: 'tiara', body: 'gown' }, '#ffdbe4'],
+    ['easter', 'Easter', 'bunny', { head: 'bucket', neck: 'bowtie' }, { head: 'bunny', neck: 'pearls' }, '#e5f4bf'],
+    ['thingyan', 'Thingyan', 'padauk', { head: 'gaungbaung', face: 'thanaka', body: 'longyi' }, { head: 'padauk', face: 'thanaka', body: 'htamein' }, '#ffefb6'],
+    ['songkran', 'Songkran', 'lei', { neck: 'lei', body: 'trunks', face: 'sunglasses' }, { neck: 'lei', body: 'swimsuit', head: 'sunhat' }, '#c4f6e2'],
+    ['birthday', 'Birthdays', 'party', { head: 'party', neck: 'bowtie' }, { head: 'party', face: 'stars' }, '#ffe3e8'],
+    ['cherry', 'Cherry blossom', 'crown', { head: 'cap', neck: 'lei' }, { head: 'crown', neck: 'pearls' }, '#f8dbf8'],
+    ['halloween', 'Halloween', 'witch', { head: 'witch', neck: 'scarf' }, { head: 'witch', face: 'stars' }, '#bcb4ee'],
+    ['christmas', 'Christmas', 'santa', { head: 'santa', neck: 'lights', body: 'jumper' }, { head: 'antlers', neck: 'lights', body: 'jumper' }, '#d1ebff'],
+  ];
+  const panel = document.getElementById('wear-looks'), canvas = document.getElementById('look-pond');
+  const tabs = wearDialog.querySelectorAll('.wear-switch button'), list = document.getElementById('look-list');
+  let index = 0, start = null;
+  const show = (n) => {
+    index = (n + looks.length) % looks.length;
+    const [key, title, , jonny, ellis, tint] = looks[index];
+    document.getElementById('look-name').textContent = title;
+    const names = (o) => Object.values(o).map(k => WEAR_NAMES[k]).join(', ');
+    canvas.setAttribute('aria-label', `Jonny in ${names(jonny)}. Ellis in ${names(ellis)}.`);
+    Array.from(list.children).forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)));
+    if (list.scrollHeight > list.clientHeight) {
+      const box = list.getBoundingClientRect(), on = list.children[index].getBoundingClientRect();
+      if (on.bottom > box.bottom) list.scrollTop += on.bottom - box.bottom;
+      else if (on.top < box.top) list.scrollTop -= box.top - on.top;
+    }
+    const keep = ctx, up = hatUp;
+    ctx = canvas.getContext('2d');
+    try {
+      ctx.setTransform(2, 0, 0, 2, 0, 0);
+      const water = ctx.createLinearGradient(0, 0, 70, 160);
+      water.addColorStop(0, tint); water.addColorStop(.64, '#a8deda'); water.addColorStop(1, '#82c8cf');
+      ctx.fillStyle = water; ctx.fillRect(0, 0, 360, 160);
+      ctx.lineWidth = 1.5;
+      for (const [x, y, size] of [[35,30,15],[298,125,21],[245,16,12],[120,146,17]]) {
+        for (const r of [size, size * 1.45]) {
+          ctx.strokeStyle = '#ffffff75'; ellipse(ctx, x, y, r, r * .67, -.2); ctx.stroke();
+        }
+      }
+      for (const [x, y] of [[66,19],[26,135],[315,44],[214,137],[130,34]]) {
+        if (key === 'winter') { ctx.fillStyle = '#fff'; ellipse(ctx, x, y, 3.5, 3.5); ctx.fill(); }
+        else flower(ctx, x, y, 6, key === 'halloween' ? '#ffb563' : '#fff2fa');
+      }
+      const swimmers = capys.map((c, i) => ({
+        name: c.name, tag: c.tag, eyes: c.eyes, phase: c.phase, k: i ? 1 : 1.12,
+        x: i ? 233 : 128, y: 82, a: i ? Math.PI - .16 : .16, happy: .8, squish: 0, stack: [],
+      }));
+      for (const drawPart of [capyUnderwater, capyHead]) {
+        drawPart(swimmers[0], 2, jonny);
+        drawPart(swimmers[1], 2, ellis);
+      }
+      ctx.fillStyle = '#ef719c'; heartPath(ctx, 183, 56, 8); ctx.fill();
+    } finally { ctx = keep; hatUp = up; }
+  };
+  const select = (preview) => {
+    wearRows.hidden = preview;
+    panel.hidden = !preview;
+    tabs[0].setAttribute('aria-pressed', String(!preview));
+    tabs[1].setAttribute('aria-pressed', String(preview));
+    if (preview) {
+      if (!list.childElementCount) looks.forEach(([, title, key], i) => {
+        const b = document.createElement('button'), icon = document.createElement('canvas');
+        b.type = 'button';
+        icon.setAttribute('aria-hidden', 'true');
+        iconInto(icon, key, capys[i % 2].tag);
+        b.append(icon, title);
+        b.onclick = () => show(i);
+        list.append(b);
+      });
+      show(index);
+    }
+    wearDialog.scrollTop = 0;
+  };
+  tabs[0].onclick = () => select(false);
+  tabs[1].onclick = () => select(true);
+  const [prev, next] = panel.querySelectorAll('.look-nav button');
+  prev.onclick = () => show(index - 1);
+  next.onclick = () => show(index + 1);
+  canvas.onpointerdown = (e) => {
+    start = e.isPrimary ? { x: e.clientX, y: e.clientY } : null;
+    if (start) canvas.setPointerCapture(e.pointerId);
+  };
+  canvas.onpointercancel = () => { start = null; };
+  canvas.onpointerup = (e) => {
+    if (!start) return;
+    const dx = e.clientX - start.x, dy = e.clientY - start.y;
+    start = null;
+    if (Math.abs(dx) > Math.max(30, Math.abs(dy))) show(index + (dx < 0 ? 1 : -1));
+  };
+  return { reset: () => {
+    const active = looks.findIndex(([key]) => key === 'birthday' ? party?.kind === 'birthday' :
+      key === 'christmas' ? festive : festivalsOn.some(f => f.key === key));
+    index = Math.max(0, active);
+    select(false);
+  } };
+})();
 const openWear = () => {
   if (wearDialog.open) return;
   const c = capyNamed(me), w = wearWeather();
@@ -202,6 +303,7 @@ const openWear = () => {
     wearRows.append(h3, row);
   }
   markWorn();
+  festiveLooks.reset();
   openPanel(wearDialog);
   wearRows.scrollTop = 0;
   // The end of the tap that opened it mustn't land on a piece.
@@ -209,6 +311,8 @@ const openWear = () => {
   setTimeout(() => { wearDialog.style.pointerEvents = ''; }, 400);
 };
 document.getElementById('wear-done').addEventListener('click', () => wearDialog.close());
+// On an upright phone the sheet may cover the wardrobe as it opens.
+wearDialog.addEventListener('close', () => rockTaps.bump(WARDROBE, now()));
 wearDialog.addEventListener('click', (e) => { if (e.target === wearDialog) wearDialog.close(); });
 
 // What each thing looks like is drawn in js/spring/outfits.js.
@@ -218,6 +322,7 @@ const drawWardrobe = (t) => {
   softShadow(x + 6, y + 10, 32, 40, 0.6);
   ctx.save();
   ctx.translate(x, y);
+  rockTaps.wobble(WARDROBE, t);
   ctx.scale(1.4, 1.4);
   ctx.fillStyle = '#d9a273'; rrect(ctx, -17, -26, 34, 7, 3.5); ctx.fill();
   ctx.fillStyle = '#ecc195'; rrect(ctx, -15, -21, 30, 40, 5); ctx.fill();

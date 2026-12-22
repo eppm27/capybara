@@ -31,7 +31,7 @@ const cornerAt = (p) => Object.keys(CORNERS).find((k) => {
 
 // Where the two settle: idle and napping they cuddle in a V facing down the screen; cooking
 // and at the gym they sit side by side, both facing their corner.
-const makePair = () => {
+const makePair = (t = now()) => {
   const [a, b] = capys;
   let x, y, face, gap, tilt;
   if (activity && activity !== 'nap') {
@@ -42,14 +42,29 @@ const makePair = () => {
     x = at ? at.x : clamp((a.x + b.x) / 2, BOUNDS.x0 + 80, BOUNDS.x1 - 80);
     y = at ? at.y : clamp((a.y + b.y) / 2, BOUNDS.y0 + 40, BOUNDS.y1 - 40);
     face = Math.PI / 2; gap = CUDDLE_GAP; tilt = CUDDLE_TILT;
-    // Cuddling out in the water, they settle clear of the lily pads.
+    // Leave space for their backs as well as their noses. A pad can be a
+    // long way from the midpoint and still push one swimmer out of the V.
     if (!at) {
-      for (let i = 0; i < 3; i++) {
-        for (const f of floaters(now())) {
-          const ox = x - f.x, oy = y - f.y, od = Math.hypot(ox, oy) || 1, need = f.r + 115;
-          if (od < need) { x = f.x + (ox / od) * need; y = f.y + (oy / od) * need; }
+      const pads = floaters(t), shape = [];
+      const left = a.x <= b.x ? a : b;
+      for (const c of capys) {
+        const side = c === left ? -1 : 1;
+        const angle = face + side * tilt;
+        for (const [along, radius] of BODY) shape.push({
+          x: side * gap / 2 + along * c.k * Math.cos(angle),
+          y: along * c.k * Math.sin(angle), r: radius * c.k + 18,
+        });
+      }
+      const fits = (cx, cy) => shape.every(p => clearOf(pads, cx + p.x, cy + p.y, p.r));
+      if (!fits(x, y)) {
+        let nearest = Infinity;
+        const origin = { x, y };
+        for (let cy = BOUNDS.y0 + 40; cy <= BOUNDS.y1 - 40; cy += 16) {
+          for (let cx = BOUNDS.x0 + 80; cx <= BOUNDS.x1 - 80; cx += 16) {
+            const d = (cx - origin.x) ** 2 + (cy - origin.y) ** 2;
+            if (d < nearest && fits(cx, cy)) { nearest = d; x = cx; y = cy; }
+          }
         }
-        x = clamp(x, BOUNDS.x0 + 80, BOUNDS.x1 - 80); y = clamp(y, BOUNDS.y0 + 40, BOUNDS.y1 - 40);
       }
     }
   }

@@ -2,7 +2,7 @@
 // A little paper boat and a pencil sit on the rocks at the top. Tap them to write a note: it's
 // folded into a boat that sails off to the other phone, where it floats in the spring until it's
 // tapped and unfolded.
-const NOTEPAD = onLayout({ x: 604, y: 40, hit: 52 });
+const NOTEPAD = onLayout({ x: 606, y: 50, hit: 58 });
 const PAPER = { Jonny: ['#d6c8ff', '#efe9ff'], Ellis: ['#ffc2d5', '#ffe6ee'] };
 let boats = [];
 const readIds = new Set();
@@ -75,9 +75,11 @@ const takeBoatRead = (r) => {
 // Of a few spots on the water, the one furthest from the capybaras and the other boats.
 const openWater = () => {
   let best = null, room = -1;
+  const pads = floaters(now());
   for (let i = 0; i < 10; i++) {
     const p = { x: rand(BOUNDS.x0, BOUNDS.x1), y: rand(BOUNDS.y0, BOUNDS.y1) };
-    const d = Math.min(...capys.map((c) => Math.hypot(p.x - c.x, p.y - c.y) - 60 * c.k), ...boats.map((b) => Math.hypot(p.x - b.x, p.y - b.y)), 999);
+    const d = Math.min(...capys.map((c) => Math.hypot(p.x - c.x, p.y - c.y) - 60 * c.k),
+      ...pads.map((f) => Math.hypot(p.x - f.x, p.y - f.y) - f.r), ...boats.map((b) => Math.hypot(p.x - b.x, p.y - b.y)));
     if (d > room) { room = d; best = p; }
   }
   return best;
@@ -87,7 +89,7 @@ const sailIn = (note, live) => {
   const [hull, sail] = PAPER[note.from] || PAPER.Ellis;
   const t = now();
   // One that arrives while the spring is open comes in where the spout pours; others are already afloat.
-  const at = live ? { x: SPOUT.x + 20, y: SPOUT.y + 18 } : openWater();
+  const at = live && !reduce && !festive && !islandFestival && !lanternHere() ? { x: SPOUT.x + 20, y: SPOUT.y + 18 } : openWater();
   boats.push({ ...note, hull, sail, x: at.x, y: at.y, vx: 0, vy: 0, goal: null, nextGoal: 0, phase: rand(0, TAU), born: t, mode: 'float' });
   if (live) {
     addRipple(at.x, at.y, 0.6, t);
@@ -102,7 +104,7 @@ const takeNotes = (notes, live) => {
   for (const n of notes) sailIn(n, live);
 };
 const boatAt = (p) => boats.find((b) => b.mode === 'float' && Math.hypot(p.x - b.x, p.y - (b.y - 8)) < 42);
-const updateBoats = (t, dt) => {
+const updateBoats = (t, dt, pads) => {
   for (const b of boats) {
     if (b.mode === 'leave') {
       // Sent: it sails up and away over the rocks, off to the other phone.
@@ -116,10 +118,10 @@ const updateBoats = (t, dt) => {
     }
     const dx = b.goal.x - b.x, dy = b.goal.y - b.y, d = Math.hypot(dx, dy) || 1;
     let wx = (dx / d) * 9, wy = (dy / d) * 9;
-    // They drift out of the capybaras' way, and out of each other's.
-    for (const o of [...capys, ...boats]) {
+    // Drift round islands and lily pads so a tap reaches the intended boat.
+    for (const o of [...capys, ...boats, ...pads]) {
       if (o === b) continue;
-      const room = o.name ? 70 * o.k : 44, ox = b.x - o.x, oy = b.y - o.y, od = Math.hypot(ox, oy) || 1;
+      const room = o.name ? 70 * o.k : o.r ? o.r + 58 : 44, ox = b.x - o.x, oy = b.y - o.y, od = Math.hypot(ox, oy) || 1;
       if (od < room) { wx += (ox / od) * (room - od) * 0.6; wy += (oy / od) * (room - od) * 0.6; }
     }
     b.vx += (wx - b.vx) * Math.min(1, dt * 0.8);
@@ -131,7 +133,7 @@ const updateBoats = (t, dt) => {
 };
 const drawBoats = (t) => {
   for (const b of boats) {
-    const grow = Math.min(1, (t - b.born) / 0.5);
+    const grow = reduce ? 1 : Math.min(1, (t - b.born) / 0.5);
     const fade = b.mode === 'leave' ? Math.max(0, 1 - b.age / 2.6) : 1;
     if (b.mode !== 'leave') softShadow(b.x + 8, b.y + 10, 34, 15, 0.6 * grow);
     ctx.save();
@@ -183,22 +185,31 @@ const openBoat = () => {
 document.getElementById('boat-later').addEventListener('click', () => boatDialog.close());
 boatDialog.addEventListener('close', () => { boatSaid = ''; });
 boatDialog.addEventListener('click', (e) => { if (e.target === boatDialog) boatDialog.close(); });
-const sendNote = (text) => {
+const sendNote = (text, photo) => {
   const t = now(), id = noteId(), at = Date.now();
   const [hull, sail] = PAPER[me] || PAPER.Ellis;
-  boats.push({ id, hull, sail, x: NOTEPAD.x - 10, y: NOTEPAD.y + 90, vx: 0, vy: -10, phase: rand(0, TAU), born: t, mode: 'leave', age: 0 });
+  if (!reduce) boats.push({ id, hull, sail, x: NOTEPAD.x - 10, y: NOTEPAD.y + 90, vx: 0, vy: -10, phase: rand(0, TAU), born: t, mode: 'leave', age: 0 });
   addRipple(NOTEPAD.x - 10, NOTEPAD.y + 90, 0.5, t);
   for (let i = 0; i < 5; i++) hearts.push({ ...viewAt(NOTEPAD, -(10 + rand(-16, 16)), 80), vx: rand(-14, 14), age: -i * 0.12 });
   if (navigator.vibrate) navigator.vibrate(15);
-  api('note', { id, text, at }).catch((err) => {
+  const payload = { id, text, at, ...(photo && typeof photo === 'object' ? { privatePhoto: photo } : { photo }) };
+  api('note', payload).catch((err) => {
     // No signal: the note waits on this phone, and sails once there is.
-    if (err.reason === 'offline') { const o = outbox(); o.notes = [...(o.notes || []), { id, text, at }]; keepOutbox(o); return; }
+    if (err.reason === 'offline') {
+      const o = outbox();
+      o.notes = [...(o.notes || []), payload];
+      keepOutbox(o);
+      if (outbox().notes?.some((n) => n.id === id)) return;
+    }
     for (let i = 0; i < 3; i++) hearts.push({ ...viewAt(NOTEPAD, rand(-12, 12), 60), vx: rand(-6, 6), age: -i * 0.15, grey: true, sink: true });
     if (reduce) draw(now());
     // It didn't go: the words come back, with why, so nothing written is lost.
-    if (!boatText.value.trim()) boatText.value = text;
+    if (!boatText.value.trim()) {
+      boatText.value = text;
+      if (photo && !scrapbook.attachment()) scrapbook.attach(photo);
+    }
     boatSaid = err.reason === 'full' ? `${me === 'Jonny' ? 'Ellis' : 'Jonny'} has lots of boats to read first. Try again later`
-      : 'That boat didn’t sail. Try again';
+      : err.reason === 'albumFull' ? 'The album is full. Remove the photo or make room first' : 'That boat didn’t sail. Try again';
     openBoat();
     showCount();
   });
@@ -214,7 +225,8 @@ boatForm.addEventListener('submit', (e) => {
   }
   boatDialog.close();
   boatText.value = '';
-  sendNote(text);
+  sendNote(text, scrapbook.attachment());
+  scrapbook.clear();
 });
 
 // Unfolding one that sailed in.
@@ -227,6 +239,9 @@ const openRead = (b) => {
   reading = b;
   b.mode = 'open';
   readText.textContent = b.text;
+  const print = document.getElementById('read-print');
+  print.hidden = !b.photo;
+  print.onclick = () => scrapbook.view(b.photo, !!b.wrapped);
   const when = new Date(b.at).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
   readFrom.textContent = `${b.from}, ${when}`;
   readDialog.style.setProperty('--paper', b.sail);

@@ -17,8 +17,9 @@ checkChristmas();
 
 // The tree: on a little snowy island of its own in the water, on the left where there's room. The
 // capybaras swim round it. Tap it and the star shines.
-const TREE = onLayout({ x: 182, y: 214 });
-const treeAt = (p) => Math.hypot(p.x - TREE.x, p.y - (TREE.y - 36)) < 54;
+const TREE = onLayout({ x: 218, y: 208 });
+// The star sits well above the bottom boughs. Both should light the tree.
+const treeAt = (p) => Math.hypot(p.x - TREE.x, p.y - clamp(p.y, TREE.y - 105, TREE.y - 12)) < 46;
 // Baubles hung on the tiers (x, y from the island's middle), and the lights between them.
 const BAUBLES = [[-20, -22, '#f2648f'], [14, -20, '#ffcc4d'], [-4, -15, '#b9a3f5'], [-14, -45, '#ffcc4d'], [12, -47, '#f2648f'], [-1, -66, '#9fd8cb'], [7, -84, '#f2648f']];
 const TREE_LIGHTS = [[-28, -30], [-8, -27], [8, -32], [26, -28], [-19, -55], [1, -52], [20, -57], [-10, -76], [10, -74], [-2, -93]];

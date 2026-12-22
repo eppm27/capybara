@@ -16,7 +16,7 @@ const queue = (kind, item) => { const o = outbox(); o[kind] = item; keepOutbox(o
 let flushing = false;
 const flushOutbox = async () => {
   if (flushing || !paired()) return;
-  const waiting = outbox(), gone = {}, sentNotes = [], sentReads = [];
+  const waiting = outbox(), gone = {}, sentNotes = [], sentReads = [], opened = [];
   if (!Object.keys(waiting).length) return;
   flushing = true;
   let cut = false;
@@ -24,12 +24,16 @@ const flushOutbox = async () => {
     for (const n of waiting.notes || []) {
       // A note that can't go yet (their spring is full of boats, or the server had a hiccup) waits for
       // next time; only one the server will never take is let go.
-      try { await api('note', { id: n.id, text: n.text, at: n.at }); sentNotes.push(n.id); }
+      try { await api('note', { id: n.id, text: n.text, at: n.at, photo: n.photo, privatePhoto: n.privatePhoto }); sentNotes.push(n.id); }
       catch (err) { if (err.reason === 'offline' || err.reason === 'device') { cut = true; break; } if (err.reason === 'note') sentNotes.push(n.id); }
     }
     for (const id of cut ? [] : waiting.reads || []) {
       try { await api('read', { id }); sentReads.push(id); }
       catch (err) { if (err.reason === 'offline' || err.reason === 'device') { cut = true; break; } sentReads.push(id); }
+    }
+    for (const id of cut ? [] : waiting.opened || []) {
+      try { await api('openLetter', { id, confirm: true }); opened.push(id); }
+      catch (err) { if (err.reason === 'gone') opened.push(id); else { cut = true; break; } }
     }
     for (const kind of cut ? [] : ['mood', 'outfit', 'heart', 'bouquet', 'keep', 'water']) {
       const item = waiting[kind];
@@ -54,6 +58,7 @@ const flushOutbox = async () => {
     for (const kind of Object.keys(gone)) if (now_[kind] && now_[kind].at === gone[kind]) delete now_[kind];
     if (now_.notes) { now_.notes = now_.notes.filter((n) => !sentNotes.includes(n.id)); if (!now_.notes.length) delete now_.notes; }
     if (now_.reads) { now_.reads = now_.reads.filter((id) => !sentReads.includes(id)); if (!now_.reads.length) delete now_.reads; }
+    if (now_.opened) { now_.opened = now_.opened.filter((id) => !opened.includes(id)); if (!now_.opened.length) delete now_.opened; }
     keepOutbox(now_);
     flushing = false;
   }

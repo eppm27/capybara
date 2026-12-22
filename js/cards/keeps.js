@@ -1,14 +1,14 @@
 // ---------- Keepsakes ----------
-// The notes you've read, the flowers you've been given and the dinners you made, kept for good. The
-// book opens in a box (from the flowers card, or from here), with the pressed flowers as its second
-// page, and is fetched only then. A memory from a year or month ago takes the place of its usual line.
+// The shared timeline, photo album and pressed flowers are fetched on opening.
+// A memory from a year or month ago takes the place of the card's usual line.
 const keepsCard = document.getElementById('keeps-card');
 const keepsDialog = document.getElementById('keeps');
 const keepsList = document.getElementById('keeps-list');
 const keepsOlder = document.getElementById('keeps-older');
-let keepsHad = [], keepsShown = '', keepsAsking = false;
+let keepsHad = [], keepsPhotos = [], keepsShown = '', keepsAsking = false;
 let keepsMemo = (() => { try { return JSON.parse(saved.get('keeps.memory')) || null; } catch { return null; } })();
 const memoryLine = (k) => {
+  if (k.kind === 'photo') return '<b>Remember this?</b> ' + esc(k.caption || 'A photo of ours');
   if (k.kind === 'note') return `<b>“${esc(k.text)}”</b> · ${k.from === me ? `to ${esc(k.to)}` : `from ${esc(k.from)}`}`;
   if (k.kind === 'flowers') return k.from === me ? `<b>Flowers</b> for ${esc(k.to)}` : `<b>Flowers</b> from ${esc(k.from)}`;
   if (k.kind === 'dish') return `You made <b>${esc(recipeOf(k.recipe)?.name || k.name || 'dinner')}</b>`;
@@ -34,7 +34,7 @@ const renderKeepsCard = () => {
   const html = paired()
     ? `<article class="card brief keepsakes"><button type="button" class="strip">`
       + `${MEMORY_CLOCK}<span class="title">${line ? 'A ' + memo.ago + ' ago' : 'Keepsakes'}</span>`
-      + `<span class="detail">${line || 'Our book and pressed flowers'}</span><span class="side chev" aria-hidden="true">›</span></button></article>`
+      + `<span class="detail">${line || 'Photos, notes and flowers'}</span><span class="side chev" aria-hidden="true">›</span></button></article>`
     : '';
   if (html !== keepsShown) { keepsShown = html; keepsCard.innerHTML = html; keepsCard.hidden = !html; }
   // Asked once a day.
@@ -56,10 +56,24 @@ const keepWhen = (at) => new Date(at).toLocaleDateString('en-AU', { weekday: 'sh
 // said once at the top. A busy day shows its last few, with the rest a tap away.
 const BOATS_SHOWN = 3;
 const keepsOpenDays = new Set();
+let keepsStars = new Set(), bookRequest = 0;
+const setFavourite = async (key, on) => {
+  await api('favourite', { key, on });
+  if (on) keepsStars.add(key); else keepsStars.delete(key);
+  if (keepsDialog.open && keepsTab === 'book') renderKeeps();
+};
+const memoryStar = (k) => {
+  if (!k.ref) return '';
+  const on = keepsStars.has(k.ref);
+  return `<button type="button" class="memory-star" data-star="${esc(k.ref)}" aria-label="Favourite memory" aria-pressed="${on}">${on ? '♥' : '♡'}</button>`;
+};
 const boatBubble = (k) => {
   // One that floated a month without being opened: kept all the same, and opened here.
   const unread = k.unread ? ` · drifted off unread${Number.isFinite(k.sent) ? `, sent ${keepDay(k.sent)}` : ''}` : '';
-  return `<li class="${k.from === me ? 'mine' : 'theirs'}"><p>${esc(k.text)}</p><span>${keepClock(k.at)}${unread}</span></li>`;
+  const photo = k.photo && keepsPhotos.some((p) => p.id === k.photo)
+    ? `<button type="button" data-print="${esc(k.photo)}">See photo</button>`
+    : k.wrapped && k.unread && k.to === me ? `<button type="button" data-reveal data-print="${esc(k.photo)}">Unwrap photo</button>` : '';
+  return `<li class="${k.from === me ? 'mine' : 'theirs'}"><p>${esc(k.text)}</p>${photo}<span>${keepClock(k.at)}${unread}${memoryStar(k)}</span></li>`;
 };
 const boatDay = (day, notes) => {
   const open = keepsOpenDays.has(day) || notes.length <= BOATS_SHOWN + 1;
@@ -70,29 +84,32 @@ const boatDay = (day, notes) => {
 };
 const keepItem = (k) => {
   const day = keepDay(k.at);
+  if (k.kind === 'photo') return `<li class="k photo"><button type="button" data-print="${esc(k.id)}"><span class="words"><b>${esc(k.caption || 'Our photo')}</b><span>Photo from ${esc(k.from)} · ${day}</span></span><span aria-hidden="true">›</span></button></li>`;
+  if (k.kind === 'letter') return `<li class="k"><details><summary>Open when… ${esc(k.title)} · ${day}</summary><p class="letter-copy">${esc(k.text)}</p></details>${memoryStar(k)}</li>`;
   if (k.kind === 'flowers' && Array.isArray(k.stems) && k.stems.length) {
     const art = bouquetSvg({ stems: k.stems, paper: k.paper, ribbon: k.ribbon, jar: !k.paper });
     const extra = [k.secret ? esc(k.secret) : '', k.tag ? `“${esc(k.tag)}”` : ''].filter(Boolean).join(' · ');
     return `<li class="k flowers"><span class="art">${art}</span><span class="words"><b>${k.from === me ? `For ${esc(k.to)}` : `From ${esc(k.from)}`}</b>`
-      + `${extra ? `<span class="extra">${extra}</span>` : ''}<span>${k.stems.length === 1 ? flowerOf(k.stems[0].k).name : `${k.stems.length} flowers`} · ${day}</span></span></li>`;
+      + `${extra ? `<span class="extra">${extra}</span>` : ''}<span>${k.stems.length === 1 ? flowerOf(k.stems[0].k).name : `${k.stems.length} flowers`} · ${day}</span></span>${memoryStar(k)}</li>`;
   }
   if (k.kind === 'wish') {
-    return `<li class="k wish"><span class="icon" aria-hidden="true">🏮</span><span class="words"><b>“${esc(k.text)}”</b><span>${k.from === me ? 'Your' : `${esc(k.from)}’s`} wish for ${esc(k.year)}</span></span></li>`;
+    return `<li class="k wish"><span class="icon" aria-hidden="true">🏮</span><span class="words"><b>“${esc(k.text)}”</b><span>${k.from === me ? 'Your' : `${esc(k.from)}’s`} wish for ${esc(k.year)}</span></span>${memoryStar(k)}</li>`;
   }
   if (k.kind === 'dish') {
     const r = recipeOf(k.recipe);
-    return `<li class="k dish"><i class="dot cap" style="--cap:${r ? capsuleColour(r) : 'var(--pink)'}"></i><span class="words"><b>${esc(r ? r.name : k.name || 'Dinner')}</b><span>Made together · ${day}</span></span></li>`;
+    return `<li class="k dish"><i class="dot cap" style="--cap:${r ? capsuleColour(r) : 'var(--pink)'}"></i><span class="words"><b>${esc(r ? r.name : k.name || 'Dinner')}</b><span>Made together · ${day}</span></span>${memoryStar(k)}</li>`;
   }
   return '';
 };
 // Everything, or just the boats, the flowers or the dinners.
 let keepsShow = 'all';
-const KEEPS_NONE = { all: 'Nothing yet. Notes, flowers and dinners land here.', note: 'No paper boats kept yet', flowers: 'No flowers kept yet', dish: 'No dinners made yet' };
+const KEEPS_NONE = { stars: 'Tap a heart to save a favourite', all: 'Nothing yet. Notes, flowers and dinners land here.', note: 'No paper boats kept yet', flowers: 'No flowers kept yet', dish: 'No dinners made yet' };
 const renderKeeps = () => {
   for (const b of keepsChips.querySelectorAll('[data-keeps-show]')) b.setAttribute('aria-pressed', String(b.dataset.keepsShow === keepsShow));
   // Newest first by when each was sent (a boat is kept when it's opened, which can be later, or out of
   // order), so a day's boats read in the order they were written and the months stay in order.
-  const list = (keepsShow === 'all' ? [...keepsHad] : keepsHad.filter((k) => k.kind === keepsShow)).sort((a, b) => b.at - a.at);
+  const list = [...keepsHad, ...keepsPhotos].filter((k) => keepsShow === 'all' || k.kind === keepsShow ||
+    (keepsShow === 'stars' && keepsStars.has(k.ref || k.id))).sort((a, b) => b.at - a.at);
   if (!list.length) { keepsList.innerHTML = `<p class="empty">${KEEPS_NONE[keepsShow]}${keepsOlder.hidden ? '' : ' (tap Older for more)'}</p>`; return; }
   // A day's boats go together, where the newest of them is.
   const days = new Map();
@@ -116,27 +133,48 @@ const keepsChips = document.getElementById('keeps-chips');
 keepsChips.addEventListener('click', (e) => {
   const b = e.target.closest('[data-keeps-show]');
   if (!b || b.dataset.keepsShow === keepsShow) return;
+  const wasStars = keepsShow === 'stars';
   keepsShow = b.dataset.keepsShow;
-  renderKeeps();
+  if (wasStars || keepsShow === 'stars') loadKeeps();
+  else renderKeeps();
   keepsList.scrollTop = 0;
 });
 keepsList.addEventListener('click', (e) => {
+  const print = e.target.closest('[data-print]');
+  if (print) scrapbook.view(print.dataset.print, print.hasAttribute('data-reveal'));
+  const star = e.target.closest('[data-star]');
+  if (star) {
+    star.disabled = true;
+    setFavourite(star.dataset.star, !keepsStars.has(star.dataset.star)).catch(() => {
+      star.disabled = false;
+      star.textContent = 'Retry';
+    });
+  }
   const b = e.target.closest('[data-boat-day]');
   if (b) { keepsOpenDays.add(b.dataset.boatDay); renderKeeps(); }
 });
+const timelinePhotos = (photos) => {
+  // A chosen calendar date stays the same on both phones, even when travelling.
+  keepsPhotos = photos.map(({ id, caption, date, from }) => ({ kind: 'photo', id, caption, from, at: Date.parse(date + 'T12:00:00') }));
+};
 const loadKeeps = async (from = 0) => {
+  const request = ++bookRequest;
   keepsOlder.disabled = true;
   try {
-    const { keeps, more } = await api('keeps', { from });
+    const { keeps, more, photos, refs, stars } = await api('keeps', { from, starred: keepsShow === 'stars' });
+    if (request !== bookRequest) return;
+    keepsStars = new Set(stars);
+    keeps.forEach((k, i) => { k.ref = refs?.[i]; });
+    if (!from) timelinePhotos(photos || []);
     keepsHad = from ? [...keepsHad, ...keeps] : keeps;
     keepsOlder.hidden = !more;
     renderKeeps();
   } catch {
-    if (!from) keepsList.innerHTML = '<p class="empty">Couldn’t open the book just now</p>';
+    if (!from && request === bookRequest) keepsList.innerHTML = '<p class="empty">Couldn’t open the book just now</p>';
   }
   keepsOlder.disabled = false;
 };
-// Two pages: the memories, and the pressed flowers (drawn in js/features/flowers.js). The memories
+// Three pages: memories, photos and pressed flowers. The memories
 // are fetched the first time their page shows each time the box opens.
 const keepsBook = document.getElementById('keeps-book');
 let keepsTab = 'book', keepsLoaded = false;
@@ -145,8 +183,11 @@ const showKeepsTab = (tab) => {
   for (const b of keepsDialog.querySelectorAll('[data-keeps-tab]')) b.setAttribute('aria-selected', String(b.dataset.keepsTab === tab));
   keepsBook.hidden = tab !== 'book';
   pressedPage.hidden = tab !== 'pressed';
-  if (tab === 'pressed') showPressed();
-  else if (!keepsLoaded) {
+  document.getElementById('photos').hidden = tab !== 'photos';
+  if (tab === 'photos') scrapbook.load();
+  else if (tab === 'pressed') showPressed();
+  else if (keepsLoaded) renderKeeps();
+  else {
     keepsLoaded = true;
     keepsOlder.hidden = true;
     if (!keepsHad.length) keepsList.innerHTML = '<p class="empty">Opening…</p>'; else renderKeeps();
@@ -155,6 +196,13 @@ const showKeepsTab = (tab) => {
 };
 const openKeeps = (tab = 'book') => {
   if (!paired()) { openPair(); return; }
+  // From Flowers, show just the pressed collection. The regular Keepsakes
+  // card still has all three pages, including this same collection.
+  const flowersOnly = tab === 'pressed';
+  keepsDialog.classList.toggle('flowers-only', flowersOnly);
+  document.getElementById('keeps-title').textContent = flowersOnly ? 'Pressed flowers' : 'Keepsakes';
+  pressedPage.setAttribute('aria-labelledby', flowersOnly ? 'keeps-title' : 'keeps-tab-pressed');
+  pressedPage.setAttribute('role', flowersOnly ? 'region' : 'tabpanel');
   if (keepsDialog.open) { showKeepsTab(tab); return; }
   keepsLoaded = false;
   keepsShow = 'all'; keepsOpenDays.clear();
@@ -165,7 +213,12 @@ keepsDialog.querySelector('.switch').addEventListener('click', (e) => {
   const b = e.target.closest('[data-keeps-tab]');
   if (b) showKeepsTab(b.dataset.keepsTab);
 });
-keepsCard.addEventListener('click', (e) => { if (e.target.closest('.strip')) openKeeps(); });
+keepsCard.addEventListener('click', (e) => {
+  if (!e.target.closest('.strip')) return;
+  const photo = keepsMemo?.day === dayString(homeNow()) && keepsMemo.keep?.kind === 'photo' && keepsMemo.keep;
+  openKeeps(photo ? 'photos' : 'book');
+  if (photo) scrapbook.view(photo.id);
+});
 keepsOlder.addEventListener('click', () => loadKeeps(keepsHad.length));
 document.getElementById('keeps-done').addEventListener('click', () => keepsDialog.close());
 keepsDialog.addEventListener('click', (e) => { if (e.target === keepsDialog) keepsDialog.close(); });
@@ -179,12 +232,24 @@ keepsDialog.addEventListener('click', (e) => { if (e.target === keepsDialog) kee
     prepare.disabled = true;
     note.textContent = 'Gathering our memories…';
     try {
-      const { book } = await api('keepsBackup');
+      let { book, cursor } = await api('keepsBackup');
+      while (cursor) {
+        if (id !== request) return;
+        const page = await api('keepsBackup', { cursor });
+        if (!(page.cursor < cursor)) throw new Error('Incomplete book');
+        book.keeps.push(...page.keeps);
+        cursor = page.cursor;
+      }
+      for (const [i, photo] of (book.photos || []).entries()) {
+        if (id !== request) return;
+        note.textContent = `Gathering photos · ${i + 1} of ${book.photos.length}`;
+        photo.image = (await api('photo', { id: photo.id })).image;
+      }
       if (id !== request) return;
       const blob = new Blob([JSON.stringify(book, null, 2)], { type: 'application/json' });
       link.href = URL.createObjectURL(blob);
       link.download = 'our-keepsakes-' + dayString(homeNow()) + '.json';
-      note.textContent = `${book.keeps.length} memories, your pressed flowers and secret bouquets. Keep this copy somewhere private.`;
+      note.textContent = `${book.keeps.length} memories, ${book.photos?.length || 0} photos and your flowers. Keep this copy somewhere private.`;
       link.hidden = false;
       prepare.hidden = true;
     } catch {

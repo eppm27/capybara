@@ -77,6 +77,7 @@ pond.addEventListener('click', (e) => {
   else { const b = boatAt(p); if (b) openRead(b); }
 });
 pond.addEventListener('pointerdown', (e) => {
+  if (!e.isPrimary || springPlay.holding()) return;
   const p = toPond(e), t = now();
   idleSpring.stir(p);
   if (picker) {
@@ -87,7 +88,8 @@ pond.addEventListener('pointerdown', (e) => {
     if (reduce) draw(t);
     return;
   }
-  if (near(p, WARDROBE) || near(p, SUITCASE)) return;
+  if (near(p, WARDROBE)) { rockTaps.bump(WARDROBE, t); return; }
+  if (near(p, SUITCASE)) { rockTaps.bump(SUITCASE, t); return; }
   if (party && cakeAt(p, t)) { blowCandles(t); return; }
   if (presentAt(p, t)) { tapPresent(t); return; }
   if (festive && treeAt(p)) { shineTree(t); return; }
@@ -103,6 +105,7 @@ pond.addEventListener('pointerdown', (e) => {
     return;
   }
   if (near(p, BASKET)) {
+    rockTaps.bump(BASKET, t);
     clearIntoBasket(t);
     if (reduce) draw(t);
     return;
@@ -117,7 +120,9 @@ pond.addEventListener('pointerdown', (e) => {
     if (reduce) draw(t);
     return;
   }
+  if (rockTaps.touch(p, t)) return;
   const capy = capyAt(p);
+  if (!capy && springPlay.pickFruit(e, p)) return;
   const body = capy ? null : bodyAt(p);
   if (capy) startHold(capy, e, p, t, false);
   else if (body) startHold(body, e, p, t, true);
@@ -126,6 +131,7 @@ pond.addEventListener('pointerdown', (e) => {
 });
 let lastTrail = 0;
 pond.addEventListener('pointermove', (e) => {
+  if (hold || springPlay.holding()) springPlay.move(e, toPond(e));
   if (!reduce && (e.buttons || e.pointerType === 'touch')) idleSpring.stir(toPond(e));
   // Sliding off a capybara lets go of it.
   if (hold && e.pointerId === hold.id && !hold.done) {
@@ -140,6 +146,7 @@ pond.addEventListener('pointermove', (e) => {
   addRipple(p.x, p.y, 0.22, t);
 });
 
-// Two mandarins are already bobbing when the page opens.
-addMandarin(300, 200, 1, 0);
-addMandarin(610, 420, 1, 0);
+// Keep the cake, present or New Year scroll easy to reach on the first frame.
+if (party || presentHere() || yearScrollHere()) addMandarin(lx(405), 409, 1, 0);
+else addMandarin(lx(300), 200, 1, 0);
+addMandarin(lx(663), 435, 1, 0);

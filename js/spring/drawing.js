@@ -542,8 +542,8 @@ const legWear = (kind, her, hind, side) => {
   }
 };
 
-const capyUnderwater = (c, t) => {
-  const fur = furOf(c), dress = outfitOf(c.name).body, her = c.tag === '#ffc2d5', wc = wearColours(c.tag);
+const capyUnderwater = (c, t, look) => {
+  const fur = furOf(c), dress = (look || outfitOf(c.name)).body, her = c.tag === '#ffc2d5', wc = wearColours(c.tag);
   ctx.save();
   ctx.translate(c.x, c.y); ctx.rotate(c.a); ctx.scale(c.k, c.k);
   // Four feet paddling under the water while they swim, front and back taking turns, and still at rest.
@@ -586,10 +586,10 @@ const capyUnderwater = (c, t) => {
   ctx.restore();
 };
 
-const capyHead = (c, t) => {
+const capyHead = (c, t, look) => {
   ctx.save();
   ctx.translate(c.x, c.y);
-  idleSpring.lean(c);
+  if (!look) idleSpring.lean(c);
   ctx.rotate(c.a); ctx.scale(c.k, c.k);
   // The water only meets the head round the front: behind it is the back.
   ctx.save(); ctx.beginPath(); ctx.rect(-4, -70, 120, 140); ctx.clip();
@@ -605,13 +605,15 @@ const capyHead = (c, t) => {
   // Asleep, each breathes slowly in and out.
   const breath = activity === 'nap' ? Math.sin(t * 1.4 + c.phase) * 0.025 * (c.rest || 0) : 0;
   ctx.scale((1 + boing) * (1 + lift * 0.05 + breath), (1 - boing) * (1 + lift * 0.05 + breath));
-  const worn = outfitOf(c.name), fur = furOf(c);
+  const worn = look || outfitOf(c.name), fur = furOf(c);
   // At some festivals a bare neck wears something too (a garland of flowers at Songkran).
-  wornAtNeck(worn.neck || festivalNeck(), c.tag);
+  wornAtNeck(look ? worn.neck : worn.neck || festivalNeck(), c.tag);
   for (const s of [-1, 1]) {
     ctx.fillStyle = fur.ear; ellipse(ctx, -12, s * 20, 6.5, 4.8); ctx.fill();
     ctx.fillStyle = '#f2a7b6'; ellipse(ctx, -12, s * 20, 3.4, 2.5); ctx.fill();
   }
+  const puff = look ? 0 : springPlay.chew(c, t);
+  if (puff) ctx.scale(1 - .04 * puff, 1 + .15 * puff);
   ctx.fillStyle = fur.main; rrect(ctx, -18, -21, 56, 42, 19); ctx.fill();
   ctx.fillStyle = fur.muzzle; ellipse(ctx, 27, 0, 13, 18); ctx.fill();
   // Soft light across the top of the head, fading out rather than a hard-edged patch.
@@ -622,7 +624,7 @@ const capyHead = (c, t) => {
   ctx.strokeStyle = fur.tuft; ctx.lineWidth = 2; ctx.lineCap = 'round';
   for (const s of [-1, 0, 1]) { ctx.beginPath(); ctx.moveTo(-9, s * 4); ctx.quadraticCurveTo(-3, s * 5.5, 0, s * 3); ctx.stroke(); }
   // Given a frangipani: it's tucked behind an ear while the flowers last.
-  earFlower(c);
+  if (!look) earFlower(c);
   if (activity === 'gym' && c.snug) {
     // A sweatband in their colour.
     ctx.fillStyle = c.tag; rrect(ctx, -2, -22.5, 7.5, 45, 3.5); ctx.fill();
@@ -698,10 +700,10 @@ const capyHead = (c, t) => {
   // it's one of those, which win (the cake and the bunting are still there for the anniversary). It
   // all comes off for the gym, where the dumbbell goes overhead.
   // Up in the air: flying goggles, whatever else is on.
-  const face = airborne(c.name) ? 'goggles' : worn.face;
+  const face = !look && airborne(c.name) ? 'goggles' : worn.face;
   if (face) wornOnFace(face, c.tag);
   const seasonHat = festive ? 'santa' : festivalHat();
-  const wear = activity === 'gym' && c.snug ? null : party && (party.kind === 'birthday' || !seasonHat) ? 'party' : worn.head || seasonHat;
+  const wear = look ? look.head : activity === 'gym' && c.snug ? null : party && (party.kind === 'birthday' || !seasonHat) ? 'party' : worn.head || seasonHat;
   if (wear) {
     // Which way is up the screen, in the head's own frame, for the tall hats to lean.
     hatUp = { x: -Math.sin(c.a), y: -Math.cos(c.a) };

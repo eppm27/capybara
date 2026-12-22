@@ -6,7 +6,7 @@ const LIGHTS = {
   afternoon: { tint: [1.12, 0.99, 0.89], sun: 0.94, veil: [255, 206, 125, 0.07], glow: 0.04, flies: 0 },
   sunset: { tint: [1.26, 0.92, 0.8], sun: 0.8, veil: [246, 140, 120, 0.16], glow: 0.55, flies: 0.3 },
   twilight: { tint: [0.72, 0.63, 0.89], sun: 0.45, veil: [101, 69, 147, 0.33], glow: 0.92, flies: 0.85 },
-  night: { tint: [0.4, 0.4, 0.66], sun: 0.3, veil: [34, 24, 70, 0.52], glow: 1, flies: 1 },
+  night: { tint: [0.4, 0.4, 0.66], sun: 0.3, veil: [34, 24, 70, 0.40], glow: 1, flies: 1 },
 };
 // Open-Meteo gives times on the town's clock. Keep them on this phone only.
 // Without a forecast, follow the phone's clock with a six o'clock dawn.

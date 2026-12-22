@@ -15,7 +15,7 @@ export const configured = () => REDIS_URL && REDIS_TOKEN && env.VAPID_PUBLIC_KEY
 // VERSION key), so a phone that already has the latest is told so in one small look instead of being
 // sent everything again.
 export const VERSION = 'spring:ver';
-const SEEN = /^(bouquet|pressed|flowers|seed|gacha|last|spin|mood|notes|boatread|outfit|onway|weather|flight|recipes|keeps|xmas|wish|stops):/;
+const SEEN = /^(bouquet|pressed|flowers|seed|gacha|last|spin|mood|notes|boatread|outfit|onway|weather|flight|recipes|keeps|xmas|wish|stops|play|plans|letters|album|garden):/;
 const WRITES = new Set(['SET', 'DEL', 'HSET', 'HSETNX', 'HDEL', 'HINCRBY', 'SADD', 'SREM', 'ZADD', 'ZREM', 'ZREMRANGEBYSCORE',
   'EXPIRE', 'INCR', 'LPUSH', 'RPUSH', 'LTRIM', 'LREM', 'GETDEL']);
 const changesInbox = ([op, key]) => WRITES.has(String(op).toUpperCase()) && SEEN.test(String(key));
@@ -34,6 +34,32 @@ export const redis = async (...commands) => {
     return r.result;
   });
   return bump ? out.slice(0, -1) : out;
+};
+
+// The phone keeps a request id while a send is uncertain. Store the receipt
+// in the same Redis operation as its effects, even if two retries overlap.
+export const receiptKey = (kind, who, id) => 'receipt:' + kind + ':' + who + ':' +
+  (typeof id === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(id) ? id : crypto.randomUUID());
+const ONCE = `-- spring:once
+local old = redis.call('GET', KEYS[1])
+if old then return {0, old} end
+local options = cjson.decode(ARGV[2])
+if options.exists and redis.call('HEXISTS', unpack(options.exists)) == 0 then return {-1, 'gone'} end
+if options.limit and redis.call('HLEN', options.limit[1]) >= options.limit[2] then return {-1, 'full'} end
+if options.photos and redis.call('HLEN', options.photos[1]) >= options.photos[2] then return {-1, 'albumFull'} end
+for i, command in ipairs(cjson.decode(ARGV[3])) do
+  table.insert(command, 2, KEYS[i + 1])
+  redis.call(unpack(command))
+end
+redis.call('SET', KEYS[1], ARGV[1])
+return {1, ARGV[1]}`;
+export const writeOnce = async (key, value, writes, options = {}) => {
+  const commands = [...writes, ['INCR', VERSION]];
+  const keys = [key, ...commands.map((cmd) => cmd[1])];
+  const args = commands.map(([op, , ...rest]) => [op, ...rest.map(String)]);
+  const [[status, result]] = await redis(['EVAL', ONCE, keys.length, ...keys,
+    value, JSON.stringify(options), JSON.stringify(args)]);
+  return { added: status === 1, result, error: status === -1 ? result : null };
 };
 
 export const sha = (s) => crypto.createHash('sha256').update(String(s)).digest();

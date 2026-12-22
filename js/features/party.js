@@ -37,7 +37,7 @@ const throwConfetti = (n, x, y) => {
   }
   if (confetti.length > 260) confetti.splice(0, confetti.length - 260);
 };
-const CAKE = onLayout({ x: 300, y: 232, r: 44 });
+const CAKE = onLayout({ x: 332, y: 184, r: 49 });
 const cakeSpot = (t) => ({ x: CAKE.x + Math.sin(t * 0.21) * 14, y: CAKE.y + Math.sin(t * 0.33 + 1) * 8 });
 const cakeAt = (p, t) => { const c = cakeSpot(t); return Math.hypot(p.x - c.x, p.y - (c.y - 10)) < CAKE.r; };
 const blowCandles = (t) => {
@@ -76,13 +76,13 @@ const drawConfetti = () => {
   }
 };
 const drawBunting = (t) => {
-  if (!party) return;
-  const who = party.kind === 'birthday' ? capyNamed(party.who).tag : '#ff8fb1';
-  const colours = [who, '#fff7e6', '#ffd36e', who, '#9fd8cb'];
-  // Short strings hung in the gaps between the things on the top rocks (the bamboo, the lantern,
-  // the sign, the paper boat and the gym), so none of them is covered.
+  if (!party && !festive) return;
+  // A birthday or anniversary gets the bunting to itself, even in December.
+  const who = party?.kind === 'birthday' ? capyNamed(party.who).tag : '#ff8fb1';
+  const colours = party ? [who, '#fff7e6', '#ffd36e', who, '#9fd8cb'] : LIGHT_COLOURS;
+  // Use the same gaps for December's lights. Leave the controls clear.
   let k = 0;
-  for (const [a, b] of [[192, 268], [318, 404], [496, 574], [636, 736]]) {
+  for (const [a, b] of [[178, 254], [334, 400], [500, 556], [658, 730]]) {
     const x0 = lx(a), x1 = lx(b), n = Math.max(2, Math.round((x1 - x0) / 24));
     const rope = (u) => ({ x: x0 + (x1 - x0) * u, y: 22 + Math.sin(u * Math.PI) * 12 + Math.sin(t * 1.2 + u * 6 + a) * 0.8 });
     ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.4;
@@ -94,7 +94,16 @@ const drawBunting = (t) => {
       const u = (i + 0.5) / n, p = rope(u), sway = Math.sin(t * 1.8 + k) * 0.08;
       ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(sway);
       ctx.fillStyle = colours[k % colours.length];
-      if (party.kind === 'anniversary' && k % 2) { heartPath(ctx, 0, 9, 6.2); ctx.fill(); }
+      if (!party) {
+        ctx.fillStyle = '#608978'; rrect(ctx, -3, -1, 6, 6, 2); ctx.fill();
+        ctx.fillStyle = colours[k % colours.length]; ellipse(ctx, 0, 9, 5.6, 6.5); ctx.fill();
+        ctx.fillStyle = '#fff9eb'; ellipse(ctx, -1.5, 7, 1.7, 2.2); ctx.fill();
+        if (light.glow > .01) {
+          ctx.globalAlpha = light.glow * (reduce ? .72 : .68 + Math.sin(t * 2 + k) * .2);
+          ctx.drawImage(glowSprite, -21, -12, 42, 42);
+        }
+      }
+      else if (party.kind === 'anniversary' && k % 2) { heartPath(ctx, 0, 9, 6.2); ctx.fill(); }
       else { ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(7, 0); ctx.lineTo(0, 14); ctx.closePath(); ctx.fill(); }
       ctx.restore();
     }

@@ -21,6 +21,8 @@ if (!/^\d{4}$/.test(String(process.env.SPRING_PIN || ''))) {
 }
 const require = createRequire(path.join(REPO, 'package.json'));
 const vapid = require('web-push').generateVAPIDKeys();
+// Development and automated checks never write to the real photo store.
+delete process.env.BLOB_READ_WRITE_TOKEN;
 try {
   const text = fs.readFileSync(path.join(REPO, '.env.local'), 'utf8');
   for (const name of ['TFNSW_API_KEY', 'AERODATABOX_KEY']) {
@@ -40,6 +42,23 @@ const of = (k, make) => { let e = live(k); if (!e) { e = make(); db.set(k, e); }
 const run = ([cmd, key, ...a]) => {
   cmd = String(cmd).toUpperCase();
   switch (cmd) {
+    case 'EVAL': {
+      // Mirror core.writeOnce in the in-memory store.
+      if (!key.startsWith('-- spring:once')) throw new Error('Unknown script');
+      const [n] = a, keys = a.slice(1, n + 1);
+      const [value, opts, commands] = a.slice(n + 1);
+      const old = run(['GET', keys[0]]);
+      if (old) return [0, old];
+      const { exists, limit, photos } = JSON.parse(opts);
+      if (exists && !run(['HGET', ...exists])) return [-1, 'gone'];
+      if (limit && run(['HLEN', limit[0]]) >= limit[1]) return [-1, 'full'];
+      if (photos && run(['HLEN', photos[0]]) >= photos[1]) return [-1, 'albumFull'];
+      JSON.parse(commands).forEach(([op, ...params], i) => run([op, keys[i + 1], ...params]));
+      run(['SET', keys[0], value]);
+      return [1, value];
+    }
+    case 'PERSIST': { const e = live(key); if (!e?.exp) return 0; delete e.exp; return 1; }
+    case 'TTL': { const e = live(key); return !e ? -2 : !e.exp ? -1 : Math.ceil((e.exp - Date.now()) / 1000); }
     case 'GET': return live(key)?.v ?? null;
     case 'SET': {
       const nx = a.includes('NX'), ex = a.indexOf('EX');
@@ -68,6 +87,7 @@ const run = ([cmd, key, ...a]) => {
       let n = 0; for (const [m, sc] of e.z) if (sc >= lo && sc <= hi) { e.z.delete(m); n++; } return n;
     }
     case 'LPUSH': { const e = of(key, () => ({ l: [] })); e.l.unshift(...a.map(String).reverse()); return e.l.length; }
+    case 'RPUSH': { const e = of(key, () => ({ l: [] })); e.l.push(...a.map(String)); return e.l.length; }
     case 'LTRIM': { const e = live(key); if (e) { const end = Number(a[1]) < 0 ? e.l.length + Number(a[1]) : Number(a[1]); e.l = e.l.slice(Number(a[0]), end + 1); } return 'OK'; }
     case 'LRANGE': { const e = live(key); if (!e) return []; const end = Number(a[1]) < 0 ? e.l.length + Number(a[1]) : Number(a[1]); return e.l.slice(Number(a[0]), end + 1); }
     case 'LLEN': return live(key)?.l.length ?? 0;

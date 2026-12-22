@@ -24,7 +24,10 @@ const api = async (action, extra = {}) => {
     throw Object.assign(new Error('offline'), { reason: 'offline' });
   }
   let data = {};
-  try { data = await res.json(); } catch {}
+  try { data = await res.json(); } catch {
+    // A connection can drop after the headers but before the receipt arrives.
+    if (res.ok) throw Object.assign(new Error('offline'), { reason: 'offline' });
+  }
   if ([502, 503, 504].includes(res.status) && !data.error) data.error = 'offline';
   if (!res.ok) {
     // The server no longer knows this phone: the next hold asks to join again.

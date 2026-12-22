@@ -1,6 +1,44 @@
 // These moments live on this phone. They never send a heart or interrupt a game.
 const idleSpring = (() => {
   let driftUntil = 0, boop = 0, splashes = [];
+  // One bloom on the way into an occasional natural cuddle. This lives on
+  // the pair so a drag, a change of activity or a resize puts it away too.
+  let nextBloom = 0, giver = Math.random() < .5 ? 0 : 1;
+  const canOffer = (t) => !reduce && !activity && !pawsNow(t) && !springPlay.cuddling(t) &&
+    !springPlay.holding() && !hold && !picker && weather.kind !== 'storm' && !capys.some(c => c.goal || c.stack.length);
+  const approach = (t) => {
+    if (t < nextBloom || !canOffer(t)) return;
+    if (Math.random() < .55) {
+      pair.bloom = { from: capys[giver], to: capys[1 - giver], start: t };
+      giver = 1 - giver;
+      nextBloom = t + 80;
+    } else nextBloom = t + 22;
+  };
+  const drawBloom = (t) => {
+    const gift = pair?.bloom;
+    if (!gift) return;
+    const { from, to, start, passAt } = gift;
+    const age = passAt ? t - passAt : -1;
+    if (age >= 3.8) return;
+    const f = clamp(age / 1.35, 0, 1), u = f * f * (3 - 2 * f);
+    const side = to === pair.left ? 1 : -1;
+    // Follow the moving muzzle, then arc up and tuck the bloom by the far ear.
+    const mx = from.x + Math.cos(from.a) * 41 * from.k, my = from.y + Math.sin(from.a) * 41 * from.k;
+    const x = mx + Math.cos(from.a + .85) * 24, y = my + Math.sin(from.a + .85) * 24;
+    const ex = to.x - (12 * Math.cos(to.a) + side * 22 * Math.sin(to.a)) * to.k;
+    const ey = to.y + (side * 22 * Math.cos(to.a) - 12 * Math.sin(to.a)) * to.k;
+    const px = x + (ex - x) * u, py = y + (ey - y) * u - 50 * Math.sin(f * Math.PI);
+    ctx.save();
+    ctx.globalAlpha = clamp(Math.min((t - start) * 3, (3.8 - age) * 2), 0, 1);
+    ctx.translate(px, py);
+    ctx.rotate(from.a + .85 + u * 2.5);
+    ctx.strokeStyle = '#65965b'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-24 + 12 * u, 0); ctx.lineTo(0, 0); ctx.stroke();
+    ctx.fillStyle = '#8dc779'; ellipse(ctx, -14, -5, 8, 4, .58); ctx.fill();
+    flower(ctx, 1, 2, 16, '#c96989');
+    flower(ctx, 0, 0, 15, { spring: '#d7bbff', summer: '#fff7e7', autumn: '#ffad79', winter: '#ffbed9' }[seasonName]);
+    ctx.restore();
+  };
   const splash = (c, t) => {
     const h = headPoint(c);
     c.happy = c.squish = 1;
@@ -13,7 +51,8 @@ const idleSpring = (() => {
   };
   const cuddle = (t) => {
     boop = 0;
-    if (activity || pawsNow(t) || weather.kind === 'storm' || capys.some((c) => c.goal)) {
+    if (pair?.bloom && (!canOffer(t) || t - pair.bloom.start > 30)) delete pair.bloom;
+    if (activity || pawsNow(t) || springPlay.cuddling(t) || weather.kind === 'storm' || capys.some((c) => c.goal)) {
       driftUntil = 0;
       splashes = [];
       return true;
@@ -24,11 +63,27 @@ const idleSpring = (() => {
       if (t - at < .3 && !hold && !picker) splash(who, t);
     }
     if (t < driftUntil || t - lastTouch <= CUDDLE_AFTER) return false;
-    if (!pair || !capys.every((c) => c.snug)) return true;
+    if (!pair) return true;
+    if (!capys.every((c) => c.snug)) {
+      // If a drifting pad nudges one away, wait to touch noses until both
+      // have settled again. Don't miss the whole moment while swimming back.
+      if (pair.boopAt && !pair.boopDone && pair.boopAt < t + .3) {
+        pair.partAt += t + .3 - pair.boopAt;
+        pair.boopAt = t + .3;
+      }
+      return true;
+    }
     // Let them settle, turn nose to nose, then paddle off for a little while.
     if (!pair.boopAt) {
-      pair.boopAt = t + rand(4, 8);
+      if (pair.bloom) pair.bloom.passAt = t + 1.1;
+      pair.boopAt = t + rand(4, 8) + (pair.bloom ? 1.4 : 0);
       pair.partAt = pair.boopAt + rand(7, 15);
+    }
+    if (pair.bloom && t >= pair.bloom.passAt + 1.35 && !pair.bloom.given) {
+      pair.bloom.given = true;
+      const c = pair.bloom.to;
+      c.happy = 1;
+      hearts.push({ ...viewAt(c, 0, -34), vx: 0, age: 0, big: true });
     }
     const age = t - pair.boopAt;
     if (age > 0 && age < 2.6) {
@@ -171,5 +226,5 @@ const idleSpring = (() => {
     [butterfly, dragonfly, bird][kind](age);
     ctx.restore();
   };
-  return { cuddle, lean, stir, moveSteam, visit, drawVisitor };
+  return { approach, drawBloom, cuddle, lean, stir, moveSteam, visit, drawVisitor };
 })();

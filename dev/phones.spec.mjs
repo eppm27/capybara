@@ -11,6 +11,7 @@ test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date(date));
   await page.route('**/*', async (route) => {
     const req = route.request();
+    if (req.url().startsWith('blob:' + site)) return route.continue();
     if (!req.url().startsWith(site)) return route.abort();
     const path = new URL(req.url()).pathname.slice(1) || 'index.html';
     if (path === 'api/spring') {
@@ -81,7 +82,8 @@ test('portrait, settings, landscape and return', async ({ page }, info) => {
   for (const w of [width, width === 390 ? 320 : 412]) {
     await page.setViewportSize({ width: w, height: w === 320 ? 568 : height });
     const cards = page.locator('.stack > :visible');
-    await expect(cards).toHaveCount(5);
+    await expect(cards).toHaveCount(8);
+    await expect(page.locator('.journal-card svg.mini[aria-hidden=true]:visible')).toHaveCount(3);
     const boxes = await cards.evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().toJSON()));
     let bottom = (await page.locator('#pond').boundingBox()).height;
     for (const b of boxes) {
@@ -91,6 +93,13 @@ test('portrait, settings, landscape and return', async ({ page }, info) => {
       bottom = b.bottom;
     }
     await picture(page, info, 'portrait-' + w);
+    if (w === width) {
+      const rightNow = page.getByRole('button', { name: 'Right now' });
+      await rightNow.click();
+      await expect(page.locator('#garden-card svg')).toBeInViewport({ ratio: 1 });
+      await page.locator('.below').screenshot({ path: info.outputPath('card-icons.png'), scale: 'css' });
+      await rightNow.click();
+    }
   }
   await page.locator('#customise').click();
   await expect(page.locator('#preferences')).toBeVisible();
@@ -210,6 +219,75 @@ test('Sydney birthdays, anniversary, festival overlap and midnight', async ({ pa
   expect(await at('2028-01-01T13:00:00Z', 'nyDay')).toBe(false);
 });
 
+test('the rock controls, Christmas star and Easter eggs respond where they are drawn', async ({ page }, info) => {
+  const tap = async (expression) => {
+    const [x, y] = await page.evaluate(`(() => {
+      const p = ${expression}, box = pond.getBoundingClientRect();
+      return [box.x + p.x * box.width / VW, box.y + p.y * box.height / VH];
+    })()`);
+    await page.touchscreen.tap(x, y);
+  };
+  for (const [spot, id] of [['SUITCASE', 'fly'], ['NOTEPAD', 'boat'], ['WARDROBE', 'wear']]) {
+    await tap(spot);
+    const box = page.locator('#' + id);
+    await expect(box).toBeVisible();
+    await box.evaluate((d) => d.close());
+  }
+  for (const name of ['gym', 'nap', 'cook', 'game']) {
+    await tap('CORNERS.' + name + '.prop');
+    expect(await page.evaluate('activity')).toBe(name);
+  }
+  await page.goto(site + '?day=12-25&season=summer&light=night');
+  await expect(page.locator('#splash')).toBeHidden();
+  expect(await page.evaluate('mandarins.every(m => clearOf(floaters(now()), m.x, m.y, 18))')).toBe(true);
+  await picture(page, info, 'christmas');
+  await tap('({x:TREE.x, y:TREE.y-112})');
+  expect(await page.evaluate('treeShineAt')).toBeGreaterThanOrEqual(0);
+  await page.goto(site + '?day=03-28');
+  await expect(page.locator('#splash')).toBeHidden();
+  await picture(page, info, 'easter');
+  for (let i = 0; i < 6; i++) await tap('EGG_SPOTS[' + i + ']');
+  expect(await page.evaluate('eggsFound.length')).toBe(6);
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+});
+
+test('the meadow, pressed collection and shared book stay in sync', async ({ page }, info) => {
+  const result = await page.evaluate(`(() => {
+    const seen = new Set();
+    for (let i = 0; i < 365; i++) {
+      const day = new Date(2027, 0, i + 1, 12);
+      const field = meadowFor(day, false), seeded = meadowFor(day, true);
+      if (field.spots.length !== 21 || !seeded.spots[10].rare) throw Error('Missing spot');
+      field.spots.forEach((s, j) => {
+        if (j !== 10 && s.k !== seeded.spots[j].k) throw Error('Bee moved a stem');
+        if (!FLOWER_ART[s.k] || !FLOWERS.some(f => f.kind === s.k)) throw Error('Unknown stem');
+        seen.add(s.k);
+      });
+    }
+    pressedKinds = [...seen];
+    return [seen.size, FLOWERS.length];
+  })()`);
+  expect(result).toEqual([38, 38]);
+  await page.locator('#flowers [data-fold]').click();
+  await expect(page.locator('#flowers')).not.toContainText('Keepsakes');
+  await page.getByRole('button', { name: 'Pressed flowers ›' }).click();
+  await expect(page.locator('#keeps-title')).toHaveText('Pressed flowers');
+  await expect(page.locator('#keeps .switch')).toBeHidden();
+  await expect(page.locator('#backup')).toBeHidden();
+  await expect(page.locator('#pressed-total')).toContainText('38 of 38');
+  await page.locator('[data-tab=rare]').click();
+  await expect(page.locator('#pressed-grid .got')).toHaveCount(4);
+  await page.screenshot({ path: info.outputPath('pressed.png'), scale: 'css' });
+  await page.locator('#keeps-done').click();
+  await page.locator('#keeps-card .strip').click();
+  await expect(page.locator('#keeps .switch')).toBeVisible();
+  await expect(page.locator('#backup')).toBeVisible();
+  await page.locator('#keeps-done').click();
+  await page.locator('#flowers .more [data-flowers=pick]').click();
+  await page.locator('#bloom-track .grow').first().click();
+  await expect(page.locator('#bloom-send')).toBeEnabled();
+});
+
 test('wake after midnight, even with motion reduced', async ({ page }, info) => {
   await page.evaluate("window.dispatchEvent(new Event('pagehide'))");
   expect(await page.evaluate('scene.width')).toBe(1);
@@ -230,8 +308,389 @@ test('sunrise and sunset follow the local forecast', async ({ page }) => {
   expect(results).toEqual([.56, 1, .8, .3]);
 });
 
+test('drag a snack to Jonny, then bring Ellis over for a cuddle', async ({ page }, info) => {
+  const box = await page.locator('#pond').boundingBox();
+  const drag = async (x, y, dx, dy) => {
+    const sent = page.waitForRequest((r) => r.url().endsWith('api/spring') && r.postDataJSON().action === 'play', { timeout: 4000 });
+    const move = (a, b) => page.mouse.move(box.x + a * box.width / 900, box.y + b * box.height / 600);
+    await move(x, y);
+    await page.mouse.down();
+    await move(dx, dy);
+    await page.mouse.up();
+    return (await sent).postDataJSON().kind;
+  };
+  expect(await drag(300, 200, 412, 330)).toBe('feed');
+  expect(await page.evaluate('mandarins.length')).toBe(1);
+  expect(await drag(560, 290, 415, 320)).toBe('cuddle');
+  expect(await page.evaluate('capys.every(c => c.snug) && !springPlay.holding()')).toBe(true);
+  await picture(page, info, 'cuddle');
+});
+
+test('a snack and a cuddle together play once on the receiving phone', async ({ page }) => {
+  await page.route('**/api/spring', (route) => {
+    if (route.request().postDataJSON().action !== 'inbox') return route.fallback();
+    const plays = ['feed', 'cuddle'].map((kind) => ({ kind, at: Date.parse(date), from: 'Jonny' }));
+    return route.fulfill({ json: { ok: true, who: 'Ellis', plays } });
+  });
+  await page.evaluate('lastLook = 0; checkInbox()');
+  expect(await page.evaluate('springPlay.chew(capyNamed(me), now())')).toBe(1);
+  expect(await page.evaluate('springPlay.cuddling(now())')).toBe(true);
+  await page.evaluate('pair = null; lastLook = 0; checkInbox()');
+  expect(await page.evaluate('pair')).toBeNull();
+});
+
+test('first load can retry a single unavailable script while online', async ({ page }) => {
+  await page.route('**/js/cards/garden.js', (route) => route.fulfill({ status: 503 }), { times: 1 });
+  await page.reload();
+  await page.getByRole('button', { name: 'Try again', exact: true }).click();
+  await expect(page.locator('#splash')).toBeHidden();
+  await expect(page.locator('#garden-card')).toBeVisible();
+});
+
+test('an inbox refresh cannot swallow a letter in the middle of opening', async ({ page }) => {
+  const item = { id: 'slow', title: 'After the rain', from: 'Jonny', to: 'Ellis', sent: Date.parse(date) };
+  const refresh = () => page.evaluate(`ourLetters.take([${JSON.stringify(item)}])`);
+  let visible;
+  await page.route('**/api/spring', async (route) => {
+    const { action, confirm } = route.request().postDataJSON();
+    if (action !== 'openLetter') return route.fallback();
+    if (confirm) visible = await page.locator('#unfold').isVisible();
+    else await refresh();
+    return route.fulfill({ json: { ok: true, item, text: 'A rainbow' } });
+  });
+  await refresh();
+  await page.locator('#letters-card button').click();
+  await page.locator('#letter-list button').first().click();
+  await expect(page.locator('#unfold')).toContainText('A rainbow');
+  await expect.poll(() => visible).toBe(true);
+});
+
+test('a sealed letter becomes available at midnight in Sydney', async ({ page }) => {
+  await page.evaluate(`ourLetters.take([{ id: 'l', sent: Date.now(), from: 'Jonny', to: 'Ellis', title: 'Tomorrow', date: '2027-03-05' }])`);
+  await page.locator('#letters-card button').click();
+  await expect(page.locator('#letter-list button')).toBeDisabled();
+  await page.clock.setFixedTime(new Date('2027-03-04T13:00:00Z'));
+  await page.evaluate("document.dispatchEvent(new Event('visibilitychange'))");
+  await expect(page.locator('#letter-list button')).toBeEnabled();
+  await expect(page.locator('#letters-card')).toContainText('A letter for you');
+});
+
+test('save a plan, write and unfold a letter, visit the garden', async ({ page }, info) => {
+  let letter;
+  await page.route('**/api/spring', (route) => {
+    const { action, title, at, text, place } = route.request().postDataJSON();
+    if (action === 'plan') return route.fulfill({ json: { ok: true, plans: [{ id: 'p', title, place, at }] } });
+    if (action === 'letter') {
+      letter = { id: 'l', title, from: 'Ellis', to: 'Jonny', sent: Date.parse(date) };
+      expect(text).toBe('Here with you');
+      return route.fulfill({ json: { ok: true, letters: [letter] } });
+    }
+    if (action === 'openLetter') return route.fulfill({ json: { ok: true, item: letter, text: 'Here with you' } });
+    if (action === 'garden') return route.fulfill({ json: { ok: true, totals: { note: 9, dish: 5, flowers: 13, photo: 2 }, flowers: ['rose'], rare: ['clover'] } });
+    return route.fallback();
+  });
+  await page.locator('#plans-card button').click();
+  await page.locator('#plans [data-add]').click();
+  await page.locator('#plan-form [name=title]').fill('Picnic');
+  await page.locator('#plan-form [name=place]').fill('By the bay');
+  await page.locator('#plan-form .go').click();
+  await expect(page.locator('#plan-list')).toContainText('By the bay');
+  await page.locator('#plans [data-close]').click();
+  await expect(page.locator('#plans-card')).toContainText('In 1h 0m · Picnic');
+  await page.locator('#letters-card button').click();
+  await page.locator('#letters [data-add]').click();
+  await page.locator('#letter-form .prompts button').first().click();
+  await page.locator('#letter-form textarea').fill('Here with you');
+  await page.screenshot({ path: info.outputPath('letter.png'), scale: 'css' });
+  await page.locator('#letter-form .go').click();
+  await expect(page.locator('#letter-list')).toContainText('You miss me');
+  await page.locator('#letter-list button').click();
+  await expect(page.locator('#unfold')).toContainText('Here with you');
+  await page.screenshot({ path: info.outputPath('opened-letter.png'), scale: 'css' });
+  await page.locator('#unfold .go').click();
+  await page.locator('#letters [data-close]').click();
+  await page.locator('#garden-card button').click();
+  await expect(page.locator('#garden .beds button')).toHaveCount(28);
+  await expect(page.locator('#garden .garden-count')).toHaveText('29 moments planted · autumn');
+  expect(await page.locator('#garden .beds button').evaluateAll((flowers) => flowers.every((b) => {
+    const r = b.getBoundingClientRect();
+    return globalThis.document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button') === b;
+  }))).toBe(true);
+  await page.locator('#garden .beds button').first().click();
+  await expect(page.locator('#garden [role=status]')).toContainText('Rose');
+  await page.screenshot({ path: info.outputPath('garden.png'), scale: 'css' });
+});
+
+test('saved stationery and words survive a reload and can be discarded', async ({ page }) => {
+  await page.locator('#letters-card button').click();
+  await page.locator('#letters [data-add]').click();
+  await page.locator('#letter-form [name=title]').fill('A long day');
+  await page.locator('#letter-form button[data-paper=lilac]').click();
+  await page.locator('#letter-form textarea').fill('I’m here');
+  await page.reload();
+  await expect(page.locator('#splash')).toBeHidden();
+  await page.locator('#letters-card button').click();
+  await page.getByText('Continue draft').click();
+  await expect(page.locator('#letter-form textarea')).toHaveValue('I’m here');
+  await expect(page.locator('#letter-form textarea')).toHaveAttribute('data-paper', 'lilac');
+  await page.locator('#discard-draft').click();
+  await page.locator('#discard-draft').click();
+  await page.locator('#letters [data-add]').click();
+  await expect(page.locator('#letter-form textarea')).toHaveValue('');
+});
+
+test('garden beds, fireflies and an anniversary memory', async ({ page }, info) => {
+  await page.clock.setFixedTime(new Date('2027-03-04T12:00:00Z'));
+  await page.route('**/api/spring', (route) => {
+    const { action, bed } = route.request().postDataJSON();
+    if (action !== 'garden') return route.fallback();
+    const memories = Array.from({ length: bed === 0 ? 28 : 7 }, (_, i) => ({
+      kind: 'note', from: 'Jonny', at: Date.parse(i ? date : '2027-02-17T00:00Z'), text: 'Meet me by the spring'
+    }));
+    return route.fulfill({ json: { ok: true, memories, bed: bed ?? 1, beds: 2, totals: { note: 35 }, flowers: [], rare: [] } });
+  });
+  await page.locator('#garden-card button').click();
+  await expect(page.locator('#garden .firefly')).toHaveCount(15);
+  await expect(page.locator('#garden .beds button')).toHaveCount(7);
+  await page.screenshot({ path: info.outputPath('bamboo.png'), scale: 'css' });
+  await page.locator('#garden [data-bed="0"]').click();
+  await expect(page.locator('#garden .beds button')).toHaveCount(28);
+  await page.locator('#garden [data-i="0"]').click();
+  await expect(page.locator('#garden [role=status]')).toContainText('Anniversary');
+  await expect(page.locator('.garden-story')).toContainText('Meet me by the spring');
+  await page.screenshot({ path: info.outputPath('night-garden.png'), scale: 'css' });
+});
+
+test('swipe between two photos and favourite one', async ({ page }) => {
+  const image = 'data:image/jpeg;base64,' + (await readFile(new URL('images/preview.jpg', root))).toString('base64');
+  const photos = ['First', 'Second'].map((caption) => ({ id: caption, caption, date: '2026-12-01', thumb: image, from: 'Jonny' }));
+  let favourite;
+  await page.route('**/api/spring', (route) => {
+    const { action, id, key, on } = route.request().postDataJSON();
+    const send = (data) => route.fulfill({ json: { ok: true, ...data } });
+    if (action === 'album') return send({ photos, rev: 1, limit: 60 });
+    if (action === 'photo') return send({ photo: photos.find((p) => p.id === id), image });
+    if (action === 'favourite') { favourite = on ? key : null; return send({}); }
+    return route.fallback();
+  });
+  await page.locator('#keeps-card button').click();
+  await page.locator('#keeps-tab-photos').click();
+  await page.locator('#prints button').first().click();
+  await expect(page.locator('#print figcaption')).toHaveText('First');
+  const box = await page.locator('#zoom-frame').boundingBox();
+  await page.mouse.move(box.x + box.width * .75, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * .25, box.y + box.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.locator('#print figcaption')).toHaveText('Second');
+  await page.locator('#print-star').click();
+  await expect.poll(() => favourite).toBe('Second');
+  await expect(page.locator('#remove-print')).toBeHidden();
+  await page.locator('#print-prev').click();
+  await expect(page.locator('#print figcaption')).toHaveText('First');
+});
+
+test('make a print, back it up, and retry a photo boat offline', async ({ page }, info) => {
+  let photo, image, thumb, attempts = 0;
+  await page.route('**/api/spring', (route) => {
+    const body = route.request().postDataJSON();
+    const send = (data) => route.fulfill({ json: { ok: true, ...data } });
+    switch (body.action) {
+      case 'addPhoto':
+        photo = { id: 'photo-1', date: body.date, caption: body.caption, from: 'Ellis' };
+        image = body.image;
+        thumb = body.thumb;
+        return send({ photo });
+      case 'album': return send({ photos: photo ? [{ ...photo, thumb }] : [], limit: 60, rev: photo ? 1 : 0 });
+      case 'photo': return send({ photo, image });
+      case 'keepsBackup': return send({ book: { ...book, photos: [photo] } });
+      case 'keeps': return send({ keeps: book.keeps, photos: photo ? [photo] : [] });
+      case 'note':
+        expect(body.photo).toBe(photo.id);
+        return ++attempts === 1 ? route.abort() : send({});
+      default: return route.fallback();
+    }
+  });
+  await page.locator('#keeps-card button').click();
+  await page.locator('#keeps-tab-photos').click();
+  await page.locator('#photo-form [type=file]').setInputFiles(fileURLToPath(new URL('images/preview.jpg', root)));
+  await expect(page.locator('#photo-fields')).toBeVisible();
+  await page.locator('#photo-form [name=caption]').fill('A sunny afternoon');
+  await page.locator('#photo-form .go').click();
+  await expect(page.locator('#prints')).toContainText('A sunny afternoon');
+  expect(image.startsWith('data:image/jpeg;base64,/9j/')).toBe(true);
+  expect(image.length).toBeLessThanOrEqual(220000);
+  expect(thumb.length).toBeLessThanOrEqual(12000);
+  await page.screenshot({ path: info.outputPath('photos.png'), scale: 'css' });
+  await page.locator('#prints button').click();
+  await expect(page.locator('#print figcaption')).toHaveText(photo.caption);
+  await page.screenshot({ path: info.outputPath('full-photo.png'), scale: 'css' });
+  await page.locator('#print-zoom').click();
+  await expect(page.locator('#print img')).toHaveCSS('transform', 'matrix(2.5, 0, 0, 2.5, 0, 0)');
+  await page.locator('#print-zoom').click();
+  await page.locator('#print .go').click();
+  await page.locator('#keeps-tab-book').click();
+  await expect(page.locator('#keeps-list .photo')).toContainText('A sunny afternoon');
+  await page.locator('#keeps-list [data-print]').click();
+  await expect(page.locator('#print img')).toBeVisible();
+  await page.locator('#print .go').click();
+  await page.locator('#backup').click();
+  const download = page.waitForEvent('download');
+  await page.locator('#save-book').click();
+  const backup = JSON.parse(await readFile(await (await download).path(), 'utf8'));
+  expect(backup.photos[0].image === image).toBe(true);
+  await page.locator('#keeps-done').click();
+  await page.evaluate('openBoat()');
+  await page.locator('#boat-text').fill('For you');
+  await page.locator('#attach-print').click();
+  await page.locator('#prints button').click();
+  await expect(page.locator('#attach-print')).toContainText('Photo attached');
+  await page.locator('#boat-go').click();
+  await expect(page.locator('#pending')).toHaveText('1 waiting to send');
+  await page.evaluate("window.dispatchEvent(new Event('online'))");
+  await expect(page.locator('#pending')).toBeHidden();
+  expect(attempts).toBe(2);
+});
+
+test('the festive wardrobe previews both capybaras without dressing either one', async ({ page }, info) => {
+  const worn = () => page.evaluate('JSON.stringify(outfits)');
+  const before = await worn(), writes = [];
+  page.on('request', (r) => {
+    if (r.url().endsWith('api/spring') && r.postDataJSON().action === 'outfit') writes.push(r);
+  });
+  await page.evaluate('openWear()');
+  await page.getByRole('button', { name: 'Festive looks' }).click();
+  const buttons = page.locator('#look-list button');
+  await expect(buttons).toHaveCount(10);
+  const images = new Set();
+  for (const b of await buttons.all()) {
+    await b.click();
+    await expect(b).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#look-name')).toHaveText(await b.textContent());
+    images.add(await page.locator('#look-pond').evaluate((c) => c.toDataURL()));
+  }
+  expect(images.size).toBe(10);
+  await page.screenshot({ path: info.outputPath('festive-wardrobe.png'), scale: 'css' });
+  await page.locator('#wear-looks [aria-label="Next look"]').click();
+  await expect(page.locator('#look-name')).toHaveText('Lunar New Year');
+  const canvas = page.locator('#look-pond');
+  const r = await canvas.boundingBox();
+  await page.mouse.move(r.x + r.width * .2, r.y + 30);
+  await page.mouse.down();
+  await page.mouse.move(r.x + r.width * .8, r.y + 30);
+  await page.mouse.up();
+  await expect(page.locator('#look-name')).toHaveText('Christmas');
+  for (const size of [{ width: 320, height: 568 }, { width: 844, height: 390 }]) {
+    await page.setViewportSize(size);
+    await expect(canvas).toBeInViewport();
+    expect(await page.locator('#wear').evaluate(d => d.scrollWidth <= d.clientWidth + 1)).toBe(true);
+  }
+  await page.getByRole('button', { name: 'Clothes', exact: true }).click();
+  await expect(page.locator('#wear-rows')).toBeVisible();
+  expect(await worn()).toEqual(before);
+  expect(writes).toHaveLength(0);
+});
+
+test('the bamboo and lanterns leave the water clear after their surprises', async ({ page }, info) => {
+  const before = await page.evaluate('mandarins.length');
+  for (const spot of ['({x:TUBE.x1,y:TUBE.y1})', 'LANTERNS[0]', 'LANTERNS[1]']) {
+    const [x, y] = await page.evaluate(`(() => {
+      const p = ${spot}, r = pond.getBoundingClientRect();
+      return [r.left + p.x * r.width / VW, r.top + p.y * r.height / VH];
+    })()`);
+    await page.touchscreen.tap(x, y);
+  }
+  expect(await page.evaluate('mandarins.length')).toBe(before);
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await picture(page, info, 'firefly-heart');
+  const marks = await page.evaluate(`(() => {
+    const render = (t) => {
+      ctx.clearRect(0, 0, VW, VH);
+      rockTaps.draw(t);
+      return ctx.getImageData(0, 0, scene.width, scene.height).data.some(Boolean);
+    };
+    const result = [render(now()), render(now() + 5)];
+    draw(now());
+    return result;
+  })()`);
+  expect(marks).toEqual([true, false]);
+});
+
+test('the nap mat and pot change with each season', async ({ page }) => {
+  const samples = [];
+  for (const month of ['01', '04', '07', '10']) {
+    await page.clock.setFixedTime(new Date('2027-' + month + '-02T02:00:00Z'));
+    samples.push(await page.evaluate(`(() => {
+      followClock(now());
+      const c = document.createElement('canvas'); c.width = c.height = 64;
+      const cut = p => {
+        c.getContext('2d').drawImage(rim, (p.x - 42) * rim.width / VW, (p.y - 32) * rim.height / VH,
+          84 * rim.width / VW, 64 * rim.height / VH, 0, 0, 64, 64);
+        return c.toDataURL();
+      };
+      return [seasonName, cut(CORNERS.nap.prop), cut(POT)];
+    })()`));
+  }
+  expect(samples.map(s => s[0])).toEqual(['summer', 'autumn', 'winter', 'spring']);
+  for (const i of [1, 2]) expect(new Set(samples.map(s => s[i])).size).toBe(4);
+});
+
 test.describe('moving spring', () => {
   test.use({ reducedMotion: 'no-preference' });
+  test('both swimmers fit beside the pads when they meet near the letter', async ({ page }) => {
+    const fits = await page.evaluate(`(() => {
+      const t = now(), pads = floaters(t);
+      return [[340,194,425,260],[406,159,638,180],[422,259,643,312]].every(([x,y,x2,y2]) => {
+        Object.assign(capys[0], { x,y });
+        Object.assign(capys[1], { x:x2, y:y2 });
+        pair = makePair(t);
+        return capys.every(c => {
+          const seat = pairSpot(c);
+          return BODY.every(([offset, radius]) => clearOf(pads, seat.x + Math.cos(seat.face) * c.k * offset,
+            seat.y + Math.sin(seat.face) * c.k * offset, radius * c.k + 8));
+        });
+      });
+    })()`);
+    expect(fits).toBe(true);
+  });
+  test('a spontaneous flower follows a swim and lands behind the other ear', async ({ page }, info) => {
+    const result = await page.evaluate(`(() => {
+      cancelAnimationFrame(frameId);
+      const random = Math.random;
+      try { Math.random = () => .3; update(14, 1/30); } finally { Math.random = random; }
+      let t = 14;
+      while (!pair?.bloom?.passAt && t < 50) update(t += 1/30, 1/30);
+      if (!pair?.bloom?.passAt) return false;
+      const finish = pair.bloom.passAt + 2;
+      while (t < finish) update(t += 1/30, 1/30);
+      draw(t);
+      return pair.bloom.given && pair.bloom.from !== pair.bloom.to && !activity;
+    })()`);
+    expect(result).toBe(true);
+    await picture(page, info, 'flower-gift');
+    expect(await page.evaluate(`(() => {
+      setActivity('game', now());
+      update(now(), 1/30);
+      return activity === 'game' && !pair?.bloom && !slips;
+    })()`)).toBe(true);
+  });
+  test('the three rock animations settle back in place', async ({ page }) => {
+    const results = await page.evaluate(`[SUITCASE, WARDROBE, BASKET].map(spot => {
+      const t = now(), r = pond.getBoundingClientRect();
+      pond.dispatchEvent(new PointerEvent('pointerdown', { isPrimary:true,
+        clientX:r.left + spot.x*r.width/VW, clientY:r.top + spot.y*r.height/VH }));
+      ctx.save();
+      const changed = (at) => {
+        ctx.resetTransform();
+        rockTaps.wobble(spot, at);
+        return !ctx.getTransform().isIdentity;
+      };
+      const tested = changed(t+.1) && !changed(t+1);
+      ctx.restore();
+      return tested;
+    })`);
+    expect(results).toEqual([true, true, true]);
+  });
   test('all three visitors fly through, then leave the water clear', async ({ page }) => {
     const visitors = await page.evaluate(`(() => {
       const seen = [];

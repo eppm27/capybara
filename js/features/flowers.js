@@ -10,16 +10,22 @@ const FLOWERS = [
   ['daisy', 'Daisy', 'any', 'you make me smile'], ['tulip', 'Tulip', 'any', 'I’m yours'],
   ['rose', 'Rose', 'any', 'I love you'], ['babys', 'Baby’s breath', 'any', 'always'],
   ['carnation', 'Carnation', 'any', 'you’re lovely'], ['forgetmenot', 'Forget-me-not', 'any', 'don’t forget me'],
+  ['jasmine', 'Jasmine', 'any', 'stay a little longer'], ['orchid', 'Orchid', 'any', 'one of a kind'],
   ['sunflower', 'Sunflower', 'summer', 'you’re my sunshine'], ['frangipani', 'Frangipani', 'summer', 'summer with you'],
   ['cosmos', 'Cosmos', 'summer', 'you calm me'], ['lavender', 'Lavender', 'summer', 'thinking of you'],
   ['hibiscus', 'Hibiscus', 'summer', 'you’re gorgeous'], ['zinnia', 'Zinnia', 'summer', 'missing you'],
+  ['lotus', 'Lotus', 'summer', 'my quiet place'], ['hydrangea', 'Hydrangea', 'summer', 'all my thanks'],
   ['chrysanthemum', 'Chrysanthemum', 'autumn', 'you make me laugh'], ['dahlia', 'Dahlia', 'autumn', 'forever yours'],
   ['aster', 'Aster', 'autumn', 'my favourite'], ['marigold', 'Marigold', 'autumn', 'warm thoughts'],
+  ['poppy', 'Poppy', 'autumn', 'remember this day'], ['anemone', 'Anemone', 'autumn', 'see you soon'],
   ['camellia', 'Camellia', 'winter', 'longing for you'], ['wattle', 'Wattle', 'winter', 'home is you'],
   ['pansy', 'Pansy', 'winter', 'you’re on my mind'], ['snowdrop', 'Snowdrop', 'winter', 'hope'],
+  ['hellebore', 'Hellebore', 'winter', 'through every winter'], ['paperwhite', 'Paperwhite', 'winter', 'a fresh start'],
   ['jacaranda', 'Jacaranda', 'spring', 'new beginnings'], ['cherry', 'Cherry blossom', 'spring', 'this moment with you'],
   ['peony', 'Peony', 'spring', 'happy together'], ['sweetpea', 'Sweet pea', 'spring', 'thank you'],
+  ['daffodil', 'Daffodil', 'spring', 'here comes the sun'], ['bluebell', 'Bluebell', 'spring', 'always beside you'],
   ['waratah', 'Waratah', 'rare', 'brave heart'], ['clover', 'Four-leaf clover', 'rare', 'lucky me'],
+  ['moonflower', 'Moonflower', 'rare', 'dream of me'], ['flannel', 'Flannel flower', 'rare', 'a soft place to land'],
 ].map(([kind, name, grows, says]) => ({ kind, name, grows, says }));
 const flowerOf = (k) => FLOWERS.find((f) => f.kind === k) || FLOWERS[0];
 const FLOWER_GROUPS = [['any', 'Any time'], ['summer', 'Summer'], ['autumn', 'Autumn'], ['winter', 'Winter'], ['spring', 'Spring'], ['rare', 'Rare']];
@@ -31,6 +37,9 @@ const FLOWER_SECRETS = [
   { name: 'Island holiday', needs: { frangipani: 2, cosmos: 1 }, hint: 'feels like a beach trip' },
   { name: 'Lavender fields', needs: { lavender: 3 }, hint: 'lots of one purple flower' },
   { name: 'Daydream', needs: { cosmos: 1, lavender: 1, babys: 1 }, hint: 'soft and dreamy' },
+  { name: 'Just us', needs: { orchid: 1, jasmine: 2 }, hint: 'two little white stars and a pink orchid' },
+  { name: 'By the spring', needs: { lotus: 1, hydrangea: 1 }, hint: 'a pink water flower and a cloud of blue' },
+  { name: 'Moonlit walk', needs: { moonflower: 1, jasmine: 1 }, hint: 'two white flowers, one named for the moon' },
 ];
 // A mix that makes more than one secret bouquet counts as one not found yet, if there is one (the
 // server picks the same way).
@@ -52,7 +61,40 @@ const STEM_SLOTS = [[0, 152], [-14, 140], [14, 140], [-6, 124], [7, 122], [-25, 
 STEM_SLOTS.push([-19, 108], [20, 106], [-10, 100]);
 
 // Each flower, drawn flat and pastel like the rest of the spring, in a 60 by 60 box round (0, 0).
+const petalsAround = (n, shape, turn = 0) => Array.from({ length: n }, (_, i) =>
+  `<g transform="rotate(${turn + 360 * i / n})">${shape}</g>`).join('');
+const pollen = (colour, ring) => `<circle r="6" fill="${colour}"/>` +
+  petalsAround(9, `<circle cy="-5.5" r="1.2" fill="${ring}"/>`) + '<circle cx="-1" cy="-1" r="2" fill="#fff6c2"/>';
+const whiteStar = petalsAround(6, '<path d="M0 0Q-9 -10 0 -23Q9 -10 0 0" fill="#fffef5" stroke="#cab983" stroke-width="1.35"/>');
 const FLOWER_ART = {
+  jasmine: '<path d="M-3 26Q-12 2 10 -25Q20 4 -3 26" fill="#8cbb88"/><path d="M0 13Q-16 18 -25 4Q-8 -1 0 13" fill="#64a58a"/>' +
+    petalsAround(5, '<path d="M0 1C-6 -4 -9 -21 5 -24Q8 -10 0 1" fill="#fffdf3" stroke="#e9dbc7"/>') + pollen('#ffce68', '#ffec95'),
+  orchid: '<path d="M0 4Q-18 -28 0 -26Q18 -28 0 4M0 1Q29 20 14 22Q6 22 0 1Q-8 26 -17 20Q-25 14 0 1" fill="#db87bf"/>' +
+    '<path d="M0 2C-3 -18 -27 -22 -26 -4Q-25 14 0 2C25 14 30 1 24 -11Q16 -24 0 2" fill="#ffc1e0" stroke="#e596c5"/>' +
+    '<path d="M-9 4Q-9 -4 0 4Q9 -4 9 4L6 10Q0 23 -6 10Z" fill="#bd4783"/><ellipse rx="5" ry="4" fill="#ffde7c"/>',
+  lotus: '<ellipse cy="15" rx="25" ry="6" fill="#77b59b"/><path d="M0 15Q-23 16 -28 -7Q-4 -6 0 15Q4 -6 28 -7Q23 16 0 15" fill="#e6739b"/>' +
+    '<path d="M0 15Q-20 6 -17 -17Q2 -10 0 15Q-2 -10 17 -17Q20 6 0 15" fill="#ff9fbf"/><path d="M0 15Q-19 0 0 -26Q19 0 0 15" fill="#ffd4df"/>' +
+    '<ellipse cy="9" rx="7" ry="4" fill="#ffd169"/><path d="M0 17Q-14 16 -18 3Q-3 2 0 15Q3 2 18 3Q14 16 0 17" fill="#ffb4ca"/>',
+  hydrangea: [[-8,-15],[7,-15],[16,-4],[-17,-2],[-12,12],[12,11],[0,17],[-6,0],[5,2]].map(([x,y],i) =>
+    `<g transform="translate(${x} ${y}) rotate(${i*31})" fill="${['#92b3ed','#bcb9f7','#a4d6f4'][i%3]}">` +
+    petalsAround(4, '<ellipse cy="-5" rx="4.6" ry="5.5" stroke="#e0ebff" stroke-width=".7"/>') + '<circle r="2.3" fill="#fff6cf"/></g>').join(''),
+  poppy: petalsAround(4, '<path d="M0 5C-22 -2 -18 -26 -6 -23Q0 -27 8 -23C19 -24 23 -1 0 5" fill="#ff816f" stroke="#eb635e"/><ellipse cy="-6" rx="5" ry="7" fill="#d84e59"/>', 20) +
+    pollen('#563e57', '#392e42'),
+  anemone: petalsAround(8, '<path d="M0 2C-11 -5 -11 -22 0 -24C11 -22 11 -5 0 2" fill="#cbadff" stroke="#ae8cda"/><ellipse cy="-8" rx="3" ry="7" fill="#f9defc"/>') +
+    '<circle r="9" fill="#69558c"/>' + petalsAround(15, '<circle cy="-9" r="1.25" fill="#755b8e"/>') + pollen('#433c62', '#b288cc'),
+  hellebore: petalsAround(5, '<path d="M0 5C-15 0 -17 -19 -1 -25Q19 -18 0 5" fill="#b65c89" stroke="#984475"/><path d="M0 -1Q-10 -7 -3 -19Q8 -13 0 -1" fill="#dd90ad"/><circle cy="-13" r="1" fill="#a0476c"/>') +
+    petalsAround(10, '<ellipse cy="-7" rx="1.5" ry="4" fill="#fff0b6"/>') + pollen('#b2c766', '#f7de8d'),
+  paperwhite: [[-10,-10],[12,-5],[-2,12]].map(([x,y]) =>
+    `<g transform="translate(${x} ${y}) scale(.65)">` + whiteStar + pollen('#f4b94e', '#fff1a3') + '</g>').join(''),
+  daffodil: petalsAround(6, '<path d="M0 5Q-15 -10 0 -26Q15 -10 0 5" fill="#ffe275" stroke="#ebb957"/>') +
+    '<circle r="11" fill="#ff963e"/>' + petalsAround(9, '<circle cy="-9" r="3" fill="#ffb841"/>') + pollen('#ef863e', '#ffe36e'),
+  bluebell: '<path d="M-5 28Q-10 -34 11 -21M-5 7Q-12 -7 -18 1M-6 -7Q4 -14 10 -4" fill="none" stroke="#75aa86" stroke-width="2.6"/>' +
+    [[12,-21,-24],[11,-5,-15],[-18,0,18],[6,10,-20]].map(([x,y,r]) =>
+      `<g transform="translate(${x} ${y}) rotate(${r})"><path d="M-9 12Q-7 -2 0 0Q7 -2 9 12L4 11L0 15L-4 11Z" fill="#858de9" stroke="#7470ca"/><path d="M-4 9Q-4 4 -1 3" stroke="#cdd9ff" fill="none" stroke-width="2"/></g>`).join(''),
+  moonflower: '<circle r="24" fill="#c6bcf5"/>' + petalsAround(5, '<path d="M0 0L-14 -19Q-3 -21 0 -27Q5 -21 14 -19Z" fill="#fffdf8" stroke="#b3a5ed"/><path d="M0 0L-4 -12L0 -21L4 -12Z" fill="#d5ceff"/>') +
+    pollen('#ffdc7a', '#d7dc8b'),
+  flannel: petalsAround(10, '<path d="M0 0Q-8 -14 0 -27Q8 -14 0 0" fill="#fffef3" stroke="#cbd7bf"/><path d="M0 -26L-2 -20L2 -20Z" fill="#b8cfa6"/>') +
+    '<circle r="9" fill="#a4b978"/>' + pollen('#c5d993', '#edf6bd'),
   daisy: "<g fill=\"#fffaf2\" stroke=\"#eadbd0\" stroke-width=\"1\"><ellipse cx=\"0\" cy=\"-14\" rx=\"5.5\" ry=\"11\" transform=\"rotate(0)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"5.5\" ry=\"11\" transform=\"rotate(36)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"5.5\" ry=\"11\" transform=\"rotate(72)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"5.5\" ry=\"11\" transform=\"rotate(108)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"5.5\" ry=\"11\" transform=\"rotate(144)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"5.5\" ry=\"11\" transform=\"rotate(180)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"5.5\" ry=\"11\" transform=\"rotate(216)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"5.5\" ry=\"11\" transform=\"rotate(252)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"5.5\" ry=\"11\" transform=\"rotate(288)\"/><ellipse cx=\"0\" cy=\"-14\" rx=\"5.5\" ry=\"11\" transform=\"rotate(324)\"/></g><circle r=\"8\" fill=\"#ffcf5c\" stroke=\"#f0b63e\" stroke-width=\"1.2\"/><circle cx=\"-2.5\" cy=\"-2.5\" r=\"2.2\" fill=\"#ffe7a3\"/>",
   tulip: "<path d=\"M-15 -8 Q-16 16 0 18 Q16 16 15 -8 Q9 2 4 -14 Q0 -4 -4 -14 Q-9 2 -15 -8Z\" fill=\"#ff9fb8\" stroke=\"#f08aa6\" stroke-width=\"1\"/><path d=\"M-5 -16 Q0 -24 5 -16 Q3 8 0 10 Q-3 8 -5 -16Z\" fill=\"#ffc2d3\"/><path d=\"M-10 4 Q-6 12 0 13\" fill=\"none\" stroke=\"#ffd6e1\" stroke-width=\"2\" stroke-linecap=\"round\"/>",
   rose: "<circle r=\"17\" fill=\"#f48aa4\" stroke=\"#e0718e\" stroke-width=\"1\"/><path d=\"M0 -2 a3 3 0 1 1 3 3 a6 6 0 1 1 -6 -6 a9 9 0 1 1 9 9 a12 12 0 0 1 -12 -8\" fill=\"none\" stroke=\"#c9536f\" stroke-width=\"2.2\" stroke-linecap=\"round\"/><circle cx=\"-6\" cy=\"-9\" r=\"3\" fill=\"#f9adc0\"/>",
@@ -162,7 +204,7 @@ const seasonOf = (d) => { const m = d.getMonth(); return m === 11 || m <= 1 ? 's
 const MEADOW_SPOTS = [[40, 66, 44], [84, 36, 34], [122, 84, 44], [164, 24, 34], [200, 62, 44], [242, 34, 34], [280, 78, 44],
   [322, 28, 34], [360, 68, 44], [404, 14, 40], [444, 52, 44], [482, 28, 34], [518, 74, 44], [556, 38, 34],
   [594, 80, 44], [632, 26, 34], [668, 64, 44], [704, 34, 34], [740, 72, 44], [776, 28, 34], [810, 68, 44]];
-// Today's meadow: three any-time flowers and four of the season's, each in a patch of two to four;
+// Today's meadow: four any-time flowers and five of the season's, each in a little patch;
 // about one day in five a rare one grows too (and always, the day after the bee leaves a seed). The
 // same day grows the same meadow on both phones; only the bee's seed is your own.
 const meadowFor = (date, seeded) => {
@@ -172,14 +214,16 @@ const meadowFor = (date, seeded) => {
   const rnd = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const shuffle = (xs) => { const a = xs.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const of = (g) => FLOWERS.filter((f) => f.grows === g).map((f) => f.kind);
-  const kinds = shuffle([...shuffle(of('any')).slice(0, 3), ...shuffle(of(season)).slice(0, 4)]);
+  const kinds = shuffle([...shuffle(of('any')).slice(0, 4), ...shuffle(of(season)).slice(0, 5)]);
   const rareRoll = rnd(), rareKind = shuffle(of('rare'))[0], bugRoll = rnd();
   const rare = rareRoll < 0.2 || seeded ? rareKind : null;
   const counts = kinds.map(() => 2);
-  for (let n = MEADOW_SPOTS.length - (rare ? 1 : 0) - counts.length * 2; n > 0; n--) counts[Math.floor(rnd() * counts.length)] += 1;
+  // Leave the centre spot for the bee. A seed on one phone mustn't move
+  // the other twenty stems on the other phone.
+  for (let n = MEADOW_SPOTS.length - 1 - counts.length * 2; n > 0; n--) counts[Math.floor(rnd() * counts.length)] += 1;
   const order = [];
   kinds.forEach((k, i) => { for (let c = 0; c < counts[i]; c++) order.push(k); });
-  if (rare) order.splice(10, 0, rare);
+  order.splice(10, 0, rare || order[9]);
   const spots = MEADOW_SPOTS.map(([x, y, size], i) => ({ id: `${day}-${i}`, k: order[i], x, y, size, rare: order[i] === rare }));
   // Some days a ladybird is sitting on one of them; whoever picks that one takes it along.
   const bugAt = bugRoll < 0.5 ? spots[Math.floor(bugRoll * 2 * spots.length)] : null;
@@ -230,7 +274,7 @@ const renderBloomStage = () => {
 // One flower in the meadow. data-n keeps its place, so one put back goes where it grew.
 const meadowButton = (m, i) => {
   const name = flowerOf(m.k).name.toLowerCase();
-  return `<button type="button" class="grow${m.size > 40 ? ' front' : ''}" data-spot="${m.id}" data-n="${i}" aria-label="Pick ${m.rare ? 'the rare' : 'a'} ${name}${m.bug ? ', with a ladybird on it' : ''}"`
+  return `<button type="button" class="grow${m.size > 40 ? ' front' : ''}" data-spot="${m.id}" data-n="${i}" aria-label="Pick ${m.rare ? 'the rare' : /^[aeiou]/.test(name) ? 'an' : 'a'} ${name}${m.bug ? ', with a ladybird on it' : ''}"`
     + ` style="left:${m.x - 22}px;top:${m.y - (44 - m.size) / 2}px;height:${150 - m.y + (44 - m.size) / 2}px;--head:${m.size}px;animation-delay:-${((i * 0.37) % 3.2).toFixed(2)}s">`
     + `<span class="stem"></span><span class="leaf${i % 2 ? ' flip' : ''}"></span>${flowerSvg(m.k, m.size, 'head')}`
     + (m.bug ? `<svg class="bug" width="15" height="15" viewBox="-10 -10 20 20" aria-hidden="true">${LADYBIRD}</svg>` : '')
@@ -477,7 +521,8 @@ const fallingPetals = () => `<span class="fall" aria-hidden="true">${Array.from(
 }).join('')}</span>`;
 // Flowers by the bunch, for "… are out today".
 const MANY = { daisy: 'daisies', pansy: 'pansies', peony: 'peonies', babys: 'baby’s breath', lavender: 'lavender', cosmos: 'cosmos',
-  hibiscus: 'hibiscus', jacaranda: 'jacaranda', wattle: 'wattle', cherry: 'cherry blossom', clover: 'four-leaf clovers', forgetmenot: 'forget-me-nots', sweetpea: 'sweet peas' };
+  hibiscus: 'hibiscus', jacaranda: 'jacaranda', wattle: 'wattle', cherry: 'cherry blossom', clover: 'four-leaf clovers', forgetmenot: 'forget-me-nots', sweetpea: 'sweet peas',
+  poppy: 'poppies', jasmine: 'jasmine', frangipani: 'frangipani', lotus: 'lotuses' };
 const manyOf = (k) => MANY[k] || `${flowerOf(k).name.toLowerCase()}s`;
 const listOf = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 // What's out in today's meadow (the same field the picking box grows): the three most plentiful kinds
@@ -494,7 +539,7 @@ const meadowToday = () => {
   const words = listOf(kinds.map(manyOf));
   return {
     kinds: rare ? [...kinds.slice(0, 2), rare.k] : kinds,
-    line: `${words.charAt(0).toUpperCase()}${words.slice(1)} are out today`,
+    line: words ? `In bloom today · ${words}` : 'One rare flower left today',
     more: rare ? (seeded ? `A ${flowerOf(rare.k).name.toLowerCase()} is growing for you today 🌱` : `A rare ${flowerOf(rare.k).name.toLowerCase()} is out too ✨`)
       : `${today.toLocaleDateString('en-AU', { weekday: 'long' })}’s field · ${field.season}`,
   };
@@ -506,7 +551,7 @@ const sayFlowers = (text, ms) => {
   setTimeout(() => { if (flowerNoteAt === at) { flowerNote = ''; renderFlowerCard(); } }, ms);
 };
 // One line, tapped open to show the flowers: the ones you were given big, the ones you gave smaller
-// beside them, and under them the way to pick some and to the keepsakes (and the pressed flowers in them). It stays open or shut as
+// beside them, and shortcuts to pick or revisit pressed flowers. It stays open or shut as
 // you left it, and opens by itself when new flowers arrive.
 let flowersOpen = saved.get('flowers.open') === '1';
 const setFlowersOpen = (open) => { flowersOpen = open; saved.set('flowers.open', open ? '1' : '0'); renderFlowerCard(); };
@@ -525,7 +570,7 @@ const renderFlowerCard = () => {
     const pop = flowerPop && [got?.id, gave?.id].includes(flowerPop) ? ' pop' : '';
     const turn = `<span class="turn ${open ? 'up' : 'down'}" aria-hidden="true">›</span>`;
     // Folded on a day with nothing in the jar, the line says "Pick some for…", so tapping it does; the ›
-    // beside it still folds the card open (for the keepsakes). Otherwise the whole line folds it.
+    // beside it still folds the card open. Otherwise the whole line folds it.
     const quick = !any && !open && !flowerNote;
     html = `<article class="card brief flowerbox${open ? ' open' : ''}${pop}"><div class="row">`
       + `<button type="button" class="strip" ${quick ? 'data-flowers="pick"' : `data-fold aria-expanded="${open}"`}>`
@@ -562,8 +607,7 @@ const renderFlowerCard = () => {
           + '<span>More flowers grow at midnight</span></span></div>';
       }
     }
-    // Under it, quietly: picking some, and the keepsakes.
-    if (open) html += `<div class="more"><button type="button" class="book" data-flowers="pick">Pick some for ${other} ›</button><button type="button" class="book" data-flowers="keeps">Keepsakes ›</button></div>`;
+    if (open) html += `<div class="more"><button type="button" class="book" data-flowers="pick">Pick for ${other} ›</button><button type="button" class="book" data-flowers="pressed">Pressed flowers ›</button></div>`;
     html += '</article>';
   }
   if (html === flowerShown) return;
@@ -575,7 +619,7 @@ flowerCard.addEventListener('click', (e) => {
   const jar = e.target.closest('[data-jar]');
   if (jar) { openVase(jar.dataset.jar); return; }
   const b = e.target.closest('[data-flowers]');
-  if (b && b.dataset.flowers === 'keeps') openKeeps();
+  if (b && b.dataset.flowers === 'pressed') openPressed();
   else if (b) openBloom();
 });
 // Midnight takes the jars away, and evening makes them thirsty, with or without any news.
@@ -748,12 +792,9 @@ const pressedShowing = () => !pressedPage.hidden && pressedPage.closest('dialog'
 let pressedTab = null;
 const renderPressed = () => {
   const have = new Set(pressedKinds);
-  document.getElementById('pressed-total').textContent = `Every kind ${me === 'Jonny' ? 'Ellis' : 'Jonny'}’s given you: ${FLOWERS.filter((f) => have.has(f.kind)).length} of ${FLOWERS.length}`;
+  document.getElementById('pressed-total').textContent = `From ${me === 'Jonny' ? 'Ellis' : 'Jonny'} · ${FLOWERS.filter((f) => have.has(f.kind)).length} of ${FLOWERS.length} collected`;
   document.getElementById('pressed-tabs').innerHTML = FLOWER_GROUPS.map(([key, title]) =>
     `<button type="button" data-tab="${key}" aria-pressed="${key === pressedTab}">${title}</button>`).join('');
-  // The page that's open keeps its tab in sight.
-  const tabs = document.getElementById('pressed-tabs'), on = tabs.querySelector('[aria-pressed=true]');
-  tabs.scrollLeft = Math.max(0, on.offsetLeft - (tabs.clientWidth - on.offsetWidth) / 2);
   const [, title] = FLOWER_GROUPS.find(([key]) => key === pressedTab);
   const page = FLOWERS.filter((f) => f.grows === pressedTab);
   const got = page.filter((f) => have.has(f.kind)).length;
@@ -771,14 +812,14 @@ const renderPressed = () => {
   document.getElementById('pressed-secret-count').textContent = `${foundSecrets.length} of ${FLOWER_SECRETS.length} found`;
   document.getElementById('pressed-secrets').innerHTML = FLOWER_SECRETS.map((s) => {
     const found = foundSecrets.includes(s.name);
-    const what = Object.entries(s.needs).map(([k, n]) => `${n > 1 ? `${n} ` : ''}${flowerOf(k).name.toLowerCase()}${n > 1 ? 's' : ''}`).join(', ');
+    const what = Object.entries(s.needs).map(([k, n]) => n > 1 ? `${n} × ${flowerOf(k).name.toLowerCase()}` : flowerOf(k).name.toLowerCase()).join(', ');
     return `<li class="${found ? 'found' : ''}"><svg width="14" height="14" viewBox="-10 -10 20 20" aria-hidden="true"><path d="${SPARK}"/></svg>`
       + `<div><b>${found ? s.name : 'Not found yet'}</b><span>${found ? what : `Hint: ${s.hint}`}</span></div></li>`;
   }).join('');
 };
 // Opens on this season's page.
 const showPressed = () => {
-  pressedTab = seasonOf(new Date());
+  pressedTab = seasonOf(homeNow());
   renderPressed();
 };
 const openPressed = () => openKeeps('pressed');

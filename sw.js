@@ -1,7 +1,7 @@
 // Brings "thinking of you", paper boats, and what the lucky mandarin picked, from the other phone, even while the
 // app is closed. It also keeps a copy of the spring, so it opens with no signal: the network is tried
 // first, so a new version shows straight away, and the copy is used when there's no answer.
-const CACHE = 'spring-v2';
+const CACHE = 'spring-v4';
 // Everything the page needs, saved on install so it opens with no signal. The css/ and js/ files are
 // the ones index.html loads: a new one goes in both lists.
 const SHELL = [
@@ -9,11 +9,12 @@ const SHELL = [
   'images/icon-192.png', 'images/icon-512.png', 'images/favicon.ico', 'css/base.css', 'css/cards.css', 'css/screen.css', 'css/boxes.css',
   'js/spring/setup.js', 'js/spring/water.js', 'js/spring/rocks.js', 'js/spring/light.js', 'js/spring/capybaras.js',
   'js/spring/corners.js', 'js/spring/mandarins.js', 'js/spring/drawing.js', 'js/spring/outfits.js', 'js/spring/dishes.js',
-  'js/spring/idle.js', 'js/spring/motion.js', 'js/spring/screen.js', 'js/app/boxes.js', 'js/features/letter.js', 'js/app/api.js', 'js/app/sound.js', 'js/app/outbox.js',
+  'js/spring/idle.js', 'js/spring/rock-taps.js', 'js/spring/motion.js', 'js/spring/screen.js', 'js/app/boxes.js', 'js/features/letter.js', 'js/app/api.js', 'js/app/sound.js', 'js/app/outbox.js',
   'js/features/moods.js', 'js/features/goodnight.js', 'js/cards/travel.js', 'js/app/sync.js', 'js/features/hearts.js',
   'js/features/lucky.js', 'js/features/notes.js', 'js/features/flowers.js', 'js/features/hello.js', 'js/features/wardrobe.js',
   'js/features/dinner.js', 'js/features/recipes.js', 'js/features/party.js', 'js/features/christmas.js', 'js/features/newyear.js', 'js/features/festivals.js', 'js/features/weather.js', 'js/cards/weather.js',
   'js/cards/trips.js', 'js/cards/onway.js', 'js/cards/flights.js', 'js/cards/keeps.js', 'js/cards/groups.js', 'js/cards/start.js', 'js/app/pairing.js',
+  'js/features/play.js', 'js/cards/plans.js', 'js/cards/letters.js', 'js/features/photos.js', 'js/cards/garden.js',
   'js/spring/touch.js', 'js/spring/start.js',
 ];
 const FONTS = ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
@@ -23,7 +24,8 @@ const WAIT_MS = 4000;
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-    await Promise.all(SHELL.map((url) => cache.add(url).catch(() => {})));
+    // Only replace a working installation when the whole spring is present.
+    await cache.addAll(SHELL);
     await self.skipWaiting();
   })());
 });
@@ -62,6 +64,10 @@ self.addEventListener('fetch', (event) => {
     const cache = await caches.open(CACHE);
     try {
       const res = await fromNetwork(request);
+      if (own && !res.ok) {
+        const kept = await cache.match(request, { ignoreSearch: true });
+        if (kept) return kept;
+      }
       if (res.ok || res.type === 'opaque') cache.put(request, res.clone()).catch(() => {});
       return res;
     } catch (err) {
@@ -91,6 +97,10 @@ const flightClock = (ms) => {
 // Every kind of notification the server sends, one entry each: which parts of the message are kept
 // (only what's expected, cut to size), and the title and line shown. To add a kind, add an entry.
 const KINDS = {
+  letterReady: { keep: (d) => ({ from: named(d.from) }), title: (m) => `You can open ${someone(m)}’s letter now 💌` },
+  plan: { keep: (d) => ({ from: named(d.from) }), title: (m) => `${someone(m)} updated your plans 🗓️` },
+  photo: { keep: (d) => ({ from: named(d.from) }), title: (m) => `${someone(m)} tucked a photo into your book 📷` },
+  letter: { keep: (d) => ({ from: named(d.from) }), title: (m) => `${someone(m)} left you a letter 💌` },
   love: {
     keep: (d) => ({ from: named(d.from), at: d.at }),
     title: (m) => `${someone(m)} is thinking of you 💕`,
@@ -149,8 +159,8 @@ const KINDS = {
   },
   // Just who: the flowers, their tag and any secret bouquet are a surprise for when the jar's opened.
   flowers: {
-    keep: (d) => ({ from: named(d.from), secret: short(d.secret, 30), tag: short(d.tag, 60), at: d.at }),
-    title: (m) => `${someone(m)} picked you flowers 💐`,
+    keep: (d) => ({ from: named(d.from), at: d.at }),
+    title: (m) => `${someone(m)} picked flowers for you 💐`,
   },
   // Your flowers' last evening: watering them keeps them another day.
   thirsty: {

@@ -4,6 +4,8 @@
   background:radial-gradient(55% 35% at 8% 0%,light-dark(#ffe1ea,#36223b) 0,transparent 70%),radial-gradient(45% 35% at 100% 6%,light-dark(#e3f5ec,#1f312e) 0,transparent 70%),var(--bg);
   transition:opacity .5s ease,visibility 0s .5s;animation:splash-away .5s 6s forwards}
 #splash.gone{opacity:0;visibility:hidden}
+#splash button{background:var(--pink);color:var(--pink-ink);padding:0 22px}
+#splash p{margin:0;color:var(--ink)}
 #splash .mark{position:relative;display:grid;place-items:center}
 /* Two capybaras, leaning in, bobbing in turn, with a little heart between them. */
 #splash .pair{position:relative;display:flex;align-items:flex-end}

@@ -33,6 +33,18 @@ const clearOf = (list, x, y, room) => list.every((f) => Math.hypot(x - f.x, y - 
 // along its length (each [how far forward, how wide], scaled by its size).
 const BODY = [[10, 22], [-30, 30], [-66, 24]];
 
+// Current bends round lily pads and the swimmers. Spread the leaves out a
+// little as they reach a bank, instead of collecting at one exact point.
+const driftAround = (leaf, x, y, room, dt) => {
+  const dx = leaf.x - x, dy = leaf.y - y;
+  if (Math.abs(dx) >= room || Math.abs(dy) >= room) return;
+  const d = Math.hypot(dx, dy);
+  if (d >= room) return;
+  const push = Math.min(44, (room - d) * 1.8) * dt;
+  leaf.x += d ? dx * push / d : push;
+  leaf.y += d ? dy * push / d : 0;
+};
+
 let spoutTimer = 0, potPuffAt = 0, potHeartAt = 0;
 const update = (t, dt) => {
   const pads = floaters(t);
@@ -43,12 +55,16 @@ const update = (t, dt) => {
   }
   // They settle together while busy in a corner, and cuddle whenever the spring has been quiet for a
   // while, or there's a storm.
-  if (idleSpring.cuddle(t) && !capys.some((c) => c.goal)) {
-    if (!pair) pair = makePair();
+  if (idleSpring.cuddle(t) && !capys.some((c) => c.goal || springPlay.grabbed(c))) {
+    if (!pair) {
+      pair = makePair(t);
+      idleSpring.approach(t);
+    }
   } else {
     pair = null;
   }
   for (const c of capys) {
+    if (springPlay.grabbed(c)) continue;
     const spot = pair && pairSpot(c);
     if (!c.wander || (!c.goal && !spot && t > c.nextWander)) {
       // Somewhere to swim to that isn't on top of a lily pad.
@@ -62,7 +78,7 @@ const update = (t, dt) => {
     const dx = target.x - c.x, dy = target.y - c.y;
     const dist = Math.hypot(dx, dy) || 1;
     // Holding paws, they hurry to each other.
-    const speed = c.goal ? 34 : activity ? 46 : spot ? (pawsNow(t) ? 48 : 16) : 12;
+    const speed = c.goal ? 34 : activity ? 46 : spot ? (pawsNow(t) || springPlay.cuddling(t) ? 48 : 16) : 12;
     let wx = (dx / dist) * speed * Math.min(1, dist / 70), wy = (dy / dist) * speed * Math.min(1, dist / 70);
     for (const o of capys) {
       if (o === c) continue;
@@ -189,6 +205,7 @@ const update = (t, dt) => {
   for (const px of pixels) { px.age += dt; px.x += px.vx * dt; px.y += px.vy * dt; px.vx *= 1 - dt * 2.5; px.vy *= 1 - dt * 2.5; }
   pixels = pixels.filter((px) => px.age < 0.9);
   for (const m of mandarins) {
+    if (springPlay.grabbed(m)) continue;
     if (m.flying) {
       m.fly += dt / 0.6;
       if (m.fly >= 1 && m.alpha > 0) {
@@ -225,7 +242,15 @@ const update = (t, dt) => {
   if (mandarins.some((m) => m.alpha <= 0)) { mandarins = mandarins.filter((m) => m.alpha > 0); }
   for (const b of blossoms) {
     const cur = current(b.x, b.y);
-    b.x = clamp(b.x + (cur.x * 1.3 + sky.wind * 5) * dt, 100, VW - 100); b.y = clamp(b.y + cur.y * dt * 1.3, 100, 500); b.rot += b.vr * dt;
+    b.x += (cur.x * 1.3 + sky.wind * 5) * dt; b.y += cur.y * dt * 1.3; b.rot += b.vr * dt;
+    for (const p of pads) driftAround(b, p.x, p.y, p.r + b.size + 15, dt);
+    for (const c of capys) {
+      const ax = Math.cos(c.a), ay = Math.sin(c.a);
+      const along = clamp((b.x - c.x) * ax + (b.y - c.y) * ay, -66 * c.k, 10 * c.k);
+      driftAround(b, c.x + ax * along, c.y + ay * along, 33 * c.k + b.size, dt);
+    }
+    for (const other of blossoms) if (other !== b) driftAround(b, other.x, other.y, b.size + other.size + 14, dt);
+    b.x = clamp(b.x, 100, VW - 100); b.y = clamp(b.y, 100, 500);
     if (b.leaving) b.alpha -= dt * 0.5;
   }
   if (blossoms.some((b) => b.alpha <= 0)) blossoms = blossoms.filter((b) => b.alpha > 0);
@@ -250,7 +275,7 @@ const update = (t, dt) => {
     f.age += dt;
     f.x += (f.vx + Math.sin(f.age * 1.8 + f.rot) * 12) * dt; f.y += f.vy * dt; f.rot += f.vr * dt;
     const w = toWorld(f);
-    if (f.age >= f.life && f.kind !== 'snow' && w.x > 100 && w.x < VW - 100 && w.y > 100 && w.y < 500) {
+    if (f.age >= f.life && f.kind !== 'snow' && w.x > 100 && w.x < VW - 100 && w.y > 100 && w.y < 500 && clearOf(pads, w.x, w.y, f.size + 10)) {
       // Landed on the water: it floats now, with a little ring.
       addRipple(w.x, w.y, 0.25, t);
       const b = newFloater(w.x, w.y, 0);
@@ -268,7 +293,7 @@ const update = (t, dt) => {
   flights = flights.filter((f) => f.y > -60);
   updateLucky(t, dt);
   updateNight(t, dt);
-  updateBoats(t, dt);
+  updateBoats(t, dt, pads);
   updateWeather(t, dt);
   updateParty(t, dt);
   updateNewYear(t, dt);
@@ -343,6 +368,11 @@ const pot = (t) => {
 
 // What's in the basket, its handle, and any mandarins on their way in, arcing up toward us and down.
 const basket = (t) => {
+  ctx.save();
+  ctx.translate(BASKET.x, BASKET.y);
+  rockTaps.wobble(BASKET, t);
+  ctx.translate(-BASKET.x, -BASKET.y);
+  basketBase(ctx);
   const fade = Math.min(1, (basketUntil - t) / 0.6);
   for (let i = 0; i < basketHeld; i++) {
     const a = i * 2.4, r = i ? 9 : 0;
@@ -364,6 +394,7 @@ const basket = (t) => {
   ctx.fillStyle = '#f7a8c4';
   for (const s of [-1, 1]) { ellipse(ctx, BASKET.x - 30 + s * 6, BASKET.y - 4, 6.5, 4.5, s * 0.5); ctx.fill(); }
   ctx.fillStyle = '#f28cb1'; ellipse(ctx, BASKET.x - 30, BASKET.y - 4, 3, 3); ctx.fill();
+  ctx.restore();
   for (const m of mandarins) {
     if (!m.flying || m.fly <= 0 || m.alpha <= 0) continue;
     const p = Math.min(1, m.fly), e = p * p * (3 - 2 * p), up = Math.sin(p * Math.PI);
@@ -470,6 +501,7 @@ const draw = (t) => {
   for (const m of mandarins) if (m.drop >= 1 && !m.flying) softShadow(m.x + 10, m.y + 14, 20, 20, 0.7 * m.alpha);
   for (const b of blossoms) softShadow(b.x + 7, b.y + 9, b.size, b.size, 0.45 * b.alpha);
   if (glinting()) for (const g of glints) glint(g, t);
+  for (const b of blossoms) blossom(b);
   for (const c of capys) capyUnderwater(c, t);
   drawTray(t);
   drawLetter(t);
@@ -481,10 +513,11 @@ const draw = (t) => {
   drawFestival(t);
   drawYearScroll(t);
   drawLantern(t);
-  for (const b of blossoms) blossom(b);
   drawDuck(t);
-  for (const m of mandarins) if (!m.flying) mandarin(m, t);
+  for (const m of mandarins) if (!m.flying && !springPlay.grabbed(m)) mandarin(m, t);
   for (const c of capys) capyHead(c, t);
+  idleSpring.drawBloom(t);
+  springPlay.drawPlay(t);
   ctx.fillStyle = 'rgba(255,255,255,.8)';
   for (const d of drops) {
     const size = Math.max(0, 2.2 * (1 - d.age / 0.45));
@@ -503,7 +536,7 @@ const draw = (t) => {
   drawNotepad(t);
   drawWardrobe(t);
   drawSuitcase(t);
-  drawBunting(t);
+  if (party) drawBunting(t);
   idleSpring.drawVisitor(t);
   drawClouds();
   drawMist(t);
@@ -525,8 +558,11 @@ const draw = (t) => {
     }
   }
   if (light.flies > 0.02) {
+    const pads = floaters(t);
     for (const f of flies) {
-      ctx.globalAlpha = light.flies * Math.max(0, Math.sin(t * 1.3 + f.phase)) ** 2;
+      let visibility = 1;
+      for (const p of pads) visibility = Math.min(visibility, Math.max(0, (Math.hypot(f.x - p.x, f.y - p.y) - p.r) / 26));
+      ctx.globalAlpha = light.flies * visibility * Math.max(0, Math.sin(t * 1.3 + f.phase)) ** 2;
       ctx.drawImage(flySprite, f.x - 14, f.y - 14, 28, 28);
     }
   }
@@ -537,6 +573,8 @@ const draw = (t) => {
   drawNightFlies(t);
   ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;
+  if (festive && !party) drawBunting(t);
+  rockTaps.draw(t);
   // From here on, the screen's own way up.
   viewTransform(ctx, scene.width, scene.height);
   ctx.fillStyle = 'rgba(200,236,255,.95)';

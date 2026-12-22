@@ -18,13 +18,16 @@ let pair = null;
 // The corner they're spending time in: 'nap', 'cook', 'gym', 'game' or null.
 let activity = null;
 const BOUNDS = onLayout({ x0: 160, x1: 740, y0: 150, y1: 450 }, ['x0', 'x1']);
-const LETTER = onLayout({ x: 450, y: 140, r: 44 });
+const LETTER = onLayout({ x: 450, y: 155, r: 50 });
 let mandarins = [];
 // What floats on the water this season: flowers, frangipani or leaves. Whatever falls in joins them,
 // and the oldest drift away once there are too many.
 const newFloater = (x, y, i) => ({ x, y, rot: rand(0, TAU), vr: rand(-0.3, 0.3), size: rand(9, 13), color: season.colours[i % season.colours.length], alpha: 1, leaving: false });
-let blossoms = Array.from({ length: 7 }, (_, i) => newFloater(rand(140, VW - 140), rand(130, 470), i));
-const MAX_FLOATERS = 11;
+// Start in the quiet water near the banks, leaving the middle for the two swimmers.
+const freshBlossoms = () => [[116, 234], [160, 384], [284, 466], [370, 118], [548, 151], [758, 184], [739, 392]]
+  .map(([x, y], i) => newFloater(lx(x) + rand(-13, 13), y + rand(-12, 12), i));
+let blossoms = freshBlossoms();
+const MAX_FLOATERS = 9;
 // Falling through the air: petals and leaves land and float, snowflakes melt as they touch the water.
 let falling = [], nextFall = 0;
 // Sun glinting off the water: all summer, and on any sunny or hot day.

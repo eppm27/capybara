@@ -143,7 +143,7 @@ const askForWishes = () => {
 // ---- The wish lantern ----
 // A floating lantern, the kind set on the water with a wish: a little wooden raft, a paper box with a
 // candle glowing inside, and a ribbon on each side, one each, that fills in once you've made a wish.
-const LANTERN = onLayout({ x: 182, y: 214 }), LANTERN_K = 1.35;
+const LANTERN = TREE, LANTERN_K = 1.35;
 const lanternHere = () => nyWishing || nyDay;
 const lanternAt = (p) => lanternHere() && Math.hypot(p.x - LANTERN.x, p.y - (LANTERN.y - 26)) < 54;
 let lanternTapAt = -9;

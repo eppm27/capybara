@@ -8,6 +8,7 @@
 //   SPRING_PIN                           the 4-digit code each phone is asked for once
 //   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY  the pair of keys notifications are signed with
 //   KV_REST_API_URL, KV_REST_API_TOKEN   added by connecting an Upstash Redis database to the project
+//   BLOB_READ_WRITE_TOKEN               optional private Blob store for new photos
 //   TFNSW_API_KEY                        for the trains (opendata.transport.nsw.gov.au)
 //   AERODATABOX_KEY                      for flights (AeroDataBox, through RapidAPI)
 import { env, PEOPLE, otherOf, redis, reply, configured, deviceKey, pinTag, HERE_SECONDS, VERSION } from './_lib/core.js';
@@ -26,8 +27,14 @@ import * as keeps from './_features/keeps.js';
 import * as recipes from './_features/recipes.js';
 import * as christmas from './_features/christmas.js';
 import * as newyear from './_features/newyear.js';
+import * as play from './_features/play.js';
+import * as plans from './_features/plans.js';
+import * as letters from './_features/letters.js';
+import * as photos from './_features/photos.js';
+import * as garden from './_features/garden.js';
 
-const FEATURES = [devices, love, lucky, moods, outfits, notes, weather, trains, flights, dinner, recipes, flowers, keeps, christmas, newyear];
+const FEATURES = [devices, love, lucky, moods, outfits, notes, weather, trains, flights, dinner, recipes, flowers, keeps, christmas, newyear,
+  play, plans, letters, photos, garden];
 const ACTIONS = Object.assign({}, ...FEATURES.map((f) => f.actions));
 
 // Called when the app opens and every 20 seconds while it's on screen: it marks this one as here and
@@ -61,6 +68,8 @@ export default async function handler(req, res) {
     if (configured() && env.AERODATABOX_KEY) {
       for (const who of PEOPLE) { try { await flights.refreshFlight(who, req.headers.host); } catch (e) { console.error('flight', e.message); } }
     }
+    if (configured()) { try { await notes.archiveDue(); } catch (e) { console.error('boats', e.message); } }
+    if (configured()) { try { await letters.remindDue(req.headers.host); } catch (e) { console.error('letters', e.message); } }
     // Flowers left thirsty on their last evening: whoever has them is asked to water them.
     if (configured()) { try { await flowers.remindThirsty(req.headers.host); } catch (e) { console.error('thirsty', e.message); } }
     // Just after midnight on New Year's Day, both phones hear the wishes are open.

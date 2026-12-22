@@ -1,7 +1,7 @@
 // ---------- The lucky mandarin: tap it and it spins to pick one of the two ----------
 // It sits on its own lily pad near the bottom of the spring. The server makes the pick, so both
 // phones agree, and the other phone is told (and sees it spin too, if the spring is open).
-const LUCKY = onLayout({ x: 585, y: 474, hit: 46 });
+const LUCKY = onLayout({ x: 605, y: 466, hit: 52 });
 const PEOPLE = ['Jonny', 'Ellis'];
 // Its leaf is the pointer. 'wind' spins it fast while the pick is on its way; 'settle' slows it
 // down onto the one picked.

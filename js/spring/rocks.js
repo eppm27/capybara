@@ -1,4 +1,4 @@
-// ---------- The rock ring, lanterns, bamboo spout and the three corners: drawn once per size ----------
+// ---------- The rock ring, lanterns, bamboo spout and the four corners: drawn once per size ----------
 const rim = document.createElement('canvas');
 // The bamboo runs in over the rocks; its cut end is the mouth the water pours from,
 // and SPOUT is where that water lands in the spring.
@@ -12,22 +12,22 @@ const LANTERNS = [onLayout({ x: 48, y: 180 }), onLayout({ x: 560, y: 566 })];
 //   down the left, getting cosy: the wardrobe (pyjamas and all) above the nap mat;
 //   down the right, the mandarins: the basket above the cooking pot, by the lucky mandarin.
 // Top-centre, over the letter: a little sign counting the days they've been together.
-const SIGN = onLayout({ x: 450, y: 42, hit: 56 });
-// The three corners the two can spend time in. `prop` is what's drawn in the corner (and what a tap
+const SIGN = onLayout({ x: 450, y: 49, hit: 52 });
+// The four corners the two can spend time in. `prop` is what's drawn in the corner (and what a tap
 // on the spring hits); `at` is where they settle in the water beside it.
 const CORNERS = {
-  nap: { prop: onLayout({ x: 92, y: 538 }), at: onLayout({ x: 250, y: 418 }), hit: 78 },
+  nap: { prop: onLayout({ x: 98, y: 536 }), at: onLayout({ x: 250, y: 418 }), hit: 78 },
   // Far enough up from the lucky mandarin's lily pad that the seat nearer it is clear of the pad;
   // closer, whoever sat there kept being nudged off it and never settled to eat.
-  cook: { prop: onLayout({ x: 808, y: 540 }), at: onLayout({ x: 676, y: 352 }), hit: 72 },
+  cook: { prop: onLayout({ x: 802, y: 536 }), at: onLayout({ x: 676, y: 352 }), hit: 72 },
   gym: { prop: onLayout({ x: 800, y: 66 }), at: onLayout({ x: 684, y: 192 }), hit: 78 },
-  game: { prop: onLayout({ x: 340, y: 552 }), at: onLayout({ x: 386, y: 408 }), hit: 72 },
+  game: { prop: onLayout({ x: 340, y: 541 }), at: onLayout({ x: 386, y: 408 }), hit: 72 },
 };
 const POT = CORNERS.cook.prop;
 // A woven basket on the rocks halfway down the right side: tap it and every mandarin hops in.
-const BASKET = onLayout({ x: 852, y: 300, hit: 54 });
+const BASKET = onLayout({ x: 842, y: 300, hit: 60 });
 // Along the top, before the sign: a little suitcase. Tap it to say you're flying somewhere.
-const SUITCASE = onLayout({ x: 294, y: 36, hit: 44 });
+const SUITCASE = onLayout({ x: 294, y: 50, hit: 58 });
 // ---------- Seasons, the Australian way: summer is December to February ----------
 // Spring brings jacaranda purple, summer frangipani and sunshine on the water, autumn falling leaves,
 // and winter snow on the rocks with the spring steaming harder. ?season=winter (or spring, summer,
@@ -42,6 +42,54 @@ const SEASONS = {
 const seasonAsked = new URLSearchParams(location.search).get('season');
 const currentSeason = () => SEASONS[seasonAsked] ? seasonAsked : SEASON_OF_MONTH[new Date().getMonth()];
 let seasonName = currentSeason(), season = SEASONS[seasonName];
+// The embroidery on the blanket matches the little glazed handles on the pot.
+const seasonalSet = {
+  spring: { mat: '#e4d5fa', quilt: '#f4aac6', glaze: '#ce92b6', rim: '#ffdbec', handles: '#ae719b' },
+  summer: { mat: '#ffdb9b', quilt: '#82d2bf', glaze: '#5fbaad', rim: '#bcf5dc', handles: '#388e88' },
+  autumn: { mat: '#ffe2b1', quilt: '#e8906d', glaze: '#d47d5b', rim: '#ffc393', handles: '#a65b4e' },
+  winter: { mat: '#c3c7f6', quilt: '#88b6e9', glaze: '#8495d2', rim: '#d2e0ff', handles: '#606ea9' },
+};
+const stitch = (r, x, y, size) => {
+  r.save();
+  r.translate(x, y); r.scale(size, size);
+  if (seasonName === 'spring') flower(r, 0, 0, 10, '#fff6fe');
+  else if (seasonName === 'autumn') {
+    r.rotate(-.68); leaf(r, 11, '#ffe093');
+  } else {
+    const sun = seasonName === 'summer', count = sun ? 8 : 6;
+    r.lineWidth = 2.4; r.lineCap = 'round'; r.strokeStyle = '#fffce6';
+    for (let i = 0; i < count; i++) {
+      r.rotate(TAU / count); r.beginPath(); r.moveTo(0, sun ? 8 : 0); r.lineTo(0, 11);
+      if (!sun) { r.moveTo(-3, 8); r.lineTo(0, 5); r.lineTo(3, 8); }
+      r.stroke();
+    }
+    if (sun) { r.fillStyle = '#ffdb6f'; ellipse(r, 0, 0, 6, 6); r.fill(); }
+  }
+  r.restore();
+};
+// Little fans of leaves growing from a few cracks clear of the activities.
+// Root them on the rim so only their tips hang over the water.
+const rimLeaves = (r) => {
+  const shades = {
+    spring: ['#61968a', '#92c8a0', '#b9df9f'], summer: ['#579e89', '#84c699', '#b3dc90'],
+    autumn: ['#9e654f', '#e99a5d', '#f8c366'], winter: ['#608c8c', '#92b9af', '#d0e6d9'],
+  }[seasonName];
+  for (const [x, y, angle, scale] of [[23, 100, .2, .78], [26, 396, -.35, 1], [207, 582, -1.2, .94],
+    [668, 580, -1.85, .85], [875, 415, 3.38, .95], [876, 127, 2.8, 1.08]]) {
+    r.save();
+    r.translate(lx(x), y); r.rotate(angle); r.scale(scale, scale);
+    for (const [a, length, colour] of [[-1, 42, 0], [.85, 44, 0], [-.53, 56, 1], [.32, 60, 1], [-.04, 44, 2]]) {
+      r.save(); r.rotate(a);
+      r.beginPath(); r.moveTo(0, 0); r.quadraticCurveTo(length * .4, -17, length, -5);
+      r.quadraticCurveTo(length * .48, 15, 0, 0);
+      r.fillStyle = shades[colour]; r.fill();
+      r.beginPath(); r.moveTo(0, 0); r.quadraticCurveTo(length * .45, -3, length * .84, -4);
+      r.strokeStyle = 'rgba(255,251,214,.55)'; r.lineWidth = 1.6; r.stroke();
+      r.restore();
+    }
+    r.restore();
+  }
+};
 const buildRim = () => {
   const FLOWER_COLORS = season.rim;
   rim.width = scene.width;
@@ -51,6 +99,7 @@ const buildRim = () => {
   seed = 7;
   const edges = [[0, 0, VW, 0], [VW, 0, VW, VH], [VW, VH, 0, VH], [0, VH, 0, 0]];
   const stones = [];
+  const props = [SIGN, NOTEPAD, SUITCASE, WARDROBE, BASKET, ...Object.values(CORNERS).map((c) => c.prop)];
   for (const [x0, y0, x1, y1] of edges) {
     const len = Math.hypot(x1 - x0, y1 - y0), nx = -(y1 - y0) / len, ny = (x1 - x0) / len;
     for (let d = 0; d < len; d += 46 + srnd() * 26) {
@@ -91,13 +140,15 @@ const buildRim = () => {
         r.fillStyle = g; ellipse(r, x, y, rad, rad * 0.8); r.fill();
       }
     }
-    if (s.flowers) {
+    // Keep the small dots off the suitcase, paper boat, day sign and mats.
+    if (s.flowers && !props.some((p) => Math.hypot(p.x - s.x, p.y - s.y) < 82)) {
       const n = 2 + Math.floor(srnd() * 3);
       for (let i = 0; i < n; i++) {
         flower(r, s.x + (srnd() - 0.5) * s.rx, s.y + (srnd() - 0.5) * s.ry * 0.8, 4 + srnd() * 2.5, FLOWER_COLORS[Math.floor(srnd() * FLOWER_COLORS.length)]);
       }
     }
   }
+  rimLeaves(r);
   // Stone lanterns seen from above: a square roof with ridges and a knob on top.
   for (const L of LANTERNS) {
     r.drawImage(shadowSprite, L.x - 24, L.y - 20, 64, 64);
@@ -127,18 +178,19 @@ const buildRim = () => {
   r.fillStyle = '#4c7639'; ellipse(r, len + 0.6, 0, 3.4, 8); r.fill();
   r.restore();
 
-  // The nap corner, bottom left: a lavender futon with a pillow and a polka-dot blanket.
+  // The nap corner, bottom left, with a turned-over blanket and pillow.
+  const set = seasonalSet[seasonName];
   r.save();
   r.translate(CORNERS.nap.prop.x, CORNERS.nap.prop.y); r.rotate(-0.18);
   r.drawImage(shadowSprite, -58, -34, 128, 86);
-  r.fillStyle = '#d9cdfa'; rrect(r, -52, -32, 108, 66, 14); r.fill();
+  r.fillStyle = set.mat; rrect(r, -52, -32, 108, 66, 14); r.fill();
   r.strokeStyle = 'rgba(90,70,140,.16)'; r.lineWidth = 2; rrect(r, -52, -32, 108, 66, 14); r.stroke();
   r.fillStyle = '#ffffff'; rrect(r, -46, -24, 28, 50, 11); r.fill();
   r.strokeStyle = 'rgba(150,130,190,.35)'; r.lineWidth = 1.5;
   r.beginPath(); r.moveTo(-32, -18); r.lineTo(-32, 20); r.stroke();
-  r.fillStyle = '#ffc4d6'; rrect(r, -10, -32, 66, 66, 12); r.fill();
-  r.fillStyle = '#fff6f8';
-  for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) { ellipse(r, 2 + i * 20 + (j % 2) * 9, -22 + j * 15, 3, 3); r.fill(); }
+  r.fillStyle = set.quilt; rrect(r, -10, -32, 66, 66, 12); r.fill();
+  for (const [x,y] of [[10,-16],[40,-16],[10,18],[40,18]]) stitch(r, x, y, .68);
+  stitch(r, 25, 1, 1.12);
   r.fillStyle = 'rgba(255,255,255,.35)'; rrect(r, -10, -32, 10, 66, 6); r.fill();
   r.restore();
 
@@ -149,9 +201,13 @@ const buildRim = () => {
     r.fillStyle = i % 2 ? '#bdb2bd' : '#cdc3cb';
     ellipse(r, POT.x + Math.cos(a) * 44, POT.y + Math.sin(a) * 38, 11, 9, a); r.fill();
   }
-  r.fillStyle = '#e39d86'; ellipse(r, POT.x, POT.y, 36, 32); r.fill();
-  r.fillStyle = '#f3b9a3'; ellipse(r, POT.x, POT.y, 31, 27); r.fill();
-  r.fillStyle = '#c97c66'; ellipse(r, POT.x - 38, POT.y, 6, 9); r.fill(); ellipse(r, POT.x + 38, POT.y, 6, 9); r.fill();
+  r.fillStyle = set.glaze; ellipse(r, POT.x, POT.y, 37, 33); r.fill();
+  r.fillStyle = set.rim; ellipse(r, POT.x, POT.y, 31, 27); r.fill();
+  for (const side of [-1, 1]) {
+    const x = POT.x + side * 39;
+    r.fillStyle = set.handles; ellipse(r, x, POT.y, 9, 11); r.fill();
+    stitch(r, x, POT.y, .6);
+  }
   // What's cooking in it changes, so that's drawn with everything else that moves (see `pot`).
 
   // The gym corner, top right: a mint mat with two little dumbbells and a kettlebell.
@@ -188,8 +244,10 @@ const buildRim = () => {
   r.save(); r.translate(-21, 2); r.rotate(-0.28); gamepad(r, '#d6c8ff'); r.restore();
   r.save(); r.translate(21, -1); r.rotate(0.22); gamepad(r, '#ffc2d5'); r.restore();
   r.restore();
+};
 
-  // The mandarin basket: cream wicker lined with pink gingham. Its handle is drawn over whatever is in it.
+// Cream wicker lined with pink gingham. The basket moves with its handle.
+const basketBase = (r) => {
   r.drawImage(shadowSprite, BASKET.x - 42, BASKET.y - 30, 100, 82);
   r.fillStyle = '#f6e2c6'; ellipse(r, BASKET.x, BASKET.y, 37, 31); r.fill();
   r.strokeStyle = 'rgba(190,140,100,.28)'; r.lineWidth = 2.4; r.setLineDash([5, 4]);

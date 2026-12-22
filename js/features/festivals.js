@@ -124,7 +124,7 @@ const drawLunarTree = (t) => {
   ctx.restore();
 };
 // Red packets drifting slowly round the spring.
-const DRIFTING = [{ x: 360, y: 420, p: 0 }, { x: 640, y: 210, p: 2.1 }, { x: 560, y: 470, p: 4.2 }].map((f) => onLayout(f));
+const DRIFTING = [{ x: 260, y: 419, p: 0 }, { x: 710, y: 224, p: 2.1 }, { x: 446, y: 479, p: 4.2 }].map((f) => onLayout(f));
 const drawDrifting = (t) => {
   for (const f of DRIFTING) {
     const x = f.x + Math.sin(t * 0.13 + f.p) * 26, y = f.y + Math.cos(t * 0.11 + f.p) * 14;
@@ -310,7 +310,7 @@ const festFlame = (s, t, i = 0) => {
 // Things that drift slowly round the spring, each in its own small loop: a list of { x, y, p }.
 const driftAt = (f, t, k = 1) => ({ x: f.x + Math.sin(t * 0.12 * k + f.p) * 24, y: f.y + Math.cos(t * 0.1 * k + f.p) * 13 });
 const driftSpots = (list) => list.map(([x, y], i) => onLayout({ x, y, p: i * 1.37 }));
-const FLOAT_SPOTS = driftSpots([[340, 410], [620, 205], [530, 485], [705, 385], [420, 255], [270, 330]]);
+const FLOAT_SPOTS = driftSpots([[340, 410], [620, 205], [492, 472], [705, 385], [420, 255], [270, 330]]);
 
 // ---- Lantern Festival: the fifteenth day of the lunar year ----
 let skyLanterns = [], nextSkyLantern = 0;
@@ -383,7 +383,7 @@ const drawCardSwap = (t) => {
     ctx.restore();
   });
 };
-const VALENTINE_HEARTS = driftSpots([[330, 420], [610, 215], [540, 480], [700, 370], [430, 250]]);
+const VALENTINE_HEARTS = driftSpots([[330, 420], [610, 215], [492, 472], [700, 370], [430, 250]]);
 const drawFloatingHearts = (t) => {
   VALENTINE_HEARTS.forEach((f, i) => {
     const { x, y } = driftAt(f, t);
@@ -455,7 +455,7 @@ const drawBrightPetals = (t) => {
 // A basket of eggs on the island, and six more tucked among the rocks. Tap one to find it; find them
 // all and there's a little cheer. What's been found is kept on this phone for the day.
 const EGG_COLOURS = [['#ffb3c9', '#fff'], ['#b8e3ff', '#ffe28a'], ['#c9b2f5', '#fff'], ['#bde8b0', '#ffb3c9'], ['#ffe28a', '#9fd8cb'], ['#ffc6a8', '#c9b2f5']];
-const EGG_SPOTS = [[372, 26], [706, 28], [872, 176], [870, 426], [456, 576], [32, 418]].map(([x, y]) => onLayout({ x, y }));
+const EGG_SPOTS = [[370, 38], [714, 38], [858, 201], [863, 455], [456, 558], [37, 452]].map(([x, y]) => onLayout({ x, y }));
 const eggKey = () => { const n = homeNow(); return `eggs.${n.getFullYear()}`; };
 let eggsFound = (() => { try { const v = JSON.parse(saved.get(eggKey()) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } })();
 let eggFoundAt = -9, eggsAllAt = -9;
@@ -484,11 +484,12 @@ const drawHiddenEggs = (t) => {
   EGG_SPOTS.forEach((e, i) => {
     if (eggsFound.includes(i)) return;
     const peek = reduce ? 0 : Math.max(0, Math.sin(t * 0.8 + i * 1.9)) ** 12 * 2;
-    easterEgg(e.x, e.y - peek, 1.6, EGG_COLOURS[i], (i % 2 ? 0.3 : -0.3));
+    easterEgg(e.x, e.y - peek, 1.92, EGG_COLOURS[i], (i % 2 ? 0.3 : -0.3));
   });
 };
 const touchEgg = (p, t) => {
-  const i = EGG_SPOTS.findIndex((e, j) => !eggsFound.includes(j) && Math.hypot(p.x - e.x, p.y - e.y) < 34);
+  // Let a finger cover a little more than the tiny egg itself.
+  const i = EGG_SPOTS.findIndex((e, j) => !eggsFound.includes(j) && Math.hypot(p.x - e.x, p.y - e.y) < 46);
   if (i < 0) return false;
   eggsFound = [...eggsFound, i];
   saved.set(eggKey(), JSON.stringify(eggsFound));
@@ -661,7 +662,7 @@ const drawQixiStars = (t) => {
   });
   ctx.globalAlpha = 1;
 };
-const QIXI_STARS = driftSpots([[300, 380], [640, 190], [560, 470], [720, 330], [420, 230], [250, 300], [500, 360]]);
+const QIXI_STARS = driftSpots([[300, 380], [640, 190], [492, 472], [720, 330], [420, 230], [250, 300], [500, 360]]);
 const drawWaterStars = (t) => {
   QIXI_STARS.forEach((f, i) => {
     const { x, y } = driftAt(f, t, 0.6), tw = reduce ? 1 : 0.6 + Math.sin(t * 2 + i * 1.3) * 0.4;
@@ -784,7 +785,7 @@ const drawHalloweenGlow = (t) => {
   ctx.drawImage(glowSprite, ISLAND.x - 50, ISLAND.y - 70, 100, 100);
   ctx.globalAlpha = 1;
 };
-const TINY_PUMPKINS = driftSpots([[350, 420], [640, 200], [560, 480]]);
+const TINY_PUMPKINS = driftSpots([[350, 420], [640, 200], [492, 472]]);
 const drawTinyPumpkins = (t) => {
   for (const f of TINY_PUMPKINS) {
     const { x, y } = driftAt(f, t);
@@ -831,7 +832,7 @@ const tapDiwali = (t) => {
   if (navigator.vibrate) navigator.vibrate(12);
   if (reduce) draw(t);
 };
-const FLOATING_DIYAS = driftSpots([[330, 415], [615, 205], [535, 480], [705, 380], [425, 255], [260, 330]]);
+const FLOATING_DIYAS = driftSpots([[330, 415], [615, 205], [492, 472], [705, 380], [425, 255], [260, 330]]);
 const drawFloatingDiyas = (t) => {
   FLOATING_DIYAS.forEach((f, i) => { const { x, y } = driftAt(f, t, 0.8); ctx.save(); ctx.translate(x, y); waterline(0, 12, 6, t, f.p); ctx.restore(); diya(x, y, 1.1, t, i + 6); });
 };
@@ -1011,7 +1012,7 @@ const touchTangyuan = (p, t) => {
   if (reduce) draw(t);
   return true;
 };
-const TANGYUAN_SPOTS = driftSpots([[340, 420], [560, 200], [520, 470], [420, 260], [260, 330]]);
+const TANGYUAN_SPOTS = driftSpots([[340, 420], [560, 200], [492, 472], [420, 260], [260, 330]]);
 const drawFloatingTangyuan = (t) => {
   TANGYUAN_SPOTS.forEach((f, i) => {
     const { x, y } = driftAt(f, t, 0.7), bob = reduce ? 0 : Math.sin(t * 1.8 + f.p) * 1.2;
@@ -1090,7 +1091,7 @@ const drawMilestoneTop = (t) => {
   const k = t - starJarAt;
   if (k >= 0 && k <= 3.2) festTag(`${milestoneNow.toLocaleString('en-AU')} days together`, ISLAND.x, ISLAND.y - 112 - k * 4, Math.min(1, k / 0.2) * Math.min(1, (3.2 - k) / 0.5), '#fff8e1', '#ffd36e', '#8a5a12');
 };
-const PAPER_STARS = driftSpots([[330, 420], [620, 210], [540, 480], [700, 370], [430, 250], [260, 330]]);
+const PAPER_STARS = driftSpots([[330, 420], [620, 210], [492, 472], [700, 370], [430, 250], [260, 330]]);
 const drawFloatingStars = (t) => {
   PAPER_STARS.forEach((f, i) => {
     const { x, y } = driftAt(f, t, 0.8);
@@ -1156,7 +1157,7 @@ const drawMatchPhone = (t) => {
   ctx.restore();
 };
 const HELLOS = ['hi :)', 'hey', '♡', 'hehe', 'hi!'];
-const HELLO_SPOTS = driftSpots([[330, 420], [620, 210], [540, 480], [700, 370], [430, 250]]);
+const HELLO_SPOTS = driftSpots([[330, 420], [620, 210], [492, 472], [700, 370], [430, 250]]);
 const drawHellos = (t) => {
   // Sized to the screen, like the notes, so they can be read on a phone.
   const fs = Math.min(24, 9.5 * pondPerPx), h = fs * 1.7, k = h / 19;
@@ -1294,7 +1295,8 @@ const checkFestivals = (t) => {
   }
 };
 checkFestivals(0);
-const festivalAt = (p) => Boolean(islandFestival) && Math.hypot(p.x - ISLAND.x, p.y - (ISLAND.y - 30)) < 56;
+const festivalAt = (p) => Boolean(islandFestival) &&
+  Math.hypot(p.x - ISLAND.x, p.y - clamp(p.y, ISLAND.y - (islandFestival.tall ? 88 : 30), ISLAND.y - 15)) < 48;
 const tapFestival = (t) => islandFestival && islandFestival.tap(t);
 // Any other tap a festival wants (an Easter egg, the dragon boat). True if one took it.
 const festivalTouch = (p, t) => festivalsOn.some((f) => f.touch && f.touch(p, t));

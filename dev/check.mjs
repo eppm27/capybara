@@ -88,6 +88,20 @@ await check('flowers are kept', async () => {
   assert.equal(keeps[0]?.kind, 'flowers');
   assert.equal(keeps[0]?.stems.length, 2);
 });
+await check('the new flowers can be given, pressed and found in secret bouquets', async () => {
+  const mixes = [
+    ['Just us', ['jasmine', 'jasmine', 'orchid', 'poppy', 'anemone']],
+    ['By the spring', ['lotus', 'hydrangea', 'hellebore', 'paperwhite']],
+    ['Moonlit walk', ['moonflower', 'jasmine', 'flannel', 'bluebell', 'daffodil']],
+  ];
+  for (const [secret, kinds] of mixes) {
+    const sent = await call({ action: 'bouquet', token: J, stems: kinds.map((k) => ({ k })), paper: 'blush', ribbon: 'pink' });
+    assert.equal(sent.secret, secret);
+    const inbox = await call({ action: 'inbox', token: E });
+    assert.ok(inbox.secrets.includes(secret));
+    for (const k of kinds) assert.ok(inbox.pressed.includes(k));
+  }
+});
 await check('a dinner made is kept', async () => {
   await call({ action: 'gacha', token: E, recipe: 'udon' });
   await call({ action: 'gacha', token: E, recipe: 'udon', made: true });
@@ -380,6 +394,165 @@ await check('one backup covers multiple pages without opening unread boats or se
   assert.deepEqual(book.keeps.slice(0, entries.length), entries.reverse());
   assert.ok(!JSON.stringify(book).includes('Not opened'));
   assert.ok(!JSON.stringify(book).includes('Still sealed'));
+});
+
+console.log('Together');
+await check('a cuddle and a snack travel only to the other phone', async () => {
+  const before = await call({ action: 'inbox', token: E });
+  await call({ action: 'play', token: J, kind: 'cuddle' });
+  assert.equal((await call({ action: 'inbox', token: E, ver: before.ver })).plays[0].kind, 'cuddle');
+  assert.deepEqual((await call({ action: 'inbox', token: J })).plays, []);
+  await call({ action: 'play', token: E, kind: 'feed' });
+  await call({ action: 'play', token: E, kind: 'cuddle' });
+  assert.deepEqual((await call({ action: 'inbox', token: J })).plays.map((p) => p.kind).sort(), ['cuddle', 'feed']);
+  assert.equal((await call({ action: 'play', token: E, kind: 'other' })).status, 400);
+});
+await check('both phones can edit an upcoming plan, then remove it', async () => {
+  const plan = { action: 'plan', title: 'Picnic', place: 'Bay', at: Date.now() + 864e5 };
+  const { plans } = await call({ ...plan, token: E });
+  assert.equal(plans[0].place, plan.place);
+  const id = plans[0].id;
+  assert.equal((await call({ ...plan, token: J, id, at: Date.now() - 5000 })).status, 400);
+  await call({ ...plan, token: J, id, place: 'Park' });
+  assert.equal((await call({ action: 'inbox', token: E })).plans[0].place, 'Park');
+  assert.deepEqual((await call({ action: 'plan', token: E, id, remove: true })).plans, []);
+});
+await check('future letters stay out of the inbox body and the backup', async () => {
+  const letter = { action: 'letter', token: E, title: 'Open later', text: 'Our surprise' };
+  assert.equal((await call({ ...letter, date: '2099-02-29' })).status, 400);
+  const { letters } = await call({ ...letter, date: '2099-12-25' });
+  const open = { action: 'openLetter', id: letters[0].id };
+  assert.equal((await call({ ...open, token: J })).error, 'sealed');
+  assert.equal((await call({ ...open, token: E })).text, letter.text);
+  const inbox = await call({ action: 'inbox', token: J });
+  assert.equal(inbox.letters[0].opened, undefined);
+  assert.ok(!JSON.stringify(inbox).includes(letter.text));
+  assert.ok(!JSON.stringify(await call({ action: 'keepsBackup', token: J })).includes(letter.text));
+});
+await check('opening a letter twice plants it only once, alongside older memories', async () => {
+  const garden = await call({ action: 'garden', token: E });
+  assert.ok(garden.totals.note >= 74);
+  const { letters } = await call({ action: 'letter', token: J, title: 'A quiet day', text: 'Here with you' });
+  const open = { action: 'openLetter', token: E, id: letters[0].id };
+  const preview = await call(open);
+  assert.equal(preview.text, 'Here with you');
+  assert.equal(preview.item.opened, undefined);
+  assert.ok(!JSON.stringify(await call({ action: 'keepsBackup', token: J })).includes(preview.text));
+  const first = await call({ ...open, confirm: true });
+  assert.ok(first.item.opened);
+  assert.equal((await call(open)).item.opened, first.item.opened);
+  assert.equal((await call({ action: 'keeps', token: J })).keeps.filter((k) => k.kind === 'letter').length, 1);
+  assert.deepEqual((await call({ action: 'garden', token: J })).totals, { ...garden.totals, letter: 1 });
+});
+await check('an album print travels on a boat, resurfaces and is removable by its author', async () => {
+  const thumb = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2Q==';
+  const image = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2Q==';
+  const add = { action: 'addPhoto', token: E, image, thumb, date: '2026-01-12', caption: 'Sunshine' };
+  assert.equal((await call({ ...add, image: 'not a picture' })).status, 400);
+  const { photo } = await call(add);
+  assert.equal(memoryOf([photo], Date.parse('2027-01-12T00:00Z')).keep.id, photo.id);
+  const inbox = await call({ action: 'inbox', token: J });
+  assert.deepEqual(inbox.album, { count: 1, rev: 1 });
+  assert.ok(!JSON.stringify(inbox).includes('data:image'));
+  assert.deepEqual((await call({ action: 'album', token: J })).photos, [{ ...photo, thumb }]);
+  assert.equal((await call({ action: 'photo', token: J, id: photo.id })).image, image);
+  const send = { action: 'note', token: E, text: 'From our trip', id: 'same-boat-twice', photo: photo.id };
+  await call(send);
+  await call(send);
+  const { notes } = await call({ action: 'inbox', token: J });
+  assert.deepEqual(notes.filter((n) => n.id === send.id).map((n) => n.photo), [photo.id]);
+  await call({ action: 'read', token: J, id: send.id });
+  await call(send);
+  assert.ok(!(await call({ action: 'inbox', token: J })).notes.some((n) => n.id === send.id));
+  const { book } = await call({ action: 'keepsBackup', token: J });
+  assert.deepEqual(book.photos, [photo]);
+  assert.equal(book.keeps[0].photo, photo.id);
+  assert.deepEqual((await call({ action: 'keeps', token: J })).photos, [photo]);
+  assert.equal((await call({ action: 'keeps', token: J, from: 60 })).photos, undefined);
+  const remove = { action: 'removePhoto', id: photo.id };
+  assert.equal((await call({ ...remove, token: J })).status, 404);
+  assert.equal((await call({ ...remove, token: E })).status, 200);
+  assert.equal((await call({ action: 'photo', token: J, id: photo.id })).status, 404);
+  assert.equal((await call({ action: 'garden', token: E })).totals.photo, 1);
+});
+
+await check('concurrent retries of each new send only land once', async () => {
+  const image = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2Q==';
+  for (const body of [
+    { action: 'addPhoto', image, thumb: image, caption: 'Only once', date: '2026-12-17' },
+    { action: 'letter', title: 'Only once', text: 'Not yet opened' },
+    { action: 'plan', title: 'Only once', at: Date.now() + 3600e3 },
+  ]) {
+    const send = () => call({ ...body, token: E, requestId: 'one-attempt' });
+    const results = await Promise.all([send(), send(), send()]);
+    for (const r of results) assert.equal(r.status, 200);
+  }
+  const inbox = await call({ action: 'inbox', token: J });
+  assert.equal(inbox.letters.filter((l) => l.title === 'Only once').length, 1);
+  assert.equal(inbox.plans.filter((p) => p.title === 'Only once').length, 1);
+  assert.equal(inbox.album.count, 1);
+});
+await check('the last waiting boat has no expiry and is archived just once', async () => {
+  const id = 'long-sleep';
+  await call({ action: 'note', token: E, id, text: 'After a quiet month' });
+  const [ttl, raw] = await store(['TTL', 'notes:Jonny'], ['HGET', 'notes:Jonny', id]);
+  assert.equal(ttl, -1);
+  await store(['HSET', 'notes:Jonny', id, JSON.stringify({ ...JSON.parse(raw), at: Date.now() - 31 * 864e5 })]);
+  await Promise.all([J, J].map((token) => call({ action: 'inbox', token })));
+  assert.equal((await call({ action: 'keeps', token: J })).keeps.filter((k) => k.id === id && k.unread).length, 1);
+});
+await check('a sealed photo only joins the album and garden when its recipient opens it', async () => {
+  const image = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2Q==';
+  const privatePhoto = { image, thumb: image, date: '2026-12-17', caption: 'Surprise inside' };
+  const send = { action: 'note', token: J, id: 'sealed-boat-1', text: 'Unwrap me', privatePhoto };
+  const before = await call({ action: 'garden', token: J });
+  await call(send);
+  await call(send);
+  const inbox = await call({ action: 'inbox', token: E });
+  const boat = inbox.notes.find((n) => n.id === send.id);
+  assert.ok(boat.wrapped);
+  assert.ok(!JSON.stringify(inbox).includes(privatePhoto.caption));
+  for (const token of [J, E]) {
+    const { book } = await call({ action: 'keepsBackup', token });
+    assert.ok(!book.photos.some((p) => p.id === boat.photo));
+    assert.equal((await call({ action: 'photo', id: boat.photo, token })).status, 404);
+  }
+  assert.equal((await call({ action: 'photo', id: boat.photo, token: J, reveal: true })).status, 404);
+  assert.equal((await call({ action: 'garden', token: E })).totals.photo, before.totals.photo);
+  assert.equal((await call({ action: 'photo', id: boat.photo, token: E, reveal: true })).image, image);
+  await call({ action: 'read', token: E, id: send.id });
+  assert.equal((await call({ action: 'album', token: J })).photos.filter((p) => p.id === boat.photo).length, 1);
+  const garden = await call({ action: 'garden', token: J });
+  assert.equal(garden.totals.photo, before.totals.photo + 1);
+  assert.equal(garden.memories.at(-1).id, boat.id);
+  assert.equal(garden.bed, garden.beds - 1);
+  const first = await call({ action: 'garden', token: E, bed: 0 });
+  assert.ok(first.beds > 1 && first.memories.length === 28);
+});
+await check('shared favourites stay attached to the right memory as the book grows', async () => {
+  const { refs, keeps, photos } = await call({ action: 'keeps', token: E });
+  const keys = [refs[0], photos[0].id];
+  for (const key of keys) assert.equal((await call({ action: 'favourite', token: E, key, on: true })).status, 200);
+  await store(['LPUSH', 'keeps:all', JSON.stringify({ kind: 'dish', at: Date.now(), name: 'Dinner' })]);
+  const starred = await call({ action: 'keeps', token: J, starred: true });
+  assert.deepEqual(starred.keeps, [keeps[0]]);
+  assert.deepEqual((await call({ action: 'album', token: J, starred: true })).ids, [photos[0].id]);
+  assert.deepEqual((await call({ action: 'keepsBackup', token: J })).book.favourites.sort(), keys.sort());
+  for (const key of keys) await call({ action: 'favourite', token: J, key, on: false });
+  assert.deepEqual((await call({ action: 'keeps', token: E, starred: true })).keeps, []);
+});
+await check('backups reach older letters and keep their place across new arrivals', async () => {
+  const rows = Array.from({ length: 405 }, (_, i) => JSON.stringify({ kind: 'dish', name: 'Dinner ' + i, at: Date.now() }));
+  await store(['LPUSH', 'keeps:all', ...rows]);
+  const { book, cursor } = await call({ action: 'keepsBackup', token: E });
+  assert.ok(cursor > 0);
+  await store(['LPUSH', 'keeps:all', rows[0]]);
+  const rest = await call({ action: 'keepsBackup', token: E, cursor });
+  assert.equal(rest.cursor, 0);
+  const all = [...book.keeps, ...rest.keeps];
+  assert.equal(all.filter((k) => k.kind === 'letter' && k.text === 'Here with you').length, 1);
+  assert.equal(all.filter((k) => k.name === 'Dinner 0').length, 1);
+  assert.ok(!JSON.stringify(all).includes('Not yet opened'));
 });
 
 console.log(failed ? `\n${failed} broke, ${passed} fine` : `\nAll ${passed} fine`);

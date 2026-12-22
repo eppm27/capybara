@@ -19,6 +19,8 @@ const followClock = (t) => {
   if (seasonName !== currentSeason()) {
     seasonName = currentSeason();
     season = SEASONS[seasonName];
+    blossoms = freshBlossoms();
+    falling.length = 0;
     buildRim();
   }
   nextLightCheck = t + 1;
@@ -57,6 +59,7 @@ const park = () => {
   if (frameId !== null) cancelAnimationFrame(frameId);
   frameId = null;
   hold = null;
+  springPlay.reset();
   picker = null;
   clearTimeout(restoreTimer);
   clearTimeout(cardTimer);

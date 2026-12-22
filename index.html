@@ -69,6 +69,7 @@
     <section class="group">
       <h2><button type="button" aria-controls="today" aria-expanded="true">Today</button></h2>
       <div class="stack" id="today">
+        <div id="plans-card" hidden></div>
         <div class="flowers" id="flowers" hidden></div>
         <div class="dinners" id="dinner" hidden></div>
       </div>
@@ -77,6 +78,8 @@
       <h2><button type="button" aria-controls="ours" aria-expanded="true">Ours</button></h2>
       <div class="stack" id="ours">
         <div class="keepsakes" id="keeps-card" hidden></div>
+        <div id="letters-card" hidden></div>
+        <div id="garden-card" hidden></div>
       </div>
     </section>
     <p class="no-cards" hidden>Choose cards for this phone</p>
@@ -94,11 +97,81 @@
     <label>Flights<input type="checkbox" value="flights"></label>
     <label>Weather<input type="checkbox" value="skies"></label>
     <label>Trains and buses<input type="checkbox" value="trips"></label>
+    <label>Our plans<input type="checkbox" value="plans-card"></label>
     <label>Flowers<input type="checkbox" value="flowers"></label>
     <label>Dinner<input type="checkbox" value="dinner"></label>
     <label>Keepsakes<input type="checkbox" value="keeps-card"></label>
+    <label>Open when…<input type="checkbox" value="letters-card"></label>
+    <label>Our garden<input type="checkbox" value="garden-card"></label>
   </fieldset>
+  <p>Drag your capybara over for a cuddle, or bring a mandarin to a nose.</p>
   <form method="dialog"><button class="go">Done</button></form>
+</dialog>
+
+<dialog id="plans" class="box journal" aria-labelledby="plans-title" tabindex="-1">
+  <h2 id="plans-title">Our plans</h2>
+  <p class="hint">Times on this phone</p>
+  <div id="plan-list" class="entries"></div>
+  <form id="plan-form" hidden>
+    <label>What are we doing?<input name="title" maxlength="80" required placeholder="A picnic for two"></label>
+    <label>When<input name="at" type="datetime-local" required></label>
+    <label>Where<input name="place" maxlength="120" placeholder="Optional"></label>
+    <div class="row"><button type="button" class="later" data-cancel>Cancel</button><button class="go">Save</button></div>
+    <button type="button" class="later" id="plan-remove">Remove plan</button>
+  </form>
+  <p role="status"></p>
+  <div class="row" data-actions><button type="button" class="later" data-close>Close</button><button type="button" class="go" data-add>Add a plan</button></div>
+</dialog>
+
+<dialog id="letters" class="box journal" aria-labelledby="letters-title" tabindex="-1">
+  <h2 id="letters-title">Open when…</h2>
+  <div class="letter-folders" role="group" aria-label="Letter folders">
+    <button type="button" data-folder="unopened" aria-pressed="true">Unopened</button>
+    <button type="button" data-folder="received" aria-pressed="false">Received</button>
+    <button type="button" data-folder="sent" aria-pressed="false">Sent</button>
+  </div>
+  <div id="letter-list" class="entries"></div>
+  <form id="letter-form" hidden>
+    <div class="prompts"><button type="button">You miss me</button><button type="button">You can’t sleep</button><button type="button">You need a hug</button></div>
+    <label>Open when…<input name="title" maxlength="70" required placeholder="You’ve had a long day"></label>
+    <label>Keep sealed until <small>Optional · Sydney time</small><input name="date" type="date"></label>
+    <div class="letter-papers" role="group" aria-label="Stationery">
+      <button type="button" data-paper="rose" aria-pressed="true">Rose</button>
+      <button type="button" data-paper="sage" aria-pressed="false">Sage</button>
+      <button type="button" data-paper="lilac" aria-pressed="false">Lilac</button>
+    </div>
+    <label>Your letter<textarea name="text" data-paper="rose" rows="5" maxlength="2000" required></textarea></label>
+    <div class="row"><button type="button" class="later" data-cancel>Later</button><button class="go">Seal and send</button></div>
+    <button type="button" id="discard-draft" class="later" hidden>Discard draft</button>
+  </form>
+  <p role="status"></p>
+  <div class="row" data-actions><button type="button" class="later" data-close>Close</button><button type="button" class="go" data-add>Write one</button></div>
+</dialog>
+<dialog id="unfold" class="box journal" aria-labelledby="unfold-title" tabindex="-1">
+  <div class="letter-seal" aria-hidden="true">♥</div>
+  <h2 id="unfold-title"></h2><p class="paper"></p>
+  <form method="dialog"><button class="go">Fold up</button></form>
+</dialog>
+
+<dialog id="garden" class="box journal" aria-labelledby="garden-title" tabindex="-1">
+  <h2 id="garden-title">Our garden</h2>
+  <div id="garden-view"></div>
+  <p role="status"></p>
+  <form method="dialog"><button class="go">Close</button></form>
+</dialog>
+
+<dialog id="print" class="box journal" aria-labelledby="print-title" tabindex="-1">
+  <h2 id="print-title">Our photo</h2>
+  <figure hidden><div id="zoom-frame"><img alt="" draggable="false"></div><figcaption></figcaption></figure>
+  <p role="status"></p>
+  <div class="print-tools" hidden>
+    <button type="button" id="print-prev" aria-label="Previous photo">‹</button>
+    <button type="button" id="print-star" aria-label="Favourite photo" aria-pressed="false">♡</button>
+    <button type="button" id="print-zoom">Zoom in</button>
+    <button type="button" id="print-next" aria-label="Next photo">›</button>
+  </div>
+  <div class="row"><button type="button" class="later" id="remove-print" hidden>Remove</button>
+    <form method="dialog"><button class="go">Close</button></form></div>
 </dialog>
 
 <dialog id="letter" aria-label="Love letter" tabindex="-1">
@@ -127,6 +200,9 @@
     <h2 id="boat-title">A paper boat</h2>
     <textarea id="boat-text" maxlength="280" rows="5" placeholder="Write a little note" aria-label="Your note" enterkeyhint="enter"></textarea>
     <p class="count" id="boat-count" aria-live="polite"></p>
+    <button type="button" class="later" id="attach-print">Add a photo from our book</button>
+    <label class="choose-print" id="private-print">Seal a new photo inside<input type="file" accept="image/*" aria-label="Seal a new photo inside"></label>
+    <p id="boat-photo-note" role="status"></p>
     <div class="row">
       <button type="button" class="later" id="boat-later">Not now</button>
       <button type="submit" class="go" id="boat-go">Send</button>
@@ -220,11 +296,26 @@
 
 <dialog id="wear" class="box" aria-labelledby="wear-title" tabindex="-1">
   <h2 id="wear-title">Wardrobe</h2>
+  <div class="wear-switch" role="group" aria-label="Wardrobe">
+    <button type="button" aria-pressed="true" aria-controls="wear-rows">Clothes</button>
+    <button type="button" aria-pressed="false" aria-controls="wear-looks">Festive looks</button>
+  </div>
   <div id="wear-rows"></div>
+  <section id="wear-looks" hidden aria-label="Festive previews">
+    <canvas id="look-pond" width="720" height="320" role="img"></canvas>
+    <div class="look-nav">
+      <button type="button" aria-label="Previous look">‹</button>
+      <strong id="look-name" aria-live="polite"></strong>
+      <button type="button" aria-label="Next look">›</button>
+    </div>
+    <p>Just a peek. You’ll both keep what you’re wearing.</p>
+    <div id="look-list"></div>
+  </section>
   <div class="row"><button type="button" class="go" id="wear-done">Done</button></div>
 </dialog>
 
 <dialog id="read" class="box" aria-labelledby="read-from" tabindex="-1">
+  <button type="button" class="later" id="read-print" hidden>See photo</button>
   <div class="paper"><p class="text" id="read-text"></p><p class="from" id="read-from"></p></div>
   <div class="row"><button type="button" class="later" id="read-done">Close</button><button type="button" class="go" id="read-back">Write back</button></div>
 </dialog>
@@ -279,11 +370,28 @@
   <h2 id="keeps-title">Keepsakes</h2>
   <div class="switch" role="tablist" aria-label="Keepsakes">
     <button type="button" role="tab" id="keeps-tab-book" data-keeps-tab="book" aria-controls="keeps-book" aria-selected="true">Memories</button>
-    <button type="button" role="tab" id="keeps-tab-pressed" data-keeps-tab="pressed" aria-controls="pressed" aria-selected="false">Pressed flowers</button>
+    <button type="button" role="tab" id="keeps-tab-photos" data-keeps-tab="photos" aria-controls="photos" aria-selected="false">Photos</button>
+    <button type="button" role="tab" id="keeps-tab-pressed" data-keeps-tab="pressed" aria-controls="pressed" aria-selected="false">Pressed</button>
   </div>
+  <section id="photos" class="journal" role="tabpanel" aria-labelledby="keeps-tab-photos" hidden>
+    <form id="photo-form">
+      <label class="choose-print"><span>Add a photo</span><input type="file" accept="image/*" required aria-label="Choose photo"></label>
+      <div id="photo-fields" hidden>
+        <img alt="Your photo">
+        <label>When was it?<input type="date" name="date" required></label>
+        <label>Caption<input name="caption" maxlength="180" placeholder="A little story about this day"></label>
+        <div class="row"><button class="later" type="reset">Cancel</button><button class="go">Add for both</button></div>
+      </div>
+    </form>
+    <p role="status"></p>
+    <button type="button" class="later" id="photo-stars" aria-pressed="false">♡ Favourites</button>
+    <div id="prints"></div>
+    <button type="button" class="later" id="photo-more" hidden>More photos</button>
+  </section>
   <section id="keeps-book" role="tabpanel" aria-labelledby="keeps-tab-book">
     <div class="chips" id="keeps-chips" role="group" aria-label="Show">
       <button type="button" data-keeps-show="all" aria-pressed="true">Everything</button>
+      <button type="button" data-keeps-show="stars" aria-pressed="false">♡ Favourites</button>
       <button type="button" data-keeps-show="note" aria-pressed="false">Boats</button>
       <button type="button" data-keeps-show="flowers" aria-pressed="false">Flowers</button>
       <button type="button" data-keeps-show="dish" aria-pressed="false">Dinners</button>
@@ -364,16 +472,15 @@
 </dialog>
 
 <script>
-// A quick second tap shouldn't zoom in on Safari, since taps here feed the capybaras. Pinching to zoom
-// still works, for a closer look. Not in the boxes, where quick taps one after another (picking flowers,
-// say) must each count: they keep from zooming with touch-action instead (css/boxes.css).
+// Safari double-tap fallback for feeding a capybara. A tap on a different rock
+// is a separate action. Leave pinches and taps in the cards and boxes alone.
 {
-  let lastTouchEnd = 0;
+  let lastTap;
   document.addEventListener('touchend', (e) => {
-    if (e.target instanceof Element && e.target.closest('dialog')) { lastTouchEnd = 0; return; }
-    const now = Date.now();
-    if (now - lastTouchEnd < 350) e.preventDefault();
-    lastTouchEnd = now;
+    if (!e.target.closest?.('#pond') || e.touches.length || e.changedTouches.length !== 1) { lastTap = null; return; }
+    const { clientX: x, clientY: y } = e.changedTouches[0];
+    if (lastTap && e.timeStamp - lastTap.at < 350 && Math.hypot(x - lastTap.x, y - lastTap.y) < 20 && e.cancelable) e.preventDefault();
+    lastTap = { x, y, at: e.timeStamp };
   }, { passive: false });
 }
 </script>
@@ -395,6 +502,7 @@
     'js/spring/outfits.js',
     'js/spring/dishes.js',
     'js/spring/idle.js',
+    'js/spring/rock-taps.js',
     'js/spring/motion.js',
     'js/spring/screen.js',
     'js/app/boxes.js',
@@ -427,23 +535,40 @@
     'js/cards/groups.js',
     'js/cards/start.js',
     'js/app/pairing.js',
+    'js/features/play.js',
+    'js/cards/plans.js',
+    'js/cards/letters.js',
+    'js/features/photos.js',
+    'js/cards/garden.js',
     'js/spring/touch.js',
     'js/spring/start.js',
   ];
-  const run = () => Promise.all(FILES.map((f) => fetch(f).then((r) => {
-    if (!r.ok) throw new Error(f);
-    return r.text();
-  }))).then((texts) => {
+  const scriptText = async (file) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    try {
+      const r = await fetch(file, { signal: controller.signal });
+      if (!r.ok) throw new Error(file);
+      return await r.text();
+    } finally { clearTimeout(timer); }
+  };
+  const run = () => Promise.all(FILES.map(scriptText)).then((texts) => {
     texts.forEach((text, i) => {
       const s = document.createElement('script');
       s.textContent = `${text}\n//# sourceURL=${new URL(FILES[i], location.href)}`;
       document.body.appendChild(s);
     });
   });
-  // With no signal and nothing saved yet, it tries again once there is.
+  // A failed first visit can happen while online too.
   run().catch(() => {
-    const again = () => { removeEventListener('online', again); location.reload(); };
-    addEventListener('online', again);
+    const splash = document.getElementById('splash');
+    splash.removeAttribute('aria-hidden');
+    const note = document.createElement('p'), retry = document.createElement('button');
+    note.textContent = 'The spring couldn’t finish loading';
+    retry.textContent = 'Try again';
+    retry.onclick = () => location.reload();
+    splash.append(note, retry);
+    addEventListener('online', retry.onclick, { once: true });
   });
 }
 </script>

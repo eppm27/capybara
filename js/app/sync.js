@@ -66,6 +66,8 @@ const checkInbox = async () => {
     if (request !== inboxRequest) return;
     if (!data.same) { inboxVer = Number.isSafeInteger(data.ver) ? data.ver : null; inboxFullAt = Date.now(); }
     const { last, spin, who, key, moods: fresh, together: both, notes, outfits: dressed, news: count } = data;
+    // Resolve the recipient before showing any shared items.
+    if (who && who !== me) { me = who; saved.set('me', me); }
     if (Number.isFinite(count)) news = count;
     if (data.weathers) { forecasts = data.weathers; renderSkies(); }
     if (data.stops) takeStops(data.stops);
@@ -74,8 +76,11 @@ const checkInbox = async () => {
     if (data.present) takePresent(data.present);
     if ('wishes' in data) takeWishes(data.wishes);
     if (data.bouquets) takeFlowers(data);
-    // The server has the last word on whose phone this is.
-    if (who && who !== me) { me = who; saved.set('me', me); }
+    for (const play of data.plays || []) springPlay.receive(play);
+    if (data.plans) ourPlans.take(data.plans);
+    if (data.letters) ourLetters.take(data.letters);
+    if (data.album) scrapbook.take(data.album);
+    if (!data.same) ourGarden.refresh();
     flushOutbox();
     if (fresh) takeMoods(fresh);
     if (notes) { takeNotes(notes, notesSeenOnce); notesSeenOnce = true; }
@@ -102,6 +107,9 @@ const openTapped = () => {
   tapped = null;
   if (!t || Date.now() - t.at > 60e3 || document.querySelector('dialog[open]')) return;
   if (t.kind === 'flowers' || t.kind === 'thirsty') openVase(me);
+  else if (t.kind === 'plan') ourPlans.open();
+  else if (t.kind === 'letter' || t.kind === 'letterReady') ourLetters.open();
+  else if (t.kind === 'photo') openKeeps('photos');
   else if (t.kind === 'wish' || (t.kind === 'newyear' && wishes && (wishes.mine || wishes.theirs))) openWish();
   else if (t.kind === 'gacha' || t.kind === 'recipe') openGacha();
   else if (t.kind === 'flight' || t.kind === 'onway') {
@@ -134,6 +142,7 @@ setInterval(async () => {
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('message', (e) => {
     if (e.data && e.data.tapped) { tapOpens(String(e.data.tapped)); return; }
+    if (['plan', 'letter', 'letterReady', 'photo'].includes(e.data?.kind)) { lastLook = 0; checkInbox(); }
     if (e.data && e.data.kind === 'love' && e.data.from !== me) receiveLove(e.data.from, e.data.at);
     if (e.data && e.data.kind === 'spin' && e.data.by !== me) seeSpin(e.data, document.visibilityState === 'visible');
     // A boat is on its way: fetch it, and it sails in.

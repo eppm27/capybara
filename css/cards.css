@@ -184,12 +184,18 @@
 .onways,.flights{display:grid;gap:8px}
 .flights[hidden]{display:none}
 .onways[hidden]{display:none}
-/* The one-line card every tool under the spring uses: a dot, a title, one line of detail, then a time,
-   a button or a ›. Tapping it opens the rest, below it or in a box. A new card is
-   <article class="card brief …"> with .dot, .title, .detail and .side (or .go) inside its .strip. */
+/* One-line tool cards pair a little icon with a title, one line of detail and a time,
+   button or ›. Tapping the strip opens the rest below the card or in a box. */
 .below .card.brief{padding:10px 14px 11px;border-radius:20px}
 .brief .strip{display:flex;align-items:center;gap:7px;width:100%;min-height:0;padding:0;border-radius:0;background:none;box-shadow:none;color:var(--ink);font:500 13px/1.25 Figtree,sans-serif;text-align:left}
-.brief .dot{flex:none;width:9px;height:9px;border-radius:50%}
+.below .card.journal-card{padding:4px 8px 4px 14px}
+.journal-card .strip{min-height:44px}
+.journal-card .mini{flex:none;width:22px;height:22px;margin:0 -1px 0 -5px;transform-origin:50% 90%}
+@media (prefers-reduced-motion:no-preference){
+  .journal-card .mini{animation:mini-wiggle 5s ease-in-out infinite}
+  #letters-card .mini{animation-delay:-1.6s}
+  #garden-card .mini{animation-delay:-3.2s}
+}
 .brief .title{font:600 14px/1 Fredoka,Figtree,sans-serif;white-space:nowrap}
 .brief .detail{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--soft)}
 .brief .detail b{font-weight:600;color:var(--ink)}
@@ -224,6 +230,8 @@
 .dinner .sill .words span{font:500 12.5px/1.3 Figtree,sans-serif;color:var(--soft)}
 .dinner .more,.flowerbox .more{display:flex;justify-content:space-between;align-items:center;gap:14px;margin:2px 6px 0 0}
 .dinner .more .book,.flowerbox .more .book{min-height:34px;padding:0 4px;border-radius:10px;background:none;box-shadow:none;color:var(--soft);font:600 13px/34px Figtree,sans-serif}
+.flowerbox .more{gap:4px;margin-right:0}
+.flowerbox .more .book{min-height:44px;line-height:1.3}
 .dinner .more .made{color:light-dark(#c2547e,#ffb3cc)}
 .dinner .more .made .love{margin-left:5px}
 @media (prefers-reduced-motion:reduce){.dinner .shop,.dinner .sill{animation:none}}

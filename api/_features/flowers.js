@@ -11,7 +11,8 @@ import { tally } from './newyear.js';
 // that have names of their own (the same list as on the phones).
 const KINDS = ['daisy', 'tulip', 'rose', 'babys', 'carnation', 'forgetmenot', 'sunflower', 'frangipani', 'cosmos', 'lavender',
   'hibiscus', 'zinnia', 'chrysanthemum', 'dahlia', 'aster', 'marigold', 'camellia', 'wattle', 'pansy', 'snowdrop',
-  'jacaranda', 'cherry', 'peony', 'sweetpea', 'waratah', 'clover'];
+  'jacaranda', 'cherry', 'peony', 'sweetpea', 'waratah', 'clover',
+  'jasmine', 'orchid', 'lotus', 'hydrangea', 'poppy', 'anemone', 'hellebore', 'paperwhite', 'daffodil', 'bluebell', 'moonflower', 'flannel'];
 const PAPERS = ['kraft', 'blush', 'lilac', 'mint', 'cream'];
 const RIBBONS = ['pink', 'lavender', 'red', 'cream'];
 const SECRETS = [
@@ -20,6 +21,9 @@ const SECRETS = [
   ['Island holiday', { frangipani: 2, cosmos: 1 }],
   ['Lavender fields', { lavender: 3 }],
   ['Daydream', { cosmos: 1, lavender: 1, babys: 1 }],
+  ['Just us', { orchid: 1, jasmine: 2 }],
+  ['By the spring', { lotus: 1, hydrangea: 1 }],
+  ['Moonlit walk', { moonflower: 1, jasmine: 1 }],
 ];
 const STEMS_MAX = 9;
 const TAG_MAX = 60;
@@ -53,7 +57,7 @@ const deliver = async (to, bouquet, req) => {
   const { stems, paper, ribbon, tag, secret } = bouquet;
   cmds.push(...keepsake({ kind: 'flowers', from: otherOf(to), to, stems, paper, ribbon, tag, secret }), ...tally(`flowers:${otherOf(to)}`));
   await redis(...cmds);
-  await notify(to, { kind: 'flowers', id: bouquet.id, from: bouquet.from, at: bouquet.at, secret: bouquet.secret, tag: bouquet.tag }, 'flowers', req.headers.host);
+  await notify(to, { kind: 'flowers', from: bouquet.from, at: bouquet.at }, 'flowers', req.headers.host);
 };
 
 export const actions = {

@@ -206,12 +206,13 @@ flightsBox?.addEventListener('click', (e) => {
 // ---------- The suitcase on the rocks, which opens the flight box ----------
 // A pastel suitcase with a strap, a handle and a couple of travel stickers; while one of you is
 // flying, its luggage tag in your colour gives a little flutter.
+flyDialog.addEventListener('close', () => rockTaps.bump(SUITCASE, now()));
 const drawSuitcase = (t) => {
   const { x, y } = SUITCASE;
   const up = ['Jonny', 'Ellis'].find((n) => airborne(n)), tagCol = up ? capyNamed(up)?.tag : null;
   softShadow(x + 5, y + 9, 30, 24, 0.55);
   ctx.save();
-  ctx.translate(x, y); ctx.rotate(-0.12); ctx.scale(1.3, 1.3);
+  ctx.translate(x, y); rockTaps.wobble(SUITCASE, t); ctx.rotate(-0.12); ctx.scale(1.3, 1.3);
   ctx.strokeStyle = '#c98f62'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(-6, -14); ctx.quadraticCurveTo(-6, -20, 0, -20); ctx.quadraticCurveTo(6, -20, 6, -14); ctx.stroke();
   ctx.fillStyle = '#9fd8c4'; rrect(ctx, -18, -14, 36, 27, 6); ctx.fill();
