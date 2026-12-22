@@ -375,6 +375,112 @@ test('a sealed letter becomes available at midnight in Sydney', async ({ page })
   await expect(page.locator('#letters-card')).toContainText('A letter for you');
 });
 
+test.describe('shared calendars away from Sydney', () => {
+  // Still the 3rd on this phone, already the 4th at home.
+  test.use({ timezoneId: 'America/Los_Angeles' });
+
+  test('letter calendar saves the seal date with the draft and sends it in Sydney time', async ({ page }, info) => {
+    let sent;
+    await page.route('**/api/spring', route => {
+      const body = route.request().postDataJSON();
+      if (body.action !== 'letter') return route.fallback();
+      sent = body;
+      return route.fulfill({ json: { ok: true, letters: [{ ...body, id: 'l', from: 'Ellis', to: 'Jonny' }] } });
+    });
+    const form = page.locator('#letter-form'), cal = form.locator('.cal');
+    await page.locator('#letters-card button').click();
+    await page.locator('#letters [data-add]').click();
+    await expect(form.getByText('Anytime')).toHaveAttribute('aria-pressed', 'true');
+    await form.locator('.prompts button').first().click();
+    await form.locator('textarea').fill('Counting down the days');
+    await form.getByText('Tomorrow').click();
+    await form.getByText('Another day').click();
+    await expect(cal.locator('.today')).toHaveAttribute('data-pick', '2027-03-04');
+    await expect(cal.locator('[aria-pressed=true]')).toHaveAttribute('data-pick', '2027-03-05');
+    await expect(cal.locator('[data-pick="2027-03-03"]')).toBeDisabled();
+    await expect(cal.getByLabel('Month before')).toBeDisabled();
+    await page.screenshot({ path: info.outputPath('letter-calendar.png'), scale: 'css' });
+    await cal.getByLabel('Month after').click();
+    await cal.locator('[data-pick="2027-04-18"]').click();
+    await expect(cal).toBeHidden();
+    await page.reload();
+    await expect(page.locator('#splash')).toBeHidden();
+    await page.locator('#letters-card button').click();
+    await page.getByText('Continue draft').click();
+    await form.locator('.other').click();
+    await expect(cal.locator('[aria-pressed=true]')).toHaveAttribute('data-pick', '2027-04-18');
+    await form.locator('.go').click();
+    await expect(page.locator('#letter-list')).toContainText('Sealed until');
+    expect(sent.date).toBe('2027-04-18');
+    await page.locator('#letters [data-add]').click();
+    await expect(form.getByText('Anytime')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('an expired draft date needs a fresh choice and Anytime clears the seal', async ({ page }) => {
+    const dates = [];
+    await page.route('**/api/spring', route => {
+      const body = route.request().postDataJSON();
+      if (body.action !== 'letter') return route.fallback();
+      dates.push(body.date);
+      return route.fulfill({ json: { ok: true, letters: [] } });
+    });
+    const form = page.locator('#letter-form');
+    await page.locator('#letters-card button').click();
+    await page.locator('#letters [data-add]').click();
+    await form.locator('.prompts button').first().click();
+    await form.locator('textarea').fill('Right here');
+    await form.getByText('Tomorrow').click();
+    await page.clock.setFixedTime(new Date('2027-04-01T02:00:00Z'));
+    await page.evaluate("document.dispatchEvent(new Event('visibilitychange'))");
+    await expect(form.locator('.other')).toContainText('Mar');
+    await form.locator('.go').click();
+    await expect(page.locator('#letters [role=status]')).toContainText('passed in Sydney');
+    await form.locator('.other').click();
+    await expect(form.locator('.cal .today')).toHaveAttribute('data-pick', '2027-04-01');
+    await form.getByText('Anytime').click();
+    await form.locator('.go').click();
+    await expect(page.locator('#letters [role=status]')).toContainText('Sealed and sent');
+    expect(dates).toEqual(['']);
+  });
+
+  test('photo calendar can go back by year, save leap day and start fresh', async ({ page }, info) => {
+    let photo;
+    await page.route('**/api/spring', route => {
+      const body = route.request().postDataJSON();
+      if (body.action === 'addPhoto') photo = { id: 'p', thumb: body.thumb, date: body.date };
+      else if (body.action !== 'album') return route.fallback();
+      return route.fulfill({ json: { ok: true, photos: photo ? [photo] : [], rev: photo ? 1 : 0 } });
+    });
+    const form = page.locator('#photo-form'), cal = form.locator('.cal');
+    const choose = () => form.locator('[type=file]').setInputFiles(fileURLToPath(new URL('images/preview.jpg', root)));
+    await page.locator('#keeps-card button').click();
+    await page.locator('#keeps-tab-photos').click();
+    await choose();
+    await expect(form.getByText('Today')).toHaveAttribute('aria-pressed', 'true');
+    await form.getByText('Yesterday').click();
+    await form.getByText('Another day').click();
+    await expect(cal.locator('.today')).toHaveAttribute('data-pick', '2027-03-04');
+    await expect(cal.locator('[aria-pressed=true]')).toHaveAttribute('data-pick', '2027-03-03');
+    await expect(form.locator('img')).toBeInViewport({ ratio: 0.99 });
+    await page.screenshot({ path: info.outputPath('photo-calendar.png'), scale: 'css' });
+    for (let i = 0; i < 3; i++) await cal.getByLabel('Year before').click();
+    await cal.getByLabel('Month before').click();
+    await cal.locator('[data-pick="2024-02-29"]').click();
+    await expect(cal).toBeHidden();
+    await expect(form.locator('.other')).toContainText('2024');
+    await form.locator('.go').click();
+    await expect(page.locator('#prints img')).toHaveAttribute('alt', /29 Feb 2024/);
+    expect(photo.date).toBe('2024-02-29');
+    await page.setViewportSize({ width: 320, height: 568 });
+    await choose();
+    await expect(form.getByText('Today')).toHaveAttribute('aria-pressed', 'true');
+    await form.getByText('Another day').click();
+    await expect(cal.locator('[aria-pressed=true]')).toHaveAttribute('data-pick', '2027-03-04');
+    expect(await page.locator('#photos').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await page.screenshot({ path: info.outputPath('photo-small.png'), scale: 'css' });
+  });
+});
+
 test('Our plans uses the flight calendar and keeps the time when picking and editing', async ({ page }, info) => {
   const saved = [];
   await page.route('**/api/spring', route => {

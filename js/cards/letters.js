@@ -1,5 +1,6 @@
 const ourLetters = (() => {
   const { list, form, edit, open: show, status, busy, add } = journalList('letters');
+  const openDate = dayPicker(form, { now: homeNow, optional: true, onChange: () => form.oninput() });
   const open = () => { folder = 'unopened'; render(); show(); };
   const line = journalCard('letters', 'Open when…', open);
   const paper = document.getElementById('unfold');
@@ -15,7 +16,9 @@ const ourLetters = (() => {
     form.elements.text.dataset.paper = choice || 'rose';
     for (const b of papers.children) b.setAttribute('aria-pressed', String(b.dataset.paper === form.elements.text.dataset.paper));
   };
-  const contents = () => ({ ...Object.fromEntries(new FormData(form)), paper: form.elements.text.dataset.paper, requestId: draftId });
+  const contents = () => ({
+    ...Object.fromEntries(new FormData(form)), date: openDate.value, paper: form.elements.text.dataset.paper, requestId: draftId,
+  });
   const saveDraft = () => {
     sure = false;
     discard.hidden = false;
@@ -72,12 +75,12 @@ const ourLetters = (() => {
   add.onclick = () => {
     const d = draft();
     draftId = d.requestId || noteId();
-    for (const field of ['title', 'date', 'text']) form.elements[field].value = d[field] || '';
+    for (const field of ['title', 'text']) form.elements[field].value = d[field] || '';
+    openDate.set(d.date || '');
     stationery(d.paper);
     sure = false;
     discard.hidden = !d.requestId;
     discard.textContent = 'Discard draft';
-    form.elements.date.min = dayString(homeNow());
     edit(true);
     if (d.requestId) status.textContent = 'Draft saved on this phone';
   };
@@ -88,6 +91,11 @@ const ourLetters = (() => {
     e.preventDefault();
     const values = contents();
     saveDraft();
+    openDate.close();
+    if (values.date && values.date < dayString(homeNow())) {
+      status.textContent = 'That day has passed in Sydney. Pick a new day or Anytime';
+      return;
+    }
     busy(true);
     try {
       const result = await api('letter', values);

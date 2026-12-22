@@ -136,7 +136,9 @@
   <form id="letter-form" hidden>
     <div class="prompts"><button type="button">You miss me</button><button type="button">You can’t sleep</button><button type="button">You need a hug</button></div>
     <label>Open when…<input name="title" maxlength="70" required placeholder="You’ve had a long day"></label>
-    <label>Keep sealed until <small>Optional · Sydney time</small><input name="date" type="date"></label>
+    <div class="date-label" id="letter-date">When can they open it? <small>Sydney time</small></div>
+    <div class="days" role="group" aria-labelledby="letter-date"></div>
+    <div class="cal" id="letter-cal" hidden></div>
     <div class="letter-papers" role="group" aria-label="Stationery">
       <button type="button" data-paper="rose" aria-pressed="true">Rose</button>
       <button type="button" data-paper="sage" aria-pressed="false">Sage</button>
@@ -376,7 +378,9 @@
       <label class="choose-print"><span>Add a photo</span><input type="file" accept="image/*" required aria-label="Choose photo"></label>
       <div id="photo-fields" hidden>
         <img alt="Your photo">
-        <label>When was it?<input type="date" name="date" required></label>
+        <div class="date-label" id="photo-date">When was it?</div>
+        <div class="days" role="group" aria-labelledby="photo-date"></div>
+        <div class="cal" id="photo-cal" hidden></div>
         <label>Caption<input name="caption" maxlength="180" placeholder="A little story about this day"></label>
         <div class="row"><button class="later" type="reset">Cancel</button><button class="go">Add for both</button></div>
       </div>

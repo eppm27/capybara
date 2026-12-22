@@ -3,6 +3,7 @@
 const scrapbook = (() => {
   const tab = document.getElementById('photos'), grid = document.getElementById('prints');
   const form = document.getElementById('photo-form'), fields = document.getElementById('photo-fields');
+  const photoDate = dayPicker(form, { now: homeNow, from: null });
   const file = form.querySelector('[type=file]'), status = tab.querySelector('[role=status]');
   const viewer = document.getElementById('print'), figure = viewer.querySelector('figure');
   const remove = document.getElementById('remove-print'), message = viewer.querySelector('p');
@@ -237,7 +238,7 @@ const scrapbook = (() => {
       const print = await compress(chosen);
       if (id !== selection) return;
       prepared = print;
-      form.elements.date.value = prepared.date;
+      photoDate.set(prepared.date);
       fields.querySelector('img').src = prepared.image;
       fields.hidden = false;
       file.parentElement.hidden = true;
@@ -249,6 +250,7 @@ const scrapbook = (() => {
   form.onreset = () => {
     selection++;
     prepared = null;
+    photoDate.close();
     fields.hidden = true;
     fields.querySelector('img').removeAttribute('src');
     file.parentElement.hidden = false;
@@ -257,10 +259,11 @@ const scrapbook = (() => {
   form.onsubmit = async (e) => {
     e.preventDefault();
     if (!prepared) return;
+    photoDate.close();
     for (const b of form.querySelectorAll('button')) b.disabled = true;
     status.textContent = 'Adding your photo…';
     try {
-      await api('addPhoto', { ...prepared, date: form.elements.date.value, caption: form.elements.caption.value });
+      await api('addPhoto', { ...prepared, date: photoDate.value, caption: form.elements.caption.value });
       keepsLoaded = false;
       form.reset();
       await load();

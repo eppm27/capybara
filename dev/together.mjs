@@ -66,6 +66,8 @@ const together = async () => {
   await ellis.locator('#boat-text').fill('See you there');
   await ellis.locator('#attach-print').click();
   await ellis.locator('#photo-form [type=file]').setInputFiles(fileURLToPath(new URL('../images/preview.jpg', import.meta.url)));
+  await ellis.locator('#photo-form').getByText('Yesterday').click();
+  const yesterday = await ellis.evaluate("dayAfter(homeNow(), -1).toLocaleDateString('en-AU', { dateStyle: 'medium' })");
   await ellis.locator('#photo-form [name=caption]').fill('Our spring');
   await ellis.locator('#photo-form .go').click();
   await ellis.locator('#prints button').click();
@@ -73,10 +75,13 @@ const together = async () => {
   await ellis.locator('#boat-go').click();
   expect((await sent).ok()).toBe(true);
   await look(jonny);
+  // A background inbox refresh can supersede look() while the boat is arriving.
+  await jonny.waitForFunction('boats.some(b => b.mode === "float")');
   await jonny.evaluate('openRead(boats.find(b => b.mode === "float"))');
   await expect(jonny.locator('#read-text')).toHaveText('See you there');
   await jonny.locator('#read-print').click();
   await expect(jonny.locator('#print figcaption')).toHaveText('Our spring');
+  await expect(jonny.locator('#print [role=status]')).toContainText(yesterday);
   expect(await jonny.evaluate('document.querySelector("#print img").decode().then(() => true)')).toBe(true);
   await jonny.locator('#print .go').click();
   const read = jonny.waitForResponse((r) => r.url().endsWith('api/spring') && r.request().postDataJSON().action === 'read');
@@ -95,6 +100,7 @@ const together = async () => {
   expect((await folded).ok()).toBe(true);
   await look(jonny);
   expect(await jonny.evaluate("api('album').then(a => a.total)")).toBe(1);
+  await jonny.waitForFunction('boats.some(b => b.wrapped)');
   await jonny.evaluate('openRead(boats.find(b => b.wrapped))');
   await jonny.locator('#read-print').click();
   await expect(jonny.locator('#print img')).toBeVisible();

@@ -1,7 +1,7 @@
 // Brings "thinking of you", paper boats, and what the lucky mandarin picked, from the other phone, even while the
 // app is closed. It also keeps a copy of the spring, so it opens with no signal: the network is tried
 // first, so a new version shows straight away, and the copy is used when there's no answer.
-const CACHE = 'spring-v6';
+const CACHE = 'spring-v7';
 // Everything the page needs, saved on install so it opens with no signal. The css/ and js/ files are
 // the ones index.html loads: a new one goes in both lists.
 const SHELL = [
