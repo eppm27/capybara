@@ -196,6 +196,13 @@ await check('the new things can be worn, and the old ones are gone', async () =>
   assert.equal((await call({ action: 'outfit', token: E, head: 'mortarboard', body: 'gradgown' })).status, 200);
   assert.equal((await call({ action: 'outfit', token: J, face: 'snorkel', body: 'trunks' })).status, 200);
   assert.equal((await call({ action: 'outfit', token: E, face: 'snorkel', body: 'swimsuit' })).status, 200);
+  for (const body of ['yukata', 'overalls', 'varsity']) {
+    for (const token of [J, E]) assert.equal((await call({ action: 'outfit', token, body })).status, 200);
+    const both = (await call({ action: 'inbox', token: J })).outfits;
+    assert.equal(both.Jonny.body, body);
+    assert.equal(both.Ellis.body, body);
+    assert.equal((await call({ action: 'outfit', token: E, head: body })).status, 400);
+  }
   for (const [token, slot, key] of [[J, 'head', 'cowboy'], [J, 'face', 'moustache'], [J, 'neck', 'cape'], [J, 'body', 'swimsuit'], [E, 'face', 'gum'], [E, 'head', 'catears']]) {
     assert.equal((await call({ action: 'outfit', token, [slot]: key })).status, 400, key);
   }

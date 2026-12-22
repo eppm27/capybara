@@ -136,9 +136,77 @@ const buttonRose = (x, y, r, wc) => {
   ctx.beginPath(); ctx.arc(x + r * 0.1, y - r * 0.05, r * 0.22, 2.4, 6.6); ctx.stroke();
   ctx.fillStyle = 'rgba(255,255,255,.5)'; ellipse(ctx, x - r * 0.4, y - r * 0.45, r * 0.25, r * 0.18); ctx.fill();
 };
+// Matching sets have the same stitching in the picker and on their backs.
+// Paint upright, with the collar at the top. The caller clips it to the silhouette.
+const matchingFabric = (kind, her) => {
+  const cream = '#fff4da';
+  const band = (y, h, col) => { ctx.fillStyle = col; ctx.fillRect(-50, y, 100, h); };
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (kind === 'yukata') {
+    band(-60, 120, her ? '#bb658c' : '#465da2');
+    // Cherry blossoms and little scalloped waves on indigo.
+    for (let row = -2; row <= 2; row++) {
+      for (let col = -2; col <= 2; col++) {
+        const x = col * 20 + (row % 2 ? 10 : 0), y = row * 17;
+        if (her) flower(ctx, x, y, 6, '#ffe2df');
+        else {
+          ctx.strokeStyle = '#abcfee'; ctx.lineWidth = 1.5;
+          for (const r of [4, 8]) { ctx.beginPath(); ctx.arc(x, y, r, Math.PI, TAU); ctx.stroke(); }
+        }
+      }
+    }
+    ctx.strokeStyle = cream; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(-17, -38); ctx.lineTo(0, -11); ctx.lineTo(17, -38); ctx.stroke();
+    band(-7, 17, '#db854e'); band(-7, 14, '#ffcb70'); band(-2, 2, cream);
+    for (const side of [-1, 1]) {
+      ctx.fillStyle = '#ffdf89'; ellipse(ctx, side * 8, 1, 10, 8, -side * .3); ctx.fill();
+      ctx.fillStyle = '#ef995b'; ellipse(ctx, side * 8, 1, 6, 2, -side * .3); ctx.fill();
+    }
+    ctx.fillStyle = '#ffb158'; rrect(ctx, -4, -5, 8, 12, 3); ctx.fill();
+  } else if (kind === 'overalls') {
+    const denim = her ? '#4d998e' : '#517fb3';
+    band(-62, 120, cream);
+    for (let i = -42; i < 0; i += 9) band(i, 3, her ? '#ffb6a1' : '#e6b55f');
+    band(11, 38, denim);
+    ctx.fillStyle = denim; rrect(ctx, -22, -13, 44, 36, 6); ctx.fill();
+    for (const side of [-1, 1]) {
+      ctx.fillStyle = denim; rrect(ctx, side * 15 - 4, -42, 8, 40, 3); ctx.fill();
+      ctx.fillStyle = '#ffda72'; ellipse(ctx, side * 15, -7, 3.2, 3.2); ctx.fill();
+    }
+    ctx.fillStyle = '#ffffff33'; rrect(ctx, -13, -3, 26, 22, 6); ctx.fill();
+    ctx.strokeStyle = cream; ctx.lineWidth = 1.4; ctx.setLineDash([2, 3]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#ff9ca9'; heartPath(ctx, 0, 10, 12); ctx.fill();
+  } else {
+    const team = her ? '#c94e66' : '#346e69';
+    band(-60, 120, team);
+    for (const side of [-1, 1]) {
+      ctx.fillStyle = cream; ellipse(ctx, side * 36, -28, 14, 32, side * .24); ctx.fill();
+    }
+    for (const y of [-34, -28, 25, 31]) band(y, 3, cream);
+    // Stitched initials, drawn as paths so the tiny jacket needs no font.
+    ctx.beginPath();
+    if (her) {
+      ctx.moveTo(10,-14); ctx.lineTo(-9,-14); ctx.lineTo(-9,13); ctx.lineTo(10,13);
+      ctx.moveTo(-8,0); ctx.lineTo(6,0);
+    } else {
+      ctx.moveTo(-5,-14); ctx.lineTo(12,-14); ctx.moveTo(6,-14); ctx.lineTo(6,5);
+      ctx.bezierCurveTo(6,17,-11,17,-11,6);
+    }
+    ctx.strokeStyle = '#e6a552'; ctx.lineWidth = 10; ctx.stroke();
+    ctx.strokeStyle = cream; ctx.lineWidth = 6; ctx.stroke();
+  }
+};
 const wornOnBody = (kind, her, wc) => {
   const clipBody = () => { pearBody(0.97); ctx.clip(); };
-  if (kind === 'pjs' && !her) {
+  if (kind === 'yukata' || kind === 'overalls' || kind === 'varsity') {
+    ctx.save(); clipBody();
+    ctx.translate(-46, 0); ctx.rotate(Math.PI / 2);
+    ctx.beginPath(); ctx.rect(-42, -54, 84, kind === 'varsity' ? 91 : 98); ctx.clip();
+    matchingFabric(kind, her);
+    const shade = ctx.createLinearGradient(-34, 0, 34, 0);
+    shade.addColorStop(0, '#37284a55'); shade.addColorStop(.42, '#fff7e515'); shade.addColorStop(1, '#37284a55');
+    ctx.fillStyle = shade; ctx.fillRect(-40, -54, 80, 100); ctx.restore();
+  } else if (kind === 'pjs' && !her) {
     // Jonny's pyjama bottoms: long striped pants with little moons, and a drawstring at the waist.
     ctx.save(); clipBody();
     ctx.fillStyle = '#8e9be0'; ctx.fillRect(-112, -50, 64, 100);
@@ -518,7 +586,10 @@ const legWear = (kind, her, hind, side) => {
     ctx.fillStyle = col; rrect(ctx, -7, side > 0 ? -8 : -end, 14, 8 + end, 5); ctx.fill();
     ctx.fillStyle = cuff; rrect(ctx, -7.4, side > 0 ? end - 2.5 : -end - 0.5, 14.8, 3, 1.5); ctx.fill();
   };
-  if (kind === 'pjs' && !her && hind) sleeve('rgba(142,155,224,.8)', 'rgba(111,123,196,.9)', 8);
+  if (kind === 'yukata' && !hind) sleeve(her ? '#bb658ccc' : '#465da2cc', '#ffe6ba', 7);
+  else if (kind === 'varsity' && !hind) sleeve('#fff4daca', her ? '#c94e66' : '#346e69', 8);
+  else if (kind === 'overalls' && hind) sleeve(her ? '#4d998ecc' : '#517fb3cc', '#d2eee7', 3);
+  else if (kind === 'pjs' && !her && hind) sleeve('rgba(142,155,224,.8)', 'rgba(111,123,196,.9)', 8);
   else if (kind === 'pjs' && her) sleeve(hind ? 'rgba(255,159,194,.8)' : 'rgba(255,196,218,.8)', 'rgba(255,255,255,.85)', hind ? 1 : 0);
   else if (kind === 'tux') sleeve('rgba(43,39,51,.75)', hind ? 'rgba(43,39,51,.85)' : 'rgba(255,250,245,.9)', 8);
   else if (kind === 'trunks' && hind) sleeve(SWIM.Jonny.leg, SWIM.Jonny.cuff, 1);
@@ -641,7 +712,7 @@ const capyHead = (c, t, look) => {
   const wake = c.eyes !== 'closed' || busy ? 1 : clamp((c.happy - 0.05) / 0.35, 0, 1);
   const want = lift >= 0.7 || (c.snug && !busy) ? 0 : wake;
   const since = clamp(t - (c.eyeAt ?? t), 0, 0.1); c.eyeAt = t;
-  if (c.eyeOpen == null) c.eyeOpen = want;
+  if (reduce || c.eyeOpen == null) c.eyeOpen = want;
   const speed = want > c.eyeOpen ? 8 : lift >= 0.7 ? 14 : 2.6;
   c.eyeOpen += (want - c.eyeOpen) * (1 - Math.exp(-speed * since));
   // The open eye fades in over the sleepy closed curve as it opens, and back out as it closes.

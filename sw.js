@@ -1,7 +1,7 @@
 // Brings "thinking of you", paper boats, and what the lucky mandarin picked, from the other phone, even while the
 // app is closed. It also keeps a copy of the spring, so it opens with no signal: the network is tried
 // first, so a new version shows straight away, and the copy is used when there's no answer.
-const CACHE = 'spring-v4';
+const CACHE = 'spring-v6';
 // Everything the page needs, saved on install so it opens with no signal. The css/ and js/ files are
 // the ones index.html loads: a new one goes in both lists.
 const SHELL = [
@@ -9,7 +9,7 @@ const SHELL = [
   'images/icon-192.png', 'images/icon-512.png', 'images/favicon.ico', 'css/base.css', 'css/cards.css', 'css/screen.css', 'css/boxes.css',
   'js/spring/setup.js', 'js/spring/water.js', 'js/spring/rocks.js', 'js/spring/light.js', 'js/spring/capybaras.js',
   'js/spring/corners.js', 'js/spring/mandarins.js', 'js/spring/drawing.js', 'js/spring/outfits.js', 'js/spring/dishes.js',
-  'js/spring/idle.js', 'js/spring/rock-taps.js', 'js/spring/motion.js', 'js/spring/screen.js', 'js/app/boxes.js', 'js/features/letter.js', 'js/app/api.js', 'js/app/sound.js', 'js/app/outbox.js',
+  'js/spring/idle.js', 'js/spring/rock-taps.js', 'js/spring/motion.js', 'js/spring/screen.js', 'js/app/boxes.js', 'js/app/calendar.js', 'js/features/letter.js', 'js/app/api.js', 'js/app/sound.js', 'js/app/outbox.js',
   'js/features/moods.js', 'js/features/goodnight.js', 'js/cards/travel.js', 'js/app/sync.js', 'js/features/hearts.js',
   'js/features/lucky.js', 'js/features/notes.js', 'js/features/flowers.js', 'js/features/hello.js', 'js/features/wardrobe.js',
   'js/features/dinner.js', 'js/features/recipes.js', 'js/features/party.js', 'js/features/christmas.js', 'js/features/newyear.js', 'js/features/festivals.js', 'js/features/weather.js', 'js/cards/weather.js',

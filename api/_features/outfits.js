@@ -4,18 +4,19 @@ import { redis, reply } from '../_lib/core.js';
 // What each one can wear from their own wardrobe: one thing on the head, one on the face, one at the
 // neck, and one outfit (pyjamas, swimwear, a Christmas jumper, a Lunar New Year top, qipao, áo dài,
 // Burmese longyi or htamein, a graduation gown or wedding clothes).
+const matching = ['yukata', 'overalls', 'varsity'];
 const WARDROBES = {
   Jonny: {
     head: ['beanie', 'cap', 'bucket', 'chef', 'headphones', 'souwester', 'umbrella', 'earmuffs', 'santa', 'antlers', 'witch', 'party', 'mortarboard', 'tophat', 'luckycap', 'nonla', 'gaungbaung'],
     face: ['sunglasses', 'specs', 'snorkel', 'goggles', 'thanaka', 'sleepmask'],
     neck: ['bowtie', 'scarf', 'lei', 'swimring', 'lights'],
-    body: ['pjs', 'trunks', 'jumper', 'lunartop', 'aodai', 'longyi', 'gradgown', 'tux'],
+    body: [...matching, 'pjs', 'trunks', 'jumper', 'lunartop', 'aodai', 'longyi', 'gradgown', 'tux'],
   },
   Ellis: {
     head: ['bow', 'sunhat', 'beret', 'crown', 'bunny', 'umbrella', 'earmuffs', 'bobble', 'santa', 'antlers', 'witch', 'party', 'mortarboard', 'tiara', 'buns', 'nonla', 'padauk'],
     face: ['hearts', 'specs', 'snorkel', 'goggles', 'stars', 'thanaka', 'sleepmask'],
     neck: ['pearls', 'scarf', 'lei', 'swimring', 'lights'],
-    body: ['pjs', 'swimsuit', 'jumper', 'qipao', 'aodai', 'htamein', 'gradgown', 'gown'],
+    body: [...matching, 'pjs', 'swimsuit', 'jumper', 'qipao', 'aodai', 'htamein', 'gradgown', 'gown'],
   },
 };
 

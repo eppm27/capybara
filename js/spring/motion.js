@@ -78,7 +78,7 @@ const update = (t, dt) => {
     const dx = target.x - c.x, dy = target.y - c.y;
     const dist = Math.hypot(dx, dy) || 1;
     // Holding paws, they hurry to each other.
-    const speed = c.goal ? 34 : activity ? 46 : spot ? (pawsNow(t) || springPlay.cuddling(t) ? 48 : 16) : 12;
+    const speed = c.goal ? 34 : activity ? clamp(dist * .48, 54, 112) : spot ? (pawsNow(t) || springPlay.cuddling(t) ? 48 : 16) : 12;
     let wx = (dx / dist) * speed * Math.min(1, dist / 70), wy = (dy / dist) * speed * Math.min(1, dist / 70);
     for (const o of capys) {
       if (o === c) continue;
@@ -165,6 +165,7 @@ const update = (t, dt) => {
     pair.heartAt = t + (nap ? 4 : 2.4);
   }
   const together = pair && capys.every((c) => c.snug);
+  cornerPlay.tick(t);
   if (activity === 'game' && together && t > roundEndsAt) {
     // A round is over: the winner cheers in a burst of pixels, and the other still gets a heart.
     const winner = capys[Math.floor(rand(0, capys.length))];
@@ -518,6 +519,7 @@ const draw = (t) => {
   for (const c of capys) capyHead(c, t);
   idleSpring.drawBloom(t);
   springPlay.drawPlay(t);
+  cornerPlay.draw(t);
   ctx.fillStyle = 'rgba(255,255,255,.8)';
   for (const d of drops) {
     const size = Math.max(0, 2.2 * (1 - d.age / 0.45));

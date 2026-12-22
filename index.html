@@ -44,7 +44,7 @@
 <div class="wrap">
   <div class="pond" id="pond">
     <canvas id="water" aria-hidden="true"></canvas>
-    <canvas id="scene" role="img" aria-label="Jonny and Ellis soaking in a hot spring. Tap the water to drop a mandarin, the basket to tidy them away, the nap mat, cooking pot, little gym or game cushion around the edge, the sign counting your days together, or the letter on the lily pad. Hold the other one's capybara to send them a heart on their phone. Tap the mandarin on the lily pad near the bottom and it spins to pick one of you. Hold your own capybara to pick a mood the other phone sees. Late at night with both of you here, they curl up on the nap mat among fireflies. Tap the paper boat on the rocks at the top to send a note; notes from the other one float in as paper boats to tap and read. The wardrobe on the left dresses your capybara up, and the suitcase on the rocks at the top is for saying you're on a flight. When the other one opens the spring, their capybara gives a splash. Rain and snow follow the real weather, and birthdays and the anniversary each month bring party hats, confetti and a cake"></canvas>
+    <canvas id="scene" role="img" aria-label="Jonny and Ellis soaking in a hot spring. Tap the water to drop a mandarin, the basket to tidy them away, the nap mat, cooking pot, little gym or game cushion around the edge, the sign counting your days together, or the letter on the lily pad. Once they settle, tap a capybara’s back to play along. Tap the same corner to finish. Hold the other one's capybara to send them a heart on their phone. Tap the mandarin on the lily pad near the bottom and it spins to pick one of you. Hold your own capybara to pick a mood the other phone sees. Late at night with both of you here, they curl up on the nap mat among fireflies. Tap the paper boat on the rocks at the top to send a note; notes from the other one float in as paper boats to tap and read. The wardrobe on the left dresses your capybara up, and the suitcase on the rocks at the top is for saying you're on a flight. When the other one opens the spring, their capybara gives a splash. Rain and snow follow the real weather, and birthdays and the anniversary each month bring party hats, confetti and a cake. Tap the festival island when it appears for a surprise."></canvas>
     <svg class="grain" aria-hidden="true"><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" seed="3"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#grain)"/></svg>
   </div>
 </div>
@@ -114,7 +114,9 @@
   <div id="plan-list" class="entries"></div>
   <form id="plan-form" hidden>
     <label>What are we doing?<input name="title" maxlength="80" required placeholder="A picnic for two"></label>
-    <label>When<input name="at" type="datetime-local" required></label>
+    <div class="days" role="group" aria-label="Plan date"></div>
+    <div class="cal" id="plan-cal" hidden></div>
+    <label>Time<input name="time" type="time" required></label>
     <label>Where<input name="place" maxlength="120" placeholder="Optional"></label>
     <div class="row"><button type="button" class="later" data-cancel>Cancel</button><button class="go">Save</button></div>
     <button type="button" class="later" id="plan-remove">Remove plan</button>
@@ -216,11 +218,7 @@
     <h2 id="fly-title">Flying somewhere?</h2>
     <p class="now" id="fly-now" hidden></p>
     <input class="num" id="fly-number" type="text" maxlength="9" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="Flight, like QF 431" aria-label="Flight number" enterkeyhint="go">
-    <div class="days" role="radiogroup" aria-label="Which day it leaves">
-      <button type="button" role="radio" data-day="0">Today</button>
-      <button type="button" role="radio" data-day="1">Tomorrow</button>
-      <button type="button" class="other" aria-expanded="false" aria-controls="fly-cal">Another day</button>
-    </div>
+    <div class="days" role="group" aria-label="Which day it leaves"></div>
     <div class="cal" id="fly-cal" hidden></div>
     <p class="note" id="fly-note" role="status"></p>
     <div class="legs" id="fly-legs" hidden></div>
@@ -506,6 +504,7 @@
     'js/spring/motion.js',
     'js/spring/screen.js',
     'js/app/boxes.js',
+    'js/app/calendar.js',
     'js/features/letter.js',
     'js/app/api.js',
     'js/app/sound.js',

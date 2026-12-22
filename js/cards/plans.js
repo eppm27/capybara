@@ -3,7 +3,10 @@ const ourPlans = (() => {
   const line = journalCard('plans', 'Our plans', open);
   const remove = document.getElementById('plan-remove');
   const fields = form.elements;
-  let plans = [], editing = null, sure = false;
+  const maxDays = 3660; // Same window as api/_features/plans.js.
+  const planDate = dayPicker(form, { through: maxDays, onChange: () => { status.textContent = ''; } });
+  const clockTime = d => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  let plans = [], editing = null, originalTime, sure = false;
   let attempt;
   const countdown = (at) => {
     const minutes = Math.ceil((at - Date.now()) / 60000);
@@ -30,13 +33,27 @@ const ourPlans = (() => {
     remove.textContent = 'Remove plan';
     fields.title.value = p?.title || '';
     fields.place.value = p?.place || '';
-    const d = new Date(p?.at || Date.now() + 36e5);
-    fields.at.value = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    originalTime = new Date(p?.at ?? Math.floor(Date.now() / 60000) * 60000 + 36e5);
+    planDate.set(originalTime);
+    fields.time.value = clockTime(originalTime);
     edit(true);
   };
   const save = async (deleting) => {
-    const title = fields.title.value.trim(), at = new Date(fields.at.value).getTime();
-    if (!deleting && (!title || !(at > Date.now()))) { status.textContent = 'Pick a name and a time ahead'; return; }
+    const title = fields.title.value.trim();
+    // Keep the exact instant when editing a plan in the hour repeated as the clocks go back.
+    const sameTime = dayString(originalTime) === planDate.value && clockTime(originalTime) === fields.time.value;
+    const date = sameTime ? originalTime : new Date(planDate.value + 'T' + fields.time.value);
+    const at = date.getTime();
+    if (!deleting) {
+      if (!title || !(at > Date.now())) { status.textContent = 'Pick a name and a time ahead'; return; }
+      // A time skipped when the clocks go forward would silently move the plan an hour.
+      if (clockTime(date) !== fields.time.value || dayString(date) !== planDate.value) {
+        status.textContent = 'The clocks skip that time. Pick another one';
+        return;
+      }
+      if (at > Date.now() + maxDays * 864e5) { status.textContent = 'Pick a time a little sooner'; return; }
+    }
+    planDate.close();
     busy(true);
     try {
       const values = { id: editing, title, at, place: fields.place.value, remove: deleting };
@@ -50,6 +67,7 @@ const ourPlans = (() => {
     } finally { busy(false); }
   };
   form.onsubmit = (e) => { e.preventDefault(); save(false); };
+  fields.time.oninput = () => { status.textContent = ''; };
   remove.onclick = () => {
     if (sure) save(true);
     else { sure = true; remove.textContent = 'Tap again to remove for both'; }

@@ -4,8 +4,10 @@
 // Each thing says what weather it suits (hot, mild, cold, rain or snow, or any); what suits today's
 // weather, and anything festive in its season, comes first.
 const WARDROBE = onLayout({ x: 58, y: 300, hit: 60 });
+const MATCHING_CLOTHES = [['yukata', 'body', 'hot mild'], ['overalls', 'body', 'mild hot'], ['varsity', 'body', 'cold snow mild']];
 const WARDROBES = {
   Jonny: [
+    ...MATCHING_CLOTHES,
     ['beanie', 'head', 'cold snow mild'], ['cap', 'head', 'hot mild'], ['bucket', 'head', 'hot mild rain'], ['chef', 'head', 'any'],
     ['headphones', 'head', 'any'], ['souwester', 'head', 'rain'], ['umbrella', 'head', 'rain'], ['earmuffs', 'head', 'cold snow'],
     ['santa', 'head', 'any'], ['antlers', 'head', 'any'], ['witch', 'head', 'any'], ['party', 'head', 'any'], ['mortarboard', 'head', 'any'], ['tophat', 'head', 'any'], ['luckycap', 'head', 'any'], ['nonla', 'head', 'hot mild rain'], ['gaungbaung', 'head', 'any'],
@@ -14,6 +16,7 @@ const WARDROBES = {
     ['pjs', 'body', 'any'], ['trunks', 'body', 'hot'], ['jumper', 'body', 'any'], ['lunartop', 'body', 'any'], ['aodai', 'body', 'any'], ['longyi', 'body', 'any'], ['gradgown', 'body', 'any'], ['tux', 'body', 'any'],
   ],
   Ellis: [
+    ...MATCHING_CLOTHES,
     ['bow', 'head', 'any'], ['sunhat', 'head', 'hot'], ['beret', 'head', 'mild cold'], ['crown', 'head', 'hot mild'], ['bunny', 'head', 'mild'],
     ['umbrella', 'head', 'rain'], ['earmuffs', 'head', 'cold snow'], ['bobble', 'head', 'cold snow'],
     ['santa', 'head', 'any'], ['antlers', 'head', 'any'], ['witch', 'head', 'any'], ['party', 'head', 'any'], ['mortarboard', 'head', 'any'], ['tiara', 'head', 'any'], ['buns', 'head', 'any'], ['nonla', 'head', 'hot mild rain'], ['padauk', 'head', 'hot mild'],
@@ -158,6 +161,7 @@ const choose = (spot) => {
 // The wardrobe panel. Each piece is a round button with its picture, drawn by the same code as the
 // spring itself; what's in season or suits today's weather comes first in each row.
 const WEAR_NAMES = {
+  yukata: 'Festival yukata', overalls: 'Heart pocket overalls', varsity: 'Varsity jacket',
   beanie: 'Beanie', cap: 'Cap', bucket: 'Bucket hat', chef: "Chef's hat", headphones: 'Headphones', souwester: 'Rain hat',
   umbrella: 'Umbrella', earmuffs: 'Earmuffs', santa: 'Christmas hat', antlers: 'Antlers', witch: "Witch's hat", party: 'Party hat', mortarboard: 'Graduation cap',
   tophat: 'Top hat', nonla: 'Conical hat', luckycap: 'Lucky cap', buns: 'Lucky buns', gaungbaung: 'Gaung baung', padauk: 'Padauk flowers', bow: 'Bow', sunhat: 'Sun hat', beret: 'Beret', crown: 'Flower crown', bunny: 'Bunny ears', bobble: 'Bobble hat',
@@ -190,8 +194,12 @@ const festiveLooks = (() => {
     ['easter', 'Easter', 'bunny', { head: 'bucket', neck: 'bowtie' }, { head: 'bunny', neck: 'pearls' }, '#e5f4bf'],
     ['thingyan', 'Thingyan', 'padauk', { head: 'gaungbaung', face: 'thanaka', body: 'longyi' }, { head: 'padauk', face: 'thanaka', body: 'htamein' }, '#ffefb6'],
     ['songkran', 'Songkran', 'lei', { neck: 'lei', body: 'trunks', face: 'sunglasses' }, { neck: 'lei', body: 'swimsuit', head: 'sunhat' }, '#c4f6e2'],
+    ['tanabata', 'Tanabata', 'yukata', { body: 'yukata' }, { body: 'yukata', face: 'stars' }, '#bcb8ff'],
     ['birthday', 'Birthdays', 'party', { head: 'party', neck: 'bowtie' }, { head: 'party', face: 'stars' }, '#ffe3e8'],
+    ['qixi', 'Qixi', 'stars', { body: 'varsity', head: 'cap' }, { body: 'varsity', head: 'bow', face: 'stars' }, '#cdc5ff'],
     ['cherry', 'Cherry blossom', 'crown', { head: 'cap', neck: 'lei' }, { head: 'crown', neck: 'pearls' }, '#f8dbf8'],
+    ['midautumn', 'Mid-Autumn', 'overalls', { body: 'overalls', head: 'beanie' }, { body: 'overalls', head: 'bunny' }, '#ffdfaa'],
+    ['winter', 'Winter lights', 'earmuffs', { head: 'earmuffs', neck: 'scarf' }, { head: 'bobble', neck: 'scarf' }, '#c9e7ff'],
     ['halloween', 'Halloween', 'witch', { head: 'witch', neck: 'scarf' }, { head: 'witch', face: 'stars' }, '#bcb4ee'],
     ['christmas', 'Christmas', 'santa', { head: 'santa', neck: 'lights', body: 'jumper' }, { head: 'antlers', neck: 'lights', body: 'jumper' }, '#d1ebff'],
   ];
@@ -274,8 +282,11 @@ const festiveLooks = (() => {
     if (Math.abs(dx) > Math.max(30, Math.abs(dy))) show(index + (dx < 0 ? 1 : -1));
   };
   return { reset: () => {
-    const active = looks.findIndex(([key]) => key === 'birthday' ? party?.kind === 'birthday' :
-      key === 'christmas' ? festive : festivalsOn.some(f => f.key === key));
+    const today = party?.kind === 'birthday' ? 'birthday' : festive ? 'christmas' :
+      festivalsOn.some(f => f.key === 'tet') && feast === 'lunar' ? 'tet' : feast;
+    let active = looks.findIndex(([key]) => key === today);
+    if (active < 0) active = looks.findIndex(([key]) => festivalsOn.some(f => f.key === key));
+    if (active < 0 && seasonName === 'winter') active = looks.findIndex(([key]) => key === 'winter');
     index = Math.max(0, active);
     select(false);
   } };
@@ -289,7 +300,7 @@ const openWear = () => {
   for (const slot of SLOTS) {
     const items = WARDROBES[me].filter((i) => i.slot === slot);
     // In season first, then what suits the weather, and festive things out of season last.
-    const suits = (i) => (seasonEnd(i.key) ? -1 : SEASONAL[i.key] ? 2 : i.w.includes(w) ? 0 : 1);
+    const suits = (i) => (seasonEnd(i.key) || (i.key === 'yukata' && feast === 'tanabata') ? -1 : SEASONAL[i.key] ? 2 : i.w.includes(w) ? 0 : 1);
     const h3 = document.createElement('h3'); h3.textContent = SLOT_NAMES[slot];
     const row = document.createElement('div'); row.className = 'items';
     for (const item of [...items].sort((a, b) => suits(a) - suits(b))) {

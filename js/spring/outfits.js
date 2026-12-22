@@ -871,6 +871,18 @@ const wornAtNeck = (kind, tag) => {
 const outfitIcon = (key, tag, t) => {
   const wc = wearColours(tag);
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  if (key === 'yukata' || key === 'overalls' || key === 'varsity') {
+    ctx.save(); ctx.scale(.46, .46);
+    ctx.beginPath(); ctx.moveTo(-11, -37); ctx.quadraticCurveTo(0, -25, 11, -37);
+    ctx.lineTo(30, -31); ctx.lineTo(45, -7); ctx.lineTo(30, 4); ctx.lineTo(25, -4);
+    if (key === 'overalls') {
+      ctx.lineTo(29, 37); ctx.lineTo(5, 37); ctx.lineTo(0, 23); ctx.lineTo(-5, 37); ctx.lineTo(-29, 37);
+    } else { ctx.lineTo(29, 37); ctx.lineTo(-29, 37); }
+    ctx.lineTo(-25, -4); ctx.lineTo(-30, 4); ctx.lineTo(-45, -7); ctx.lineTo(-30, -31); ctx.closePath();
+    ctx.strokeStyle = '#5934494d'; ctx.lineWidth = 3; ctx.stroke(); ctx.clip();
+    matchingFabric(key, tag === '#ffc2d5');
+    ctx.restore(); return;
+  }
   if (key === 'crown') { ctx.scale(1.05, 1.05); ctx.translate(6, 0); wornOnHead(key, tag); return; }
   if (UPRIGHT[key]) { const [s, y] = UPRIGHT[key]; ctx.translate(0, y); ctx.scale(s, s); hatItem(key, tag, t); return; }
   const her = tag === '#ffc2d5';

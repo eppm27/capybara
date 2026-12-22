@@ -31,6 +31,7 @@ const setShape = () => {
   for (const list of [capys, mandarins, blossoms, glints, flies, boats, clouds, mist]) for (const o of list) o.x *= stretch;
   for (const c of capys) { c.wander = null; if (c.goal) c.goal = null; }
   pair = null;
+  if (reduce && activity) cornerPlay.pose(now());
   // Anything floating over the spring starts afresh.
   for (const list of [hearts, zs, sweat, sparkles, pixels, falling, flights, rain, splashes, confetti]) list.length = 0;
   steam.forEach((_, i) => { steam[i] = newPuff(true); });

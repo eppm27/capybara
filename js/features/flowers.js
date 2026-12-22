@@ -195,8 +195,6 @@ const bouquetSays = (stems, all = false) => {
 };
 
 // ---------- The day's meadow ----------
-const dayString = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const dayAfter = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const midnightAfter = (ms) => { const d = new Date(ms); d.setHours(24, 0, 0, 0); return d.getTime(); };
 // The seasons, the Australian way.
 const seasonOf = (d) => { const m = d.getMonth(); return m === 11 || m <= 1 ? 'summer' : m <= 4 ? 'autumn' : m <= 7 ? 'winter' : 'spring'; };

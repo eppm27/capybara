@@ -375,6 +375,98 @@ test('a sealed letter becomes available at midnight in Sydney', async ({ page })
   await expect(page.locator('#letters-card')).toContainText('A letter for you');
 });
 
+test('Our plans uses the flight calendar and keeps the time when picking and editing', async ({ page }, info) => {
+  const saved = [];
+  await page.route('**/api/spring', route => {
+    const body = route.request().postDataJSON();
+    if (body.action !== 'plan') return route.fallback();
+    saved.push(body);
+    return route.fulfill({ json: { ok: true, plans: [{ ...body, id: 'picnic' }] } });
+  });
+  await page.locator('#plans-card button').click();
+  await page.locator('#plans [data-add]').click();
+  const form = page.locator('#plan-form'), cal = form.locator('.cal'), time = form.locator('[name=time]');
+  await form.locator('[name=title]').fill('A picnic for two');
+  await expect(time).toHaveValue('14:00');
+  await expect(form.getByText('Today', { exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await time.fill('17:45');
+  await form.getByText('Tomorrow').click();
+  await form.getByText('Another day').click();
+  await expect(cal.locator('.today')).toHaveAttribute('data-pick', '2027-03-04');
+  await expect(cal.locator('[aria-pressed=true]')).toHaveAttribute('data-pick', '2027-03-05');
+  await expect(cal.locator('[data-pick="2027-03-03"]')).toBeDisabled();
+  await expect(cal.getByLabel('Month before')).toBeDisabled();
+  await page.locator('#plans').screenshot({ path: info.outputPath('plans-calendar.png') });
+  await cal.getByLabel('Month after').click();
+  await cal.getByLabel('Month after').click();
+  await expect(cal.locator('.head b')).toHaveText('May 2027');
+  await cal.locator('[data-pick="2027-05-17"]').click();
+  await expect(cal).toBeHidden();
+  await expect(time).toHaveValue('17:45');
+  await form.locator('.go').click();
+  await page.locator('#plan-list button').click();
+  expect(saved[0].at).toBe(Date.parse('2027-05-17T17:45:00+10:00'));
+  await expect(time).toHaveValue('17:45');
+  await form.locator('.other').click();
+  await expect(cal.locator('[aria-pressed=true]')).toHaveAttribute('data-pick', '2027-05-17');
+  await form.getByText('Today', { exact: true }).click();
+  await expect(cal).toBeHidden();
+  await time.fill('12:00');
+  await form.locator('.go').click();
+  await expect(page.locator('#plans [role=status]')).toContainText('time ahead');
+  await form.getByText('Tomorrow').click();
+  await form.locator('.go').click();
+  await expect(page.locator('#plan-list button')).toBeVisible();
+  expect(saved).toHaveLength(2);
+  expect(saved[1]).toMatchObject({ id: 'picnic', at: Date.parse('2027-03-05T12:00:00+11:00') });
+  await page.locator('#plans [data-close]').click();
+  await page.evaluate('openFly()');
+  await page.locator('#fly .other').click();
+  await expect(page.locator('#fly-cal [data-pick="2027-03-03"]')).toBeEnabled();
+  await expect(page.locator('#fly-cal [data-pick="2027-03-02"]')).toBeDisabled();
+  await expect(page.locator('#fly-cal .today')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#fly-cal [data-pick="2027-03-23"]').click();
+  await expect(page.locator('#fly-cal')).toBeHidden();
+  expect(await page.evaluate('flightDate.value')).toBe('2027-03-23');
+});
+
+test('plan calendar handles clock changes, later years and a small phone', async ({ page }, info) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.clock.setFixedTime(new Date('2027-04-03T13:30:00Z'));
+  await page.evaluate('ourPlans.take([{ id:"x", title:"Later", at: Date.parse("2029-02-28T08:00:00Z") }]); ourPlans.open()');
+  const form = page.locator('#plan-form'), cal = form.locator('.cal');
+  await page.locator('#plan-list button').click();
+  await expect(form.locator('.other')).toContainText('2029');
+  await form.locator('.other').click();
+  await expect(cal.locator('[aria-pressed=true]')).toHaveAttribute('data-pick', '2029-02-28');
+  await expect(cal.locator('[data-pick="2029-02-28"]')).toBeEnabled();
+  await page.screenshot({ path: info.outputPath('plan-small.png') });
+  expect(await page.locator('#plans').evaluate(d => d.scrollWidth <= d.clientWidth + 1)).toBe(true);
+  await form.getByText('Tomorrow').click();
+  await form.locator('.other').click();
+  await expect(cal.locator('[aria-pressed=true]')).toHaveAttribute('data-pick', '2027-04-05');
+  await form.locator('[data-cancel]').click();
+  // Editing just the title must keep the second 2:30am when the clocks go back.
+  const repeated = Date.parse('2027-04-04T02:30:00+10:00');
+  await page.evaluate(`ourPlans.take([{ id:"repeat", title:"Late night", at: ${repeated} }])`);
+  await page.locator('#plan-list button').click();
+  await expect(form.locator('[name=time]')).toHaveValue('02:30');
+  await form.locator('[name=title]').fill('A late night');
+  const saving = page.waitForRequest(req => req.url().endsWith('api/spring') && req.postDataJSON().action === 'plan');
+  await page.route('**/api/spring', route => route.request().postDataJSON().action === 'plan'
+    ? route.fulfill({ json: { ok: true, plans: [] } }) : route.fallback());
+  await form.locator('.go').click();
+  expect((await saving).postDataJSON().at).toBe(repeated);
+  await page.clock.setFixedTime(new Date('2027-10-02T02:00:00Z'));
+  await page.locator('#plans [data-add]').click();
+  await expect(cal).toBeHidden();
+  await form.locator('[name=title]').fill('A very early start');
+  await form.getByText('Tomorrow').click();
+  await form.locator('[name=time]').fill('02:30');
+  await form.locator('.go').click();
+  await expect(page.locator('#plans [role=status]')).toContainText('clocks skip');
+});
+
 test('save a plan, write and unfold a letter, visit the garden', async ({ page }, info) => {
   let letter;
   await page.route('**/api/spring', (route) => {
@@ -561,7 +653,7 @@ test('the festive wardrobe previews both capybaras without dressing either one',
   await page.evaluate('openWear()');
   await page.getByRole('button', { name: 'Festive looks' }).click();
   const buttons = page.locator('#look-list button');
-  await expect(buttons).toHaveCount(10);
+  await expect(buttons).toHaveCount(14);
   const images = new Set();
   for (const b of await buttons.all()) {
     await b.click();
@@ -569,7 +661,7 @@ test('the festive wardrobe previews both capybaras without dressing either one',
     await expect(page.locator('#look-name')).toHaveText(await b.textContent());
     images.add(await page.locator('#look-pond').evaluate((c) => c.toDataURL()));
   }
-  expect(images.size).toBe(10);
+  expect(images.size).toBe(14);
   await page.screenshot({ path: info.outputPath('festive-wardrobe.png'), scale: 'css' });
   await page.locator('#wear-looks [aria-label="Next look"]').click();
   await expect(page.locator('#look-name')).toHaveText('Lunar New Year');
@@ -635,8 +727,122 @@ test('the nap mat and pot change with each season', async ({ page }) => {
   for (const i of [1, 2]) expect(new Set(samples.map(s => s[i])).size).toBe(4);
 });
 
+test('Tết, Thingyan and Tanabata use Sydney dates and share the island', async ({ page }, info) => {
+  const day = async (iso) => {
+    await page.clock.setFixedTime(new Date(iso));
+    return page.evaluate('followClock(now()); draw(now()); [feast, ...festivalsOn.map(f => f.key)]');
+  };
+  const tapIsland = async (file) => {
+    const [x,y] = await page.evaluate(`(() => {
+      const r = pond.getBoundingClientRect();
+      return [r.x + ISLAND.x*r.width/VW, r.y + (ISLAND.y-30)*r.height/VH];
+    })()`);
+    await page.touchscreen.tap(x, y);
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
+    await page.locator('#pond').screenshot({ path: info.outputPath(file + '.png') });
+  };
+  expect(await day('2027-02-05T12:59:59Z')).toEqual(['lunar', 'lunar']);
+  expect(await day('2027-02-05T13:00:00Z')).toEqual(['lunar', 'lunar', 'tet']);
+  await tapIsland('tet');
+  expect(await page.evaluate('packetWish')).toBe('Chúc mừng năm mới');
+  expect(await day('2027-02-08T13:00:00Z')).toEqual(['lunar', 'lunar']);
+  expect(await day('2027-04-13T02:00:00Z')).toEqual(['songkran','songkran','thingyan']);
+  expect(await day('2027-04-16T02:00:00Z')).toEqual(['thingyan','thingyan']);
+  await tapIsland('thingyan');
+  expect(await page.evaluate('throws.length')).toBe(1);
+  expect(await day('2027-04-17T02:00:00Z')).toEqual([null]);
+  expect(await day('2027-07-06T14:00:00Z')).toEqual(['tanabata','tanabata']);
+  await tapIsland('tanabata');
+  expect(await page.evaluate('wishStarsAt')).toBeGreaterThan(0);
+  await page.evaluate('openWear()');
+  await page.getByRole('button', { name: 'Festive looks' }).click();
+  await expect(page.locator('#look-name')).toHaveText('Tanabata');
+  await page.locator('#wear').screenshot({ path: info.outputPath('yukata.png') });
+  await page.locator('#wear-done').click();
+  expect(await day('2027-07-07T14:00:00Z')).toEqual([null]);
+});
+
+test('matching clothes can be put on, seen in the pond and taken off', async ({ page }, info) => {
+  await page.evaluate('openWear()');
+  const images = new Set();
+  for (const kind of ['yukata', 'overalls', 'varsity']) {
+    const button = page.locator('#wear-rows [data-key="' + kind + '"]');
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed','true');
+    expect(await page.evaluate('outfitOf(me).body')).toBe(kind);
+    images.add(await page.locator('#scene').evaluate(c => c.toDataURL()));
+    await button.click();
+    expect(await page.evaluate('outfitOf(me).body')).toBeNull();
+  }
+  expect(images.size).toBe(3);
+  await page.locator('#wear').screenshot({ path: info.outputPath('clothes.png') });
+});
+
+test('a still spring settles at every corner and a tap on a back plays along', async ({ page }, info) => {
+  const tapAt = async spot => {
+    const coords = await page.evaluate(`(() => {
+      const p = ${spot}, r = pond.getBoundingClientRect();
+      return [r.left + p.x*r.width/VW, r.top + p.y*r.height/VH];
+    })()`);
+    await page.touchscreen.tap(...coords);
+  };
+  for (const [name,look] of [['gym','varsity'], ['nap','yukata'], ['cook','overalls'], ['game','varsity']]) {
+    await page.evaluate(`outfits = { Jonny: { body: '${look}' }, Ellis: { body: '${look}' } }`);
+    const prop = 'CORNERS.' + name + '.prop';
+    await tapAt(prop);
+    expect(await page.evaluate('[activity, capys.every(c => c.snug), tray]')).toEqual([name, true, name === 'cook' ? 1 : 0]);
+    await page.locator('#pond').screenshot({ path: info.outputPath(name + '.png') });
+    const count = await page.evaluate('pair.moment = null; mandarins.length');
+    await tapAt('viewAt(capys[0], -72*Math.cos(capys[0].a), -72*Math.sin(capys[0].a))');
+    expect(await page.evaluate('[cornerPlay.age(now()) > 0, mandarins.length]')).toEqual([true,count]);
+    if (name === 'cook') {
+      await page.evaluate('pair.moment = null');
+      await tapAt('trayAt');
+      expect(await page.evaluate('cornerPlay.age(now())')).toBeGreaterThan(0);
+    }
+    await tapAt(prop);
+    expect(await page.evaluate('[activity, pair, tray]')).toEqual([null, null, 0]);
+  }
+});
+
+test('rotating the spring keeps the tray and both swimmers in their corner', async ({ page }, info) => {
+  const portrait = page.viewportSize();
+  await page.evaluate('setActivity("cook", now()); draw(now())');
+  for (const size of [{ width: portrait.height, height: portrait.width }, portrait]) {
+    await page.setViewportSize(size);
+    await expect.poll(() => page.evaluate('VW > 900')).toBe(size.width > size.height);
+    expect(await page.evaluate(`(() => {
+      const at = trayFrom(pair);
+      return tray === 1 && trayAt.x === at.x && trayAt.y === at.y && capys.every(c => {
+        const p = pairSpot(c);
+        return c.x === p.x && c.y === p.y && c.snug;
+      });
+    })()`)).toBe(true);
+    if (size.width > size.height) await page.locator('#pond').screenshot({ path: info.outputPath('wide-cook.png') });
+  }
+});
+
 test.describe('moving spring', () => {
   test.use({ reducedMotion: 'no-preference' });
+  test('the four corners settle, play together and clear on leaving', async ({ page }) => {
+    const rounds = await page.evaluate(`(() => {
+      cancelAnimationFrame(frameId);
+      let t = now();
+      return ['gym','nap','cook','game'].map(key => {
+        setActivity(key, t);
+        const start = t;
+        while (pair?.moment == null && t - start < 24) update(t += 1/30, 1/30);
+        const met = pair?.moment != null && capys.every(c => c.snug);
+        const end = t + 5.5;
+        const synced = key !== 'gym' || capys.every(c => repLift(c,t+.6) > .99);
+        while (t < end) { update(t += 1/30, 1/30); if (Math.floor(t*30)%10 === 0) draw(t); }
+        const expired = cornerPlay.age(t) === -1;
+        setActivity(key,t);
+        return { key, met, synced, expired, left: !activity && !pair };
+      });
+    })()`);
+    for (const round of rounds) expect(round, round.key).toMatchObject({ met:true, synced:true, expired:true, left:true });
+  });
   test('both swimmers fit beside the pads when they meet near the letter', async ({ page }) => {
     const fits = await page.evaluate(`(() => {
       const t = now(), pads = floaters(t);

@@ -1,7 +1,7 @@
 // ---------- Festivals ----------
 // For a day or a few, something stands on the little island on the left (where the Christmas tree
 // stands in December), with things floating on the water or in the air round it, and then it all goes
-// away by itself. Only one festival at a time has the island (the first in FESTIVALS that's on); the
+// away by itself. Only one festival at a time has the island (the shortest, then first in FESTIVALS); the
 // floating things and the ones in the air come with every festival that's on.
 // - Days together: the 100th, 200th, 365th, then every 500th, a jar of paper stars (tap it
 //   and they burst out), the sign in gold and paper stars on the water.
@@ -10,10 +10,13 @@
 // - Lunar New Year, its eve to the fifteenth day: a mandarin tree hung with red packets and lanterns
 //   (tap it for a red packet with a wish), red packets on the water, fireworks for the first twenty
 //   minutes of the year. On the fifteenth, the Lantern Festival, lanterns float up into the sky.
+// - Tết: apricot and peach blossoms on the tree, a pair of bánh chưng and a New Year greeting.
 // - Valentine's Day: a pink postbox (tap it and the two of them swap cards), hearts on the water.
 // - Holi: bowls of coloured powder (tap them for a cloud of colour), bright petals on the water.
 // - Songkran: a silver water bowl (tap it and your capybara splashes the other), jasmine on the water,
 //   and a garland on a bare neck.
+// - Thingyan: golden padauk among the jasmine, then a flower-filled clay pot on the last day.
+// - Tanabata: tap the wish slips on the bamboo to bring two stars together.
 // - Easter, Good Friday to Easter Monday: a basket of eggs, and six more hidden on the rocks to find.
 //   Bunny ears on a bare head.
 // - Vivid Sydney, late May to mid June: coloured lights playing over the rocks at night.
@@ -94,6 +97,16 @@ const TREE_PACKETS = [[-18, 2], [16, -4], [-2, 12], [6, -20]];
 const TREE_FRUIT = [[-10, -14], [12, 8], [-22, -6], [2, -2], [20, -16], [-12, 14], [10, -28], [-4, -28], [24, 2]];
 let packetDropAt = -9, packetWish = '', packetOpenAt = -9;
 const WISHES = ['A sweet year ahead', 'Good luck all year', 'Lots of love', 'Good health', 'Happy days together', 'Plenty of mandarins'];
+// Tết and Lunar New Year share the same start dates for the years in the table above.
+const tetNow = () => festivalsOn.some(f => f.key === 'tet');
+const riceParcel = (x, y, angle) => {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+  ctx.fillStyle = '#396947'; rrect(ctx, -9, -7, 18, 16, 3); ctx.fill();
+  ctx.fillStyle = '#779f47'; rrect(ctx, -9, -9, 18, 15, 3); ctx.fill();
+  ctx.fillStyle = '#fff0ae';
+  for (const n of [-4, 3]) { ctx.fillRect(n, -9, 1.6, 17); ctx.fillRect(-9, n, 18, 1.6); }
+  ctx.restore();
+};
 const drawLunarTree = (t) => {
   const shake = Math.max(0, 1 - (t - packetDropAt) / 0.6), wob = reduce ? 0 : Math.sin((t - packetDropAt) * 30) * shake * 0.06;
   // The pot: red, a gold band, sitting on the island.
@@ -112,7 +125,11 @@ const drawLunarTree = (t) => {
     ctx.fillStyle = c; ellipse(ctx, x, y, r, r * 0.9); ctx.fill();
   }
   ctx.fillStyle = 'rgba(255,255,255,.16)'; ellipse(ctx, -10, -22, 9, 5, -0.4); ctx.fill();
-  for (const [x, y] of TREE_FRUIT) { ctx.save(); ctx.translate(x, y); ctx.scale(0.42, 0.42); mandarinBody(); ctx.restore(); }
+  const tet = tetNow();
+  for (const [x, y] of TREE_FRUIT) {
+    if (tet && (y < -15 || Math.abs(x) > 18)) flower(ctx, x, y, 7, x < 0 ? '#ffb2be' : '#ffe266');
+    else { ctx.save(); ctx.translate(x, y); ctx.scale(0.42, 0.42); mandarinBody(); ctx.restore(); }
+  }
   TREE_PACKETS.forEach(([x, y], i) => {
     const sway = reduce ? 0 : Math.sin(t * 1.6 + i * 1.7) * 0.12;
     ctx.save(); ctx.translate(x, y); ctx.rotate(sway);
@@ -122,6 +139,7 @@ const drawLunarTree = (t) => {
   // A lantern hanging off each side.
   for (const [x, s] of [[-34, 1], [34, -1]]) { ctx.save(); ctx.translate(x, 6); redLantern(1, reduce ? 0 : Math.sin(t * 1.3 + s) * 0.1); ctx.restore(); }
   ctx.restore();
+  if (tet) { riceParcel(-22, 2, -.18); riceParcel(22, 2, .18); }
 };
 // Red packets drifting slowly round the spring.
 const DRIFTING = [{ x: 260, y: 419, p: 0 }, { x: 710, y: 224, p: 2.1 }, { x: 446, y: 479, p: 4.2 }].map((f) => onLayout(f));
@@ -139,16 +157,24 @@ const drawDrifting = (t) => {
 const tapLunar = (t) => {
   if (t - packetDropAt < 0.8) return;
   packetDropAt = t; packetOpenAt = t + 0.7;
-  let w; do { w = WISHES[Math.floor(rand(0, WISHES.length))]; } while (w === packetWish && WISHES.length > 1);
-  packetWish = w;
+  if (tetNow() && packetWish !== 'Chúc mừng năm mới') packetWish = 'Chúc mừng năm mới';
+  else {
+    const choices = WISHES.filter(w => w !== packetWish);
+    packetWish = choices[Math.floor(rand(0, choices.length))];
+  }
   const c = capyNamed(me);
   if (c) { c.happy = 1; }
   if (navigator.vibrate) navigator.vibrate(12);
-  if (reduce) draw(t);
+  if (reduce) stillFestival(t, 4.2);
+};
+// On a still spring, show the result straight away and clear it without starting the frame loop.
+const stillFestival = (t, seconds) => {
+  draw(t);
+  setTimeout(() => { if (!document.hidden) draw(now()); }, seconds * 1000 + 30);
 };
 // The packet falling and opening, and the wish, over everything else.
 const drawPacketWish = (t) => {
-  const k = t - packetDropAt;
+  const k = reduce && t - packetDropAt < 4.2 ? 1.5 : t - packetDropAt;
   if (k < 0 || k > 4.2) return;
   const x0 = ISLAND.x + 16, y0 = ISLAND.y - 74, x1 = ISLAND.x + 52, y1 = ISLAND.y + 22;
   if (k < 0.7) {
@@ -157,7 +183,7 @@ const drawPacketWish = (t) => {
     redPacket(10, 15); ctx.restore();
     return;
   }
-  if (!drawPacketWish.done || drawPacketWish.done !== packetDropAt) {
+  if (!reduce && drawPacketWish.done !== packetDropAt) {
     drawPacketWish.done = packetDropAt;
     addRipple(x1, y1, 0.6, t);
     for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU - Math.PI / 2, v = rand(50, 90); sparkles.push({ x: x1, y: y1 - 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, age: 0 }); }
@@ -168,7 +194,7 @@ const drawPacketWish = (t) => {
   ctx.save();
   ctx.globalAlpha = a;
   ctx.font = `600 ${fs.toFixed(1)}px Fredoka, Figtree, sans-serif`;
-  const w = ctx.measureText(packetWish).width + fs * 1.2, h = fs * 1.6, y = y1 - 30 - m * 6;
+  const w = ctx.measureText(packetWish).width + fs * 1.2, h = fs * 1.6, y = y1 + 38 - m * 5;
   const x = clamp(x1, w / 2 + 8, VW - w / 2 - 8);
   ctx.fillStyle = '#d93a3c'; rrect(ctx, x - w / 2, y - h / 2, w, h, h / 2); ctx.fill();
   ctx.lineWidth = 2; ctx.strokeStyle = '#ffd36e'; rrect(ctx, x - w / 2 + 2, y - h / 2 + 2, w - 4, h - 4, h / 2 - 2); ctx.stroke();
@@ -189,7 +215,41 @@ const drawLunarGlow = (t) => {
   ctx.globalAlpha = 1;
 };
 
-// ---- Songkran ----
+// ---- Songkran and Thingyan ----
+// Short sprays of golden padauk. On the shared days they sit by the silver bowl.
+const padaukSpray = (x, y, tilt) => {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(tilt);
+  ctx.fillStyle = '#387358'; ellipse(ctx, -6, -1, 11, 4, .48); ctx.fill();
+  ctx.fillStyle = '#75ae69'; ellipse(ctx, 1, -6, 11, 4, -1.23); ctx.fill();
+  for (const [dx, dy] of [[-7,-6],[3,-8],[8,0],[-4,3],[1,-2]]) {
+    flower(ctx, dx, dy, 5.6, dy === -2 ? '#ffef83' : '#ffc739');
+    ctx.fillStyle = '#e88b31'; ellipse(ctx, dx, dy, 1.5, 1.5); ctx.fill();
+  }
+  ctx.restore();
+};
+const drawThingyan = t => {
+  // A round earthenware water pot with a painted band and a leafy spray.
+  ctx.fillStyle = '#49603444'; ellipse(ctx, 1, 2, 28, 7); ctx.fill();
+  const glaze = ctx.createLinearGradient(-24, 0, 24, 0);
+  glaze.addColorStop(0, '#b45138'); glaze.addColorStop(.38, '#ffac76'); glaze.addColorStop(1, '#ad4c38');
+  ctx.fillStyle = glaze; ellipse(ctx, 0, -16, 25, 20); ctx.fill();
+  ctx.fillStyle = '#ef8958'; rrect(ctx, -17, -40, 34, 14, 4); ctx.fill();
+  ctx.fillStyle = '#ffbe7e'; ellipse(ctx, 0, -40, 20, 6); ctx.fill();
+  ctx.fillStyle = '#75cfd1'; ellipse(ctx, 0, -40, 16, 4); ctx.fill();
+  ctx.strokeStyle = '#ffe7a3'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(-24,-18); ctx.quadraticCurveTo(0,-10,24,-18); ctx.stroke();
+  for (let i = -2; i <= 2; i++) {
+    ctx.fillStyle = '#fff0ae'; ellipse(ctx, i * 8, -8 - i * i * .65, 2, 2); ctx.fill();
+  }
+  ctx.save(); ctx.translate(0,-40); ctx.rotate(reduce ? 0 : .04 * Math.sin(t * 1.7));
+  for (const side of [-1,1]) {
+    ctx.fillStyle = '#4a9262'; ellipse(ctx, side * 10,-15, 20, 5.5, -side * .96); ctx.fill();
+    padaukSpray(side * 19, -9, side * .8);
+  }
+  padaukSpray(0,-24,0);
+  ctx.restore();
+  padaukSpray(27, 0, 1.2);
+};
 // A silver water bowl with a jasmine garland, on the island.
 const drawWaterBowl = (t) => {
   ctx.fillStyle = 'rgba(70,80,100,.2)'; ellipse(ctx, 2, -2, 26, 7); ctx.fill();
@@ -223,6 +283,7 @@ const drawWaterBowl = (t) => {
   for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU - Math.PI / 2; ctx.fillStyle = '#d58ae6'; ellipse(ctx, Math.cos(a) * 4.5, Math.sin(a) * 4.5, 4, 2.8, a); ctx.fill(); }
   ctx.fillStyle = '#fff3c4'; ellipse(ctx, 0, 0, 2.2, 2.2); ctx.fill();
   ctx.restore();
+  if (festivalsOn.some(f => f.key === 'thingyan')) padaukSpray(-27, -3, -.6);
 };
 // A splash: water thrown from one capybara to the other, in an arc of drops, landing with a sparkle.
 let throws = [], nextThrow = 0;
@@ -236,9 +297,11 @@ const tapSongkran = (t) => {
   const mine = capyNamed(me), theirs = capys.find((c) => c !== mine);
   // The bowl ripples and the water's thrown.
   addRipple(ISLAND.x, ISLAND.y - 30, 0.5, t);
-  throwWater(mine || capys[0], theirs || capys[1], t);
+  const from = mine || capys[0], to = mine ? theirs : capys[1];
+  throwWater(from, to, t);
+  if (feast === 'thingyan' && !reduce) throwWater(to, from, t + .95);
   if (navigator.vibrate) navigator.vibrate(10);
-  if (reduce) draw(t);
+  if (reduce) stillFestival(t, 1.7);
 };
 const updateSongkran = (t) => {
   if (reduce) return;
@@ -252,7 +315,8 @@ const updateSongkran = (t) => {
 const drawThrows = (t) => {
   throws = throws.filter((s) => t - s.at < THROW_SECONDS + 0.8);
   for (const s of throws) {
-    const k = (t - s.at) / THROW_SECONDS;
+    if (t < s.at) continue;
+    const k = reduce ? .72 : (t - s.at) / THROW_SECONDS;
     const a = toView(headPoint(s.from)), b = toView(headPoint(s.to));
     if (k >= 1 && !s.landed) {
       s.landed = true;
@@ -266,8 +330,9 @@ const drawThrows = (t) => {
       if (e < 0 || e > 1) continue;
       const lift = Math.sin(e * Math.PI) * (70 + Math.abs(a.x - b.x) * 0.15);
       const x = a.x + (b.x - a.x) * e + Math.sin(i * 2.3) * 4, y = a.y + (b.y - a.y) * e - lift + Math.cos(i * 1.7) * 3;
-      const r = 3.6 - i * 0.22;
-      ctx.fillStyle = 'rgba(150,215,240,.85)'; ellipse(ctx, x, y, r, r * 1.25); ctx.fill();
+      const r = 6.1 - i * 0.38;
+      ctx.fillStyle = '#59c9f8'; ellipse(ctx, x, y, r, r * 1.25); ctx.fill();
+      ctx.lineWidth = 1.6; ctx.strokeStyle = '#e4fbff'; ctx.stroke();
       ctx.fillStyle = 'rgba(255,255,255,.85)'; ellipse(ctx, x - r * 0.3, y - r * 0.4, r * 0.35, r * 0.35); ctx.fill();
     }
   }
@@ -1227,8 +1292,71 @@ const drawBalloons520 = (t) => {
   ctx.fillStyle = '#f28bb0'; ellipse(ctx, -4, -5, 4, 2.5, 0.4); ctx.fill(); ellipse(ctx, 4, -5, 4, 2.5, -0.4); ctx.fill(); ellipse(ctx, 0, -5, 1.8, 1.8); ctx.fill();
 };
 
+// Tanabata. Two stars leave their wish slips and meet above the swimmers.
+let wishStarsAt = -10;
+const drawWishBamboo = t => {
+  ctx.save();
+  ctx.rotate(reduce ? 0 : .035 * Math.sin(t * 1.4));
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#418663'; ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.moveTo(0,0); ctx.quadraticCurveTo(-8,-61,9,-100); ctx.stroke();
+  ctx.fillStyle = '#bee391';
+  for (const [x,y] of [[-2,-25],[-2,-49],[1,-72],[6,-92]]) { rrect(ctx,x-4,y,8,3,1); ctx.fill(); }
+  for (const [x,y,col] of [[-32,-62,'#ff99b5'],[29,-48,'#76deec'],[-14,-91,'#bda8ff'],[24,-81,'#ffcd60']]) {
+    const side = Math.sign(x);
+    ctx.strokeStyle = '#448359'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(0,y+18); ctx.quadraticCurveTo(x*.46,y-8,x,y); ctx.stroke();
+    ctx.fillStyle = '#569967'; ellipse(ctx,x,y-4,15,4,-side*.59); ctx.fill();
+    ctx.fillStyle = '#86bf69'; ellipse(ctx,x+side*5,y+3,12,3.6,side*.39); ctx.fill();
+    ctx.save(); ctx.translate(x,y); ctx.rotate(reduce ? 0 : .16 * Math.sin(t * 1.9 + x));
+    ctx.strokeStyle = '#fff2c6'; ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,7); ctx.stroke();
+    ctx.fillStyle = '#345c6070'; rrect(ctx,-7,6,14,28,3); ctx.fill();
+    ctx.fillStyle = col; rrect(ctx,-6,6,12,26,2); ctx.fill();
+    ctx.fillStyle = '#fff6ce'; starPath(0,13,4.6); ctx.fill();
+    ctx.fillRect(-1,20,2,7);
+    ctx.restore();
+  }
+  ctx.fillStyle = '#865174'; rrect(ctx,-14,-17,28,20,5); ctx.fill();
+  ctx.fillStyle = '#de83a0'; rrect(ctx,-17,-20,34,7,3); ctx.fill();
+  paperStar(0,-6,7,'#ffda79');
+  ctx.restore();
+};
+const tapWishBamboo = t => {
+  wishStarsAt = t;
+  if (reduce) stillFestival(t, 4);
+};
+const drawWishStars = t => {
+  const age = t - wishStarsAt;
+  if (age < 0 || age >= 4) return;
+  const a = headPoint(capys[0]), b = headPoint(capys[1]);
+  const x = (a.x + b.x)/2, y = Math.max(103, Math.min(a.y,b.y)-80);
+  const u = reduce ? 1 : Math.min(1, age / 1.7);
+  ctx.save(); ctx.globalAlpha = reduce ? 1 : Math.min(1, (4-age)*1.5);
+  for (const side of [-1, 1]) {
+    const colour = side < 0 ? '#ffc7dd' : '#d7ceff';
+    for (let i = 7; i >= 0; i--) {
+      const v = Math.max(0, u - i*.034);
+      const arc = Math.sin(v * Math.PI);
+      const sx = ISLAND.x + (x-ISLAND.x)*v + side*(26 + 55*arc);
+      const sy = ISLAND.y - 58 + (y-ISLAND.y+58)*v - (54 + side*26)*arc;
+      if (i) {
+        if (!reduce && u < 1) paperStar(sx,sy,5-i*.52,'#fff2b2');
+      } else {
+        ctx.drawImage(glowSprite,sx-46,sy-46,92,92);
+        paperStar(sx,sy+1,22,'#945981',side*(v-1)*4);
+        paperStar(sx,sy,19,colour,side*(v-1)*4);
+      }
+    }
+  }
+  if (u === 1) {
+    ctx.fillStyle = '#ff769e'; heartPath(ctx,x,y+4,16); ctx.fill();
+  }
+  ctx.restore();
+};
+
 // ---- Which are on ----
-// In order: the first one that's on, of those with something for the island, has it.
+// Shorter celebrations take the island first, with list order breaking ties.
 // `island` draws on the island (about its middle), `tall` if it stands up high off it; `tap` is a tap
 // on the island; `touch` is any other tap it wants (returning true if it took it); `float` draws on
 // the water, `top` over everything, `glow` with the night's lights; `update` moves things along;
@@ -1240,14 +1368,19 @@ const FESTIVALS = [
   { key: '520', on: (y, m, d) => m === 5 && d === 20, island: drawBalloons520, tall: true, tap: tapOurDay, float: drawFloatingHearts, top: drawOurDayTag },
   { key: 'lunar', on: (y, m, d) => within(daysFrom(LUNAR_NEW_YEAR[y], y, m, d), -1, 14), island: drawLunarTree, tall: true, tap: tapLunar, float: drawDrifting,
     top: (t) => { drawPacketWish(t); if (feastDay === 15) drawSkyLanterns(t); }, update: (t, dt) => { if (feastDay === 15) updateSkyLanterns(t, dt); }, glow: drawLunarGlow },
+  { key: 'tet', on: (y, m, d) => within(daysFrom(LUNAR_NEW_YEAR[y], y, m, d), 0, 2), petals: ['#ffb5c6','#ffe68d','#ffcf60'] },
   { key: 'whiteday', on: (y, m, d) => m === 3 && d === 14, island: drawGiftBox, tap: tapWhiteDay, float: drawWhiteHearts, top: drawTreats },
   { key: 'valentine', on: (y, m, d) => m === 2 && d === 14, island: drawPostbox, tall: true, tap: tapValentine, float: drawFloatingHearts, top: drawCardSwap },
   { key: 'holi', on: (y, m, d) => within(daysFrom(HOLI[y], y, m, d), 0, 0), island: drawPowderBowls, tap: tapHoli, float: drawBrightPetals, top: drawColourPuffs, update: updateHoli },
-  { key: 'songkran', on: (y, m, d) => m === 4 && d >= 13 && d <= 15, island: drawWaterBowl, tap: tapSongkran, float: drawFloating, top: (t) => { if (throws.length) drawThrows(t); }, update: updateSongkran, neck: 'lei' },
+  { key: 'songkran', on: (y, m, d) => m === 4 && d >= 13 && d <= 15, island: drawWaterBowl, tap: tapSongkran, float: drawFloating, neck: 'lei' },
+  // One splash timer for both festivals. The shorter Songkran gets the island on the shared days.
+  { key: 'thingyan', on: (y, m, d) => m === 4 && d >= 13 && d <= 16, island: drawThingyan, tall: true, tap: tapSongkran,
+    petals: ['#ffda50','#ffed92','#ffbf39'], top: drawThrows, update: updateSongkran },
   { key: 'easter', on: (y, m, d) => within(daysFrom(easterOf(y), y, m, d), -2, 1), island: drawEggBasket, tap: tapEaster, touch: touchEgg, top: (t) => { drawHiddenEggs(t); drawEggCount(t); }, head: 'bunny' },
   { key: 'vivid', on: (y, m, d) => (m === 5 && d >= 22) || (m === 6 && d <= 14), glow: drawVivid },
   { key: 'dragonboat', on: (y, m, d) => within(daysFrom(DRAGON_BOAT[y], y, m, d), -1, 0), island: drawZongzi, tap: sprintDragon,
     touch: (p, t) => { if (!dragonTouched(p)) return false; sprintDragon(t); return true; }, float: drawDragonBoat, update: updateDragon },
+  { key: 'tanabata', on: (y, m, d) => m === 7 && d === 7, island: drawWishBamboo, tall: true, tap: tapWishBamboo, top: drawWishStars },
   { key: 'qixi', on: (y, m, d) => within(daysFrom(QIXI[y], y, m, d), 0, 0), float: drawWaterStars, top: (t) => { drawQixiStars(t); drawMagpieBridge(t); }, update: updateQixi },
   { key: 'cherry', on: (y, m, d) => (m === 8 && d >= 25) || (m === 9 && d <= 20), petals: CHERRY_COLOURS },
   { key: 'midautumn', on: (y, m, d) => within(daysFrom(MID_AUTUMN[y], y, m, d), -1, 1), island: drawRabbitLantern, tap: tapMidAutumn, float: drawMoonOnWater, glow: drawMidAutumnGlow },

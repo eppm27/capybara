@@ -21,7 +21,7 @@ const holdHeart = (t) => {
   ctx.restore();
 };
 // A hold can start on their head or their body. A quick tap on the head still stacks a mandarin,
-// and a quick tap on the body still drops one in the water there, as before.
+// and a quick tap on the body plays along once they're settled in a corner.
 const startHold = (capy, e, p, t, onBody) => {
   hold = { capy, id: e.pointerId, x: p.x, y: p.y, start: t, done: false, onBody };
   try { pond.setPointerCapture(e.pointerId); } catch {}
@@ -45,7 +45,10 @@ const endHold = (e, cancelled) => {
   if (spot) { choose(spot); pickedAt = performance.now(); return; }
   // The setup opens once the finger lifts, so the end of the hold can't land in it.
   if (done) { if (!paired()) openPair(); }
-  else if (onBody) dropMandarin(clamp(x, 90, VW - 90), clamp(y, 90, 510), now());
+  else if (onBody) {
+    const t = now();
+    if (!cornerPlay.tap(capy, t)) dropMandarin(clamp(x, 90, VW - 90), clamp(y, 90, 510), t);
+  }
   else stackOn(capy, now());
   if (reduce) draw(now());
 };
@@ -121,6 +124,11 @@ pond.addEventListener('pointerdown', (e) => {
     return;
   }
   if (rockTaps.touch(p, t)) return;
+  if (activity === 'cook' && tray > .5 && trayAt && Math.hypot(p.x - trayAt.x, p.y - trayAt.y) < 44 &&
+      cornerPlay.tap(pair?.left, t)) {
+    if (reduce) draw(t);
+    return;
+  }
   const capy = capyAt(p);
   if (!capy && springPlay.pickFruit(e, p)) return;
   const body = capy ? null : bodyAt(p);

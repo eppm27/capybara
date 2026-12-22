@@ -3,7 +3,6 @@
 // the other one hears.
 const flyDialog = document.getElementById('fly'), flyForm = document.getElementById('fly-form');
 const flyNumber = document.getElementById('fly-number');
-const flyCal = document.getElementById('fly-cal'), flyOther = flyForm.querySelector('.other');
 const flyNote = document.getElementById('fly-note'), flyGo = document.getElementById('fly-go');
 const flyNow = document.getElementById('fly-now');
 document.getElementById('fly-art').innerHTML = PLANE_ICON;
@@ -13,50 +12,14 @@ const flyHint = () => {
   flyNote.classList.remove('bad');
   flyNote.textContent = `${other} hears when you take off and land`;
 };
-const localDay = (k = 0) => { const d = new Date(Date.now() + k * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-let flyDay = localDay();
-const showFlyDay = () => {
-  for (const b of flyForm.querySelectorAll('[data-day]')) b.setAttribute('aria-checked', String(localDay(Number(b.dataset.day)) === flyDay));
-  const other = ![localDay(), localDay(1)].includes(flyDay);
-  flyOther.classList.toggle('on', other);
-  flyOther.textContent = other ? new Date(`${flyDay}T12:00`).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }) : 'Another day';
-};
-// The calendar: a month at a time, Monday first, from yesterday to about ten months ahead. Today has
-// a ring, the day picked is filled in, and picking one folds it away again.
-const keyOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-let calMonth = new Date();
-const drawCal = () => {
-  const y = calMonth.getFullYear(), m = calMonth.getMonth();
-  const lead = (new Date(y, m, 1).getDay() + 6) % 7, count = new Date(y, m + 1, 0).getDate();
-  const lo = localDay(-1), hi = localDay(320), today = localDay();
-  const cells = [];
-  for (let i = 0; i < lead; i++) cells.push('<span></span>');
-  for (let d = 1; d <= count; d++) {
-    const at = new Date(y, m, d), k = keyOf(at), off = k < lo || k > hi, wk = at.getDay() % 6 === 0;
-    const name = at.toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' });
-    cells.push(`<button type="button" class="d${k === today ? ' today' : ''}${wk ? ' end' : ''}" data-pick="${k}" aria-label="${name}" aria-pressed="${k === flyDay}"${off ? ' disabled' : ''}>${d}</button>`);
-  }
-  const first = keyOf(new Date(y, m, 1)), last = keyOf(new Date(y, m, count));
-  flyCal.innerHTML = `<div class="head">
-        <button type="button" data-cal="-1" aria-label="Month before"${first <= lo ? ' disabled' : ''}>\u2039</button>
-        <b>${calMonth.toLocaleDateString('en-AU', { month: 'long', year: 'numeric' })}</b>
-        <button type="button" data-cal="1" aria-label="Month after"${last >= hi ? ' disabled' : ''}>\u203a</button>
-      </div>
-      <div class="grid">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((w) => `<span class="wd" aria-hidden="true">${w}</span>`).join('')}${cells.join('')}</div>`;
-};
-const showCal = (open) => {
-  flyCal.hidden = !open;
-  flyOther.setAttribute('aria-expanded', String(open));
-  if (!open) return;
-  const at = new Date(`${flyDay}T12:00`);
-  calMonth = new Date(at.getFullYear(), at.getMonth(), 1);
-  drawCal();
-};
+const flightDate = dayPicker(flyForm, {
+  from: -1, through: 320,
+  onChange: () => { if (!flyLegs.hidden) { hideLegs(); flyHint(); } },
+});
 const openFly = () => {
   if (!paired()) { openPair(); return; }
   if (flyDialog.open) return;
-  flyDay = localDay(); flyGo.disabled = false; flyHint();
-  showCal(false); showFlyDay(); hideLegs();
+  flightDate.set(); flyGo.disabled = false; flyHint(); hideLegs();
   // Already on some: say which, as this one is added to them.
   const on = travel.flights(me).filter(flyShowing);
   flyNow.hidden = !on.length;
@@ -68,14 +31,6 @@ const openFly = () => {
   // phone squash the whole page under it while the box is still settling.
   openPanel(flyDialog);
 };
-flyForm.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-day]'), pick = e.target.closest('[data-pick]'), step = e.target.closest('[data-cal]');
-  if (b) { flyDay = localDay(Number(b.dataset.day)); showCal(false); showFlyDay(); }
-  if ((b || pick) && !flyLegs.hidden) { hideLegs(); flyHint(); }
-  else if (e.target.closest('.other')) showCal(flyCal.hidden);
-  else if (step) { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + Number(step.dataset.cal), 1); drawCal(); }
-  else if (pick) { flyDay = pick.dataset.pick; showCal(false); showFlyDay(); }
-});
 document.getElementById('fly-later').addEventListener('click', () => flyDialog.close());
 flyDialog.addEventListener('click', (e) => { if (e.target === flyDialog) flyDialog.close(); });
 // One number can fly several legs in a day (Sydney to Singapore, then on to London). Then the
@@ -115,7 +70,7 @@ const addFlight = async (leg) => {
   flyGo.disabled = true; for (const b of flyLegs.querySelectorAll('button')) b.disabled = true;
   flyNote.classList.remove('bad'); flyNote.textContent = 'Looking it up\u2026';
   try {
-    const data = await api('flight', { number, date: flyDay, ...(leg ? { leg } : {}) });
+    const data = await api('flight', { number, date: flightDate.value, ...(leg ? { leg } : {}) });
     travel.setFlights(data.flights || [...travel.flights(me), data.flight]);
     flyDialog.close(); flyNumber.value = ''; hideLegs();
     // A little cheer from your capybara.
